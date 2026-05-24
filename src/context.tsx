@@ -300,7 +300,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // Sync orders
         const dbOrders = await supabaseDb.fetchOrders();
         if (dbOrders && dbOrders.length > 0) {
-          setOrders(dbOrders);
+          setOrders(prev => {
+            const dbIds = new Set(dbOrders.map((o: any) => o.id));
+            const localOnly = prev.filter(o => !dbIds.has(o.id));
+            return [...localOnly, ...dbOrders];
+          });
         } else {
           for (const order of orders) {
             await supabaseDb.upsertOrder(order);
@@ -402,18 +406,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let baseCart: CartItem[] = [];
     if (cachedCart) {
       baseCart = JSON.parse(cachedCart);
-    } else {
-      // Seed default items for first-time guests, start empty for registered accounts
-      if (!currentUser) {
-        const desktopCartItem = products.find(p => p.id === "apex-predator-x17");
-        const headphonesCartItem = products.find(p => p.id === "zenith-zero-anc");
-        const initialCart: CartItem[] = [];
-        if (desktopCartItem) initialCart.push({ product: desktopCartItem, quantity: 1 });
-        if (headphonesCartItem) initialCart.push({ product: headphonesCartItem, quantity: 1 });
-        baseCart = initialCart;
-      } else {
-        baseCart = [];
-      }
     }
 
     if (isLoggingIn && guestCart.length > 0) {
