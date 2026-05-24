@@ -124,69 +124,151 @@ export const HomeView: React.FC = () => {
           {activeSlides.length > 0 && (() => {
             const slide = activeSlides[currentSlide];
             return (
-              <div className="grid grid-cols-1 md:grid-cols-[1.1fr_1fr] items-center gap-6 md:gap-10 text-white w-full min-h-[340px] md:min-h-[380px]">
+              <div key={slide.id} className="w-full">
                 
-                {/* Left Text content */}
-                <motion.div 
-                  key={`text-${slide.id}`}
-                  initial={{ opacity: 0, x: -30 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.5 }}
-                  className="z-10 space-y-4 md:space-y-5 text-center md:text-left"
-                >
-                  <div className="inline-block px-3 py-1 bg-white/5 border border-primary/30 rounded-full mx-auto md:mx-0">
-                    <span className="font-mono text-[9px] uppercase font-bold text-primary tracking-widest flex items-center gap-1.5 justify-center">
-                      <Sparkles className="w-3 h-3 text-primary animate-pulse" />
-                      {slide.tag || "DESTAQUE PREMIUM"}
-                    </span>
-                  </div>
-                  <h1 className="font-display text-3xl sm:text-5xl lg:text-7xl font-bold leading-[0.95] tracking-tight">
-                    {slide.name.split(" ")[0]} <br/>
-                    <span className="bg-gradient-to-r from-primary to-amber-500 bg-clip-text text-transparent">
-                      {slide.name.split(" ").slice(1).join(" ") || "ULTRA PRO"}
-                    </span>
-                  </h1>
-                  <p className="text-xs sm:text-sm text-white/80 max-w-xl mx-auto md:mx-0 font-normal leading-relaxed">
-                    {slide.description}
-                  </p>
+                {/* 1. DESKTOP HERO VIEW (Hidden on mobile) */}
+                <div className="hidden md:grid grid-cols-[1.1fr_1fr] items-center gap-10 text-white w-full min-h-[380px]">
                   
-                  <div className="flex flex-wrap gap-2.5 pt-2 md:pt-3 justify-center md:justify-start">
-                    <button 
-                      onClick={() => {
-                        addToCart(slide, 1);
-                        triggerToast(`⚡ Adicionado ao pedido: ${slide.name}`);
-                      }}
-                      className="px-5 py-2.5 sm:px-6 sm:py-3 bg-primary text-on-primary font-bold rounded-full hover:opacity-90 cursor-pointer active:scale-95 transition-all text-xs font-mono uppercase tracking-wider shadow-lg flex items-center gap-1.5"
-                    >
-                      Compre Agora <ArrowRight className="w-4 h-4 ml-0.5" />
-                    </button>
-                    <button 
-                      onClick={() => selectProduct(slide)}
-                      className="px-5 py-2.5 sm:px-6 sm:py-3 bg-white/5 hover:bg-white/10 text-white font-bold rounded-full border border-white/10 cursor-pointer transition-all text-xs font-mono uppercase tracking-wider"
-                    >
-                      Saber Mais
-                    </button>
-                  </div>
-                </motion.div>
+                  {/* Left Text content */}
+                  <motion.div 
+                    initial={{ opacity: 0, x: -30 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.5 }}
+                    className="space-y-5 text-left"
+                  >
+                    <div className="inline-block px-3 py-1 bg-white/5 border border-primary/30 rounded-full">
+                      <span className="font-mono text-[9px] uppercase font-bold text-primary tracking-widest flex items-center gap-1.5">
+                        <Sparkles className="w-3 h-3 text-primary animate-pulse" />
+                        {slide.tag || "DESTAQUE PREMIUM"}
+                      </span>
+                    </div>
+                    <h1 className="font-display text-4xl sm:text-5xl lg:text-7xl font-bold leading-[0.95] tracking-tight">
+                      {slide.name.split(" ")[0]} <br/>
+                      <span className="bg-gradient-to-r from-primary to-amber-500 bg-clip-text text-transparent">
+                        {slide.name.split(" ").slice(1).join(" ") || "ULTRA PRO"}
+                      </span>
+                    </h1>
+                    <p className="text-xs sm:text-sm text-white/80 max-w-xl font-normal leading-relaxed">
+                      {slide.description}
+                    </p>
+                    
+                    <div className="flex gap-2.5 pt-3">
+                      <button 
+                        onClick={() => {
+                          addToCart(slide, 1);
+                          triggerToast(`⚡ Adicionado ao pedido: ${slide.name}`);
+                        }}
+                        className="px-6 py-3 bg-primary text-on-primary font-bold rounded-full hover:opacity-90 cursor-pointer active:scale-95 transition-all text-xs font-mono uppercase tracking-wider shadow-lg flex items-center gap-1.5"
+                      >
+                        Compre Agora <ArrowRight className="w-4 h-4 ml-0.5" />
+                      </button>
+                      <button 
+                        onClick={() => selectProduct(slide)}
+                        className="px-6 py-3 bg-white/5 hover:bg-white/10 text-white font-bold rounded-full border border-white/10 cursor-pointer transition-all text-xs font-mono uppercase tracking-wider"
+                      >
+                        Saber Mais
+                      </button>
+                    </div>
+                  </motion.div>
 
-                {/* Right Float Image content */}
-                <motion.div 
-                  key={`img-${slide.id}`}
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.6 }}
-                  className="relative flex justify-center items-center w-full"
-                >
-                  {/* Soft Radial Backlight Glow */}
-                  <div className="absolute w-[60%] h-[60%] bg-primary/10 blur-[90px] rounded-full pointer-events-none"></div>
-                  <img 
-                    alt={slide.name} 
-                    className="relative z-10 w-full max-w-[160px] xs:max-w-[200px] sm:max-w-sm drop-shadow-[0_20px_40px_rgba(0,0,0,0.85)] hover:scale-102 transition-transform duration-500 cursor-pointer animate-phone-float"
-                    src={slide.image}
-                    onClick={() => selectProduct(slide)}
-                  />
-                </motion.div>
-                
+                  {/* Right Float Image content */}
+                  <motion.div 
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.6 }}
+                    className="relative flex justify-center items-center w-full"
+                  >
+                    {/* Soft Radial Backlight Glow */}
+                    <div className="absolute w-[60%] h-[60%] bg-primary/10 blur-[90px] rounded-full pointer-events-none"></div>
+                    <img 
+                      alt={slide.name} 
+                      className="relative z-10 w-full max-w-[280px] lg:max-w-md h-[340px] rounded-3xl border-2 border-white/10 object-cover shadow-3xl drop-shadow-[0_20px_40px_rgba(0,0,0,0.85)] hover:scale-102 transition-transform duration-500 cursor-pointer animate-phone-float"
+                      src={slide.image}
+                      onClick={() => selectProduct(slide)}
+                    />
+                  </motion.div>
+                </div>
+
+                {/* 2. MOBILE HERO VIEW (Hidden on desktop) */}
+                <div className="block md:hidden text-white w-full space-y-6">
+                  
+                  {/* Name on Top */}
+                  <motion.div 
+                    initial={{ opacity: 0, y: -20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.4 }}
+                    className="text-center space-y-2.5"
+                  >
+                    <div className="inline-block px-2.5 py-0.5 bg-white/5 border border-primary/25 rounded-full">
+                      <span className="font-mono text-[8px] uppercase font-bold text-primary tracking-widest flex items-center gap-1 justify-center">
+                        <Sparkles className="w-2.5 h-2.5 text-primary" />
+                        {slide.tag || "DESTAQUE PREMIUM"}
+                      </span>
+                    </div>
+                    <h1 className="font-display text-3xl font-bold leading-tight uppercase tracking-tight">
+                      {slide.name.split(" ")[0]}{" "}
+                      <span className="bg-gradient-to-r from-primary to-amber-500 bg-clip-text text-transparent">
+                        {slide.name.split(" ").slice(1).join(" ") || "ULTRA PRO"}
+                      </span>
+                    </h1>
+                    <p className="text-[11px] text-white/70 px-4 leading-relaxed font-sans line-clamp-2">
+                      {slide.description}
+                    </p>
+                  </motion.div>
+
+                  {/* Expanded Rounded Image in the middle */}
+                  <motion.div 
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.5 }}
+                    className="relative flex justify-center items-center w-full px-4"
+                  >
+                    <div className="absolute w-[75%] h-[75%] bg-primary/10 blur-[70px] rounded-full pointer-events-none"></div>
+                    <img 
+                      alt={slide.name} 
+                      className="relative z-10 w-full max-w-[260px] h-[220px] object-cover rounded-3xl border-2 border-white/10 shadow-3xl drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] cursor-pointer"
+                      src={slide.image}
+                      onClick={() => selectProduct(slide)}
+                    />
+                  </motion.div>
+
+                  {/* Price on top of Buy Buttons + Actions */}
+                  <motion.div 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.4 }}
+                    className="space-y-4"
+                  >
+                    <div className="text-center">
+                      <p className="text-outline font-mono text-[9px] uppercase tracking-wider mb-0.5">Disponível por apenas</p>
+                      <p className="text-primary font-black text-2xl font-sans">${slide.price.toFixed(2)}</p>
+                    </div>
+
+                    <div className="flex flex-col gap-2 px-6 w-full max-w-xs mx-auto">
+                      <button 
+                        onClick={() => {
+                          addToCart(slide, 1);
+                          triggerToast(`⚡ Adicionado ao pedido: ${slide.name}`);
+                        }}
+                        className="w-full py-3 bg-primary text-on-primary font-bold rounded-full transition-all text-xs font-mono uppercase tracking-wider shadow-lg flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                      >
+                        <ShoppingCart className="w-4 h-4" /> Adicionar ao carrinho
+                      </button>
+                      <button 
+                        onClick={() => {
+                          addToCart(slide, 1);
+                          setView("cart");
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="w-full py-2.5 bg-white/5 hover:bg-white/10 text-white font-bold rounded-full border border-white/10 cursor-pointer transition-all text-xs font-mono uppercase tracking-wider flex items-center justify-center gap-1"
+                      >
+                        Comprar agora <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </motion.div>
+
+                </div>
+
               </div>
             );
           })()}

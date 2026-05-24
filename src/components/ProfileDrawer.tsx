@@ -73,11 +73,14 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
         onClick={onClose}
       />
 
-      {/* Drawer Container Panel */}
-      <div className="absolute inset-y-0 right-0 max-w-md w-full bg-surface-container border-l border-outline-variant shadow-2xl flex flex-col focus:outline-none animate-slide-in-right">
+      {/* Drawer Container Panel: Bottom-Sheet on mobile, Side-Panel on Desktop */}
+      <div className="absolute bottom-0 md:top-0 md:bottom-auto md:inset-y-0 right-0 left-0 md:left-auto w-full md:max-w-md bg-surface-container rounded-t-3xl md:rounded-none border-t md:border-t-0 md:border-l border-outline-variant shadow-3xl flex flex-col focus:outline-none max-h-[88vh] md:max-h-full animate-slide-up md:animate-slide-in-right">
         
+        {/* Bottom sheet top grab handles for premium mobile aesthetics */}
+        <div className="w-14 h-1.5 bg-outline-variant/60 rounded-full mx-auto mt-3.5 mb-1.5 md:hidden shrink-0" />
+
         {/* Drawer Header Controls */}
-        <div className="px-6 py-5 border-b border-outline-variant/60 flex items-center justify-between bg-surface-container-high">
+        <div className="px-6 py-4 md:py-5 border-b border-outline-variant/60 flex items-center justify-between bg-surface-container-high shrink-0">
           <div className="flex items-center gap-2">
             <User className="w-4 h-4 text-primary" />
             <h3 className="font-display text-sm font-black text-white uppercase tracking-wider">Painel do Perfil</h3>

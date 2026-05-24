@@ -14,12 +14,15 @@ import { AdminView } from "./components/AdminView";
 import { AuthView } from "./components/AuthView";
 import { OrdersHistoryView } from "./components/OrdersHistoryView";
 import { CheckoutModal } from "./components/CheckoutModal";
+import { OrderConfirmationEmailModal } from "./components/OrderConfirmationEmailModal";
 import { ShieldCheck, Calendar, CheckCircle2, AlertCircle } from "lucide-react";
+import { Order } from "./types";
 
 // O controlador externo para a nossa lógica de visualização
 const AppContent: React.FC = () => {
   const { currentView, currentUser, cart, clearCart, addOrder, setView } = useApp();
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "info"; text: string } | null>(null);
+  const [emailModalOrder, setEmailModalOrder] = useState<Order | null>(null);
 
   // Sync parameter interceptors for Stripe Payment callbacks
   useEffect(() => {
@@ -57,6 +60,7 @@ const AppContent: React.FC = () => {
           type: "success",
           text: `Compra concluída com sucesso via Stripe! Pedido gerado: ${newOrder.id}`,
         });
+        setEmailModalOrder(newOrder);
         setView("orders-history");
       }
       // Remove query parameters from Address bar
@@ -150,9 +154,9 @@ const AppContent: React.FC = () => {
         <div className="max-w-7xl mx-auto px-6 md:px-8 grid grid-cols-1 md:grid-cols-4 gap-8">
           
           <div className="space-y-4">
-            <h4 className="text-white font-bold text-sm tracking-wider">ELECTRO_PRO</h4>
+            <h4 className="text-white font-bold text-sm tracking-wider">VOID</h4>
             <p className="text-on-surface-variant font-sans leading-relaxed text-xs">
-              Marca de eletrônicos de consumo projetada com precisão para áudio premium, telas ultra-amplas e hardware de computação de alta performance.
+              Marca de eletrônicos de consumo premium, combinando design minimalista futurista a especificações técnicas brutais e alto isolamento acústico.
             </p>
             <div className="flex items-center gap-2 pt-1 text-primary">
               <ShieldCheck className="w-4 h-4" />
@@ -181,7 +185,7 @@ const AppContent: React.FC = () => {
             <h4 className="text-white font-bold text-xs uppercase tracking-wider">SISTEMA ATIVO VERIFICADO</h4>
             <div className="space-y-1">
               <div className="flex items-center gap-1.5 p-1 bg-surface-container rounded font-mono text-[10px] text-primary w-fit border border-outline-variant/30">
-                <Calendar className="w-3.5 h-3.5" /> <span>HORÁRIO UTC: 2026-05-23</span>
+                <Calendar className="w-3.5 h-3.5" /> <span>SNC: VOID ONLINE</span>
               </div>
               <p className="text-[11px] text-on-surface-variant pt-1 font-sans">
                 Operando sob condições rígidas de sandbox e iframe protegido. Imagens diretas ativas.
@@ -194,7 +198,7 @@ const AppContent: React.FC = () => {
         <div className="border-t border-outline-variant/50 max-w-7xl mx-auto my-8"></div>
 
         <div className="max-w-7xl mx-auto px-6 md:px-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-center text-outline">
-          <span>© 2026 ELECTRO_PRO Corp. Todos os direitos de blueprint intelectual reservados.</span>
+          <span>© 2026 VOID Technology Store. Todos os direitos de blueprint intelectual reservados.</span>
           <div className="flex gap-4 font-sans text-xs">
             <a href="#privacy" className="hover:text-primary transition-colors">Normas de Privacidade</a>
             <span>•</span>
@@ -207,6 +211,13 @@ const AppContent: React.FC = () => {
 
       {/* Modal Global de Conclusão do Checkout */}
       <CheckoutModal />
+
+      {/* Modal E-mail de Confirmação de Compra */}
+      <OrderConfirmationEmailModal 
+        order={emailModalOrder}
+        isOpen={emailModalOrder !== null}
+        onClose={() => setEmailModalOrder(null)}
+      />
     </div>
   );
 };

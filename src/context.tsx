@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { ViewType, Product, CartItem, User, Category, Order } from "./types";
 import { PRODUCTS } from "./data";
-import { isSupabaseConfigured, supabaseDb, DBUser } from "./lib/supabase";
+import { isSupabaseConfigured, supabase, supabaseDb, DBUser } from "./lib/supabase";
 
 interface AppContextType {
   currentView: ViewType;
@@ -31,6 +31,8 @@ interface AppContextType {
   // UI States
   showCheckoutModal: boolean;
   setShowCheckoutModal: (show: boolean) => void;
+  isProfileOpen: boolean;
+  setIsProfileOpen: (open: boolean) => void;
   recentSearches: string[];
   addRecentSearch: (query: string) => void;
   favorites: string[];
@@ -59,6 +61,7 @@ interface AppContextType {
   login: (email: string, password: string) => Promise<{ success: boolean; message: string }>;
   register: (name: string, email: string, password: string) => Promise<{ success: boolean; message: string }>;
   logout: () => void;
+  signInWithGoogle: () => Promise<{ success: boolean; message: string }>;
   isSupabaseConnected: boolean;
 
   // Real Order tracking & Profile Updates
@@ -91,6 +94,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [priceRange, setPriceRange] = useState<number>(5000);
   const [manufacturers, setManufacturers] = useState<string[]>([]);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>(["Core", "Ultra", "RTX 4090"]);
   const [favorites, setFavorites] = useState<string[]>([]);
 
@@ -242,32 +246,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [currentUser]);
 
-  // Initialize cart with default mock items
+  // Ref tracking to swap and preserve cart state between users synchronously and avoid race condition overwrites
+  const prevUserRef = React.useRef<User | null>(currentUser);
+
   useEffect(() => {
-    const cachedCart = localStorage.getItem("electro_cart");
+    // 1. Save previous user's cart state to their designated localStorage key
+    const prevUser = prevUserRef.current;
+    const prevKey = prevUser ? `electro_cart_${prevUser.id}` : "electro_cart_guest";
+    localStorage.setItem(prevKey, JSON.stringify(cart));
+
+    // 2. Load the newly active user's cart state
+    const currentKey = currentUser ? `electro_cart_${currentUser.id}` : "electro_cart_guest";
+    const cachedCart = localStorage.getItem(currentKey);
     if (cachedCart) {
       setCart(JSON.parse(cachedCart));
-      return;
-    }
-
-    const desktopCartItem = products.find(p => p.id === "apex-predator-x17");
-    const headphonesCartItem = products.find(p => p.id === "zenith-zero-anc");
-    
-    const initialCart: CartItem[] = [];
-    if (desktopCartItem) {
-      initialCart.push({ product: desktopCartItem, quantity: 1 });
-    }
-    if (headphonesCartItem) {
-      initialCart.push({ product: headphonesCartItem, quantity: 1 });
-    }
-    setCart(initialCart);
-  }, []);
-
-  useEffect(() => {
-    if (cart.length > 0) {
-      localStorage.setItem("electro_cart", JSON.stringify(cart));
     } else {
-      localStorage.removeItem("electro_cart");
+      // If none cached for this user, seed default items if guest, otherwise start empty
+      if (!currentUser) {
+        const desktopCartItem = products.find(p => p.id === "apex-predator-x17");
+        const headphonesCartItem = products.find(p => p.id === "zenith-zero-anc");
+        const initialCart: CartItem[] = [];
+        if (desktopCartItem) initialCart.push({ product: desktopCartItem, quantity: 1 });
+        if (headphonesCartItem) initialCart.push({ product: headphonesCartItem, quantity: 1 });
+        setCart(initialCart);
+      } else {
+        setCart([]);
+      }
+    }
+
+    // 3. Keep ref in sync for next login/logout swap event
+    prevUserRef.current = currentUser;
+  }, [currentUser]);
+
+  // Keep ongoing changes inside active user's database key
+  useEffect(() => {
+    const currentKey = currentUser ? `electro_cart_${currentUser.id}` : "electro_cart_guest";
+    if (cart.length > 0) {
+      localStorage.setItem(currentKey, JSON.stringify(cart));
+    } else {
+      localStorage.removeItem(currentKey);
     }
   }, [cart]);
 

@@ -1,9 +1,11 @@
 import React from "react";
 import { useApp } from "../context";
-import { ArrowLeft, ShoppingBag, Calendar, CheckCircle, Package, Truck, Clock, AlertTriangle } from "lucide-react";
+import { ArrowLeft, ShoppingBag, Calendar, CheckCircle, Package, Truck, Clock, AlertTriangle, Mail } from "lucide-react";
+import { OrderConfirmationEmailModal } from "./OrderConfirmationEmailModal";
 
 export const OrdersHistoryView: React.FC = () => {
   const { orders, setView, currentUser } = useApp();
+  const [selectedEmailOrder, setSelectedEmailOrder] = React.useState<any | null>(null);
 
   const userOrders = orders.filter(o => {
     if (!currentUser) return false;
@@ -247,11 +249,20 @@ export const OrdersHistoryView: React.FC = () => {
                           Transportadora Privada Prioritária • Coleta em 24 horas úteis
                         </p>
                       </div>
-                      <div className="flex sm:flex-col gap-x-4 justify-between w-full sm:w-auto items-center sm:items-end font-mono">
-                        <span className="text-outline text-xs sm:text-[10px] uppercase">Total Pago</span>
-                        <span className="text-primary font-sans font-black text-lg">
-                          ${order.grandTotal.toFixed(2)}
-                        </span>
+                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
+                        <button
+                          onClick={() => setSelectedEmailOrder(order)}
+                          className="px-3.5 py-1.5 bg-surface-container-highest hover:bg-surface-container-high active:scale-95 border border-outline-variant rounded-lg text-[10px] font-mono font-bold text-white transition-all flex items-center gap-1.5 cursor-pointer uppercase tracking-wider shrink-0"
+                          title="Visualizar e-mail de confirmação enviado para o cliente"
+                        >
+                          <Mail className="w-3.5 h-3.5 text-primary" /> Ver E-mail
+                        </button>
+                        <div className="flex sm:flex-col gap-x-4 justify-between items-center sm:items-end font-mono">
+                          <span className="text-outline text-xs sm:text-[10px] uppercase">Total Pago</span>
+                          <span className="text-primary font-sans font-black text-lg">
+                            ${order.grandTotal.toFixed(2)}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -261,6 +272,13 @@ export const OrdersHistoryView: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Modal E-mail de Confirmação de Compra */}
+      <OrderConfirmationEmailModal 
+        order={selectedEmailOrder}
+        isOpen={selectedEmailOrder !== null}
+        onClose={() => setSelectedEmailOrder(null)}
+      />
     </div>
   );
 };

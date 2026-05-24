@@ -183,7 +183,7 @@ export const CatalogView: React.FC = () => {
       </div>
 
       {/* Mobile Filter & Sort Bar */}
-      <div className="lg:hidden flex items-center justify-between gap-3 mb-6 bg-surface-container-low p-3 rounded-xl border border-outline-variant/60">
+      <div className="sticky top-[64px] z-30 lg:hidden flex items-center justify-between gap-3 mb-6 bg-surface-container-low/95 backdrop-blur-md p-3 rounded-xl border border-outline-variant/60 shadow-xl">
         <button
           onClick={() => setMobileFiltersOpen(true)}
           className="flex items-center gap-2 px-4 py-2.5 bg-surface-container-high border border-outline-variant/50 rounded-lg text-xs font-mono font-bold text-white cursor-pointer hover:bg-surface-container-highest transition-colors"
