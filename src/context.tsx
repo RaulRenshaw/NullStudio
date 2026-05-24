@@ -696,19 +696,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     try {
-      // Complete cleanup of any Supabase tokens in localStorage
+      // Clear all items from localStorage to prevent any stale state or ghost logins
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i);
-        if (key && (key.startsWith("sb-") || key.includes("supabase") || key.includes("auth-token") || key === "electro_current_user")) {
+        if (key && (
+          key.startsWith("sb-") || 
+          key.includes("supabase") || 
+          key.includes("auth-token") || 
+          key.startsWith("electro_")
+        )) {
           localStorage.removeItem(key);
         }
       }
+      // Also reset sessionStorage entirely
+      sessionStorage.clear();
     } catch (e) {
       console.warn("Storage cleanup warning:", e);
     }
 
     setCurrentUser(null);
     setView("home");
+    
+    // Reboot the application state instantly to prevent any state re-propagation or stale listener triggers
+    window.location.reload();
   };
 
   // Real Order list appending handler
