@@ -60,6 +60,7 @@ interface AppContextType {
   currentUser: User | null;
   login: (email: string, password: string) => Promise<{ success: boolean; message: string }>;
   register: (name: string, email: string, password: string) => Promise<{ success: boolean; message: string }>;
+  loginGuest: (name: string, email: string) => void;
   logout: () => void;
   signInWithGoogle: () => Promise<{ success: boolean; message: string }>;
   isSupabaseConnected: boolean;
@@ -695,6 +696,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, message: "Cadastro e conexão de segurança ativos." };
   };
 
+  const loginGuest = (name: string, email: string) => {
+    const emailLower = email.trim().toLowerCase();
+    const existing = users.find(u => u.email.toLowerCase() === emailLower);
+    
+    if (existing) {
+      setCurrentUser({
+        id: existing.id,
+        name: existing.name,
+        email: existing.email,
+        role: existing.role,
+        status: existing.status,
+        phone: existing.phone || "",
+        address: existing.address || ""
+      });
+    } else {
+      const guestId = "guest-" + Math.floor(10000 + Math.random() * 90000);
+      const tempGuestUser: User = {
+        id: guestId,
+        name: name.trim() || `Convidado ${guestId.slice(-4)}`,
+        email: emailLower,
+        role: "Cliente",
+        status: "Ativo",
+        phone: "",
+        address: ""
+      };
+      setCurrentUser(tempGuestUser);
+    }
+  };
+
   const signInWithGoogle = async (): Promise<{ success: boolean; message: string }> => {
     if (!supabase) {
       return { success: false, message: "O banco de dados do Supabase não foi configurado de forma completa nestas credenciais do projeto." };
@@ -793,7 +823,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } : u));
     
     // Sync to Supabase
-    if (supabase) {
+    if (supabase && !currentUser.id.startsWith("guest-")) {
       const matchInDb = users.find(u => u.id === currentUser.id) as DBUser;
       if (matchInDb) {
         await supabaseDb.upsertUser({
@@ -862,6 +892,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentUser,
         login,
         register,
+        loginGuest,
         logout,
         signInWithGoogle,
         isSupabaseConnected,

@@ -255,42 +255,112 @@ export const supabaseDb = {
 
   async upsertOrder(order: Order): Promise<boolean> {
     if (!supabase) return false;
+    
+    // Attempt 1: Modern/Full camelCase with raw JSON items
     try {
-      // Unified payload with both camelCase and snake_case column layout for absolute compatibility
-      const payload = {
-        id: order.id,
-        date: order.date,
-        items: order.items, // Try raw JSONB array/object
-        subtotal: order.subtotal,
-        grandTotal: order.grandTotal,
-        grand_total: order.grandTotal,
-        status: order.status,
-        userId: order.userId || null,
-        user_id: order.userId || null,
-        userEmail: order.userEmail || null,
-        user_email: order.userEmail || null,
-      };
-
       const { error } = await supabase
         .from("orders")
-        .upsert(payload);
-
-      if (error) {
-        console.warn("Supabase order upsert warning, retrying with serialized items...", error);
-        // Fallback with stringified items for environments requiring text serialization for jsonb
-        const { error: err2 } = await supabase
-          .from("orders")
-          .upsert({
-            ...payload,
-            items: JSON.stringify(order.items)
-          });
-        if (err2) throw err2;
-      }
-      return true;
-    } catch (err) {
-      console.warn("Supabase upsert order error (orders table may not exist yet):", err);
-      return false;
+        .upsert({
+          id: order.id,
+          date: order.date,
+          items: order.items,
+          subtotal: order.subtotal,
+          grandTotal: order.grandTotal,
+          status: order.status,
+          userId: order.userId || null,
+          userEmail: order.userEmail || null,
+        });
+      if (!error) return true;
+      console.warn("Supabase upsert order Attempt 1 (camelCase raw) failed:", error);
+    } catch (e) {
+      console.warn("Supabase upsert order Attempt 1 crashed:", e);
     }
+
+    // Attempt 2: Standard snake_case with raw JSON items
+    try {
+      const { error } = await supabase
+        .from("orders")
+        .upsert({
+          id: order.id,
+          date: order.date,
+          items: order.items,
+          subtotal: order.subtotal,
+          grand_total: order.grandTotal,
+          status: order.status,
+          user_id: order.userId || null,
+          user_email: order.userEmail || null,
+        });
+      if (!error) return true;
+      console.warn("Supabase upsert order Attempt 2 (snake_case raw) failed:", error);
+    } catch (e) {
+      console.warn("Supabase upsert order Attempt 2 crashed:", e);
+    }
+
+    // Attempt 3: camelCase with serialized text items
+    try {
+      const { error } = await supabase
+        .from("orders")
+        .upsert({
+          id: order.id,
+          date: order.date,
+          items: JSON.stringify(order.items),
+          subtotal: order.subtotal,
+          grandTotal: order.grandTotal,
+          status: order.status,
+          userId: order.userId || null,
+          userEmail: order.userEmail || null,
+        });
+      if (!error) return true;
+      console.warn("Supabase upsert order Attempt 3 (camelCase text items) failed:", error);
+    } catch (e) {
+      console.warn("Supabase upsert order Attempt 3 crashed:", e);
+    }
+
+    // Attempt 4: snake_case with serialized text items
+    try {
+      const { error } = await supabase
+        .from("orders")
+        .upsert({
+          id: order.id,
+          date: order.date,
+          items: JSON.stringify(order.items),
+          subtotal: order.subtotal,
+          grand_total: order.grandTotal,
+          status: order.status,
+          user_id: order.userId || null,
+          user_email: order.userEmail || null,
+        });
+      if (!error) return true;
+      console.warn("Supabase upsert order Attempt 4 (snake_case text items) failed:", error);
+    } catch (e) {
+      console.warn("Supabase upsert order Attempt 4 crashed:", e);
+    }
+
+    // Attempt 5: Minimal payload to avoid schema dependency altogether
+    try {
+      const { error } = await supabase
+        .from("orders")
+        .upsert({
+          id: order.id,
+          date: order.date,
+          items: order.items,
+          subtotal: order.subtotal,
+          status: order.status,
+        });
+      if (!error) return true;
+      console.warn("Supabase upsert order Attempt 5 (minimal raw items) failed:", error);
+    } catch (e) {
+      console.warn("Supabase upsert order Attempt 5 crashed:", e);
+    }
+
+    console.error("========================================= SUPABASE SYNC ERROR =========================================");
+    console.error("DIAGNÓSTICO: O pedido não pôde ser salvo no seu Supabase. Isso geralmente ocorre por dois motivos:");
+    console.error("1. A tabela 'orders' ainda não foi criada. Por favor, execute as instruções SQL encontradas em '/supabase_migration.sql' no SQL Editor do seu painel Supabase (https://database.new).");
+    console.error("2. Foram alteradas restrições de permissões ou RLS estão ativas sem a devida liberação.");
+    console.error("O pedido continuará guardado localmente e funcionando normalmente em modo Sandbox/LocalStorage.");
+    console.error("=========================================================================================================");
+
+    return false;
   },
 
   // --- STORAGE UPLOAD ---
