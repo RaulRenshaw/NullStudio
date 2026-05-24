@@ -367,18 +367,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Re-fetch orders when currentUser changes to ensure 100% correct data sync per profile
   useEffect(() => {
     if (!supabase) return;
-
     const fetchOrdersForSession = async () => {
       try {
         const dbOrders = await supabaseDb.fetchOrders();
         if (dbOrders) {
-          setOrders(dbOrders);
+          setOrders(prev => {
+            const dbIds = new Set(dbOrders.map((o: any) => o.id));
+            const localOnly = prev.filter(o => !dbIds.has(o.id));
+            return [...localOnly, ...dbOrders]; // ✅ mantém pedidos locais não confirmados ainda
+          });
         }
       } catch (err) {
-        console.warn("Error re-fetching orders for active session:", err);
+        console.warn("Error re-fetching orders:", err);
       }
     };
-
     fetchOrdersForSession();
   }, [currentUser]);
 
@@ -782,8 +784,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Real Order list appending handler
   const addOrder = async (order: Order) => {
     setOrders(prev => [order, ...prev]);
-    if (supabase) {
-      await supabaseDb.upsertOrder(order);
+    if (isSupabaseConfigured && supabase) {
+      const ok = await supabaseDb.upsertOrder(order);
+      if (!ok) console.error("❌ Pedido não salvo no Supabase:", order);
     }
   };
 

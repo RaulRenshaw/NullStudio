@@ -179,7 +179,7 @@ export const CheckoutModal: React.FC = () => {
     }
   };
 
-  const handleConclude = () => {
+  const handleConclude = async () => {
     // Generate and store dynamic Order for dashboard profile review
     const orderItems = cart.map(item => ({
       id: item.product.id,
@@ -200,7 +200,7 @@ export const CheckoutModal: React.FC = () => {
       userEmail: currentUser?.email
     };
 
-    addOrder(newOrder);
+    await addOrder(newOrder); // ✅ aguarda o Supabase antes de qualquer outra coisa
 
     setFinished(true);
     setTimeout(() => {
