@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { Product, Category, User } from "../types";
+import { Product, Category, User, Order } from "../types";
 
 // Dynamic loading of Supabase keys from import.meta.env
 const supabaseUrl = (((import.meta as any).env?.VITE_SUPABASE_URL || "") as string).trim();
@@ -81,20 +81,10 @@ export const supabaseDb = {
         .order("price", { ascending: false });
       if (error) throw error;
       return data.map(item => ({
-        id: item.id,
-        name: item.name,
-        category: item.category,
-        price: item.price,
-        originalPrice: item.original_price ?? item.originalPrice,
-        discount: item.discount,
-        subtitle: item.subtitle,
-        tag: item.tag,
-        rating: item.rating,
-        reviewsCount: item.reviews_count ?? item.reviewsCount,
-        description: item.description,
-        image: item.image,
-        gallery: typeof item.gallery === "string" ? JSON.parse(item.gallery) : (item.gallery ?? []),
-        specs: typeof item.specs === "string" ? JSON.parse(item.specs) : (item.specs ?? {})
+        ...item,
+        // Ensure specs and gallery are correctly parsed if stored as JSON/text
+        specs: typeof item.specs === "string" ? JSON.parse(item.specs) : item.specs,
+        gallery: typeof item.gallery === "string" ? JSON.parse(item.gallery) : item.gallery
       })) as Product[];
     } catch (err) {
       console.warn("Supabase products fetch failed:", err);
@@ -105,35 +95,67 @@ export const supabaseDb = {
   async upsertProduct(product: Product): Promise<boolean> {
     if (!supabase) return false;
     try {
+      const dbPayload = {
+        id: product.id,
+        name: product.name,
+        category: product.category,
+        price: product.price,
+        original_price: product.originalPrice, // map to column original_price
+        discount: product.discount,
+        subtitle: product.subtitle,
+        tag: product.tag,
+        rating: product.rating,
+        reviews_count: product.reviewsCount, // map to column reviews_count
+        description: product.description,
+        image: product.image,
+        gallery: product.gallery ? JSON.stringify(product.gallery) : null,
+        specs: product.specs ? JSON.stringify(product.specs) : null
+      };
+
+      // Compatibility checks because standard column names in Postgres could be different
       const { error } = await supabase
         .from("products")
         .upsert({
-          id: product.id,
-          name: product.name,
-          category: product.category,
-          price: product.price,
-          original_price: product.originalPrice ?? null,
-          discount: product.discount ?? null,
-          subtitle: product.subtitle ?? null,
-          tag: product.tag ?? null,
-          rating: product.rating ?? 5.0,
-          reviews_count: product.reviewsCount ?? 0,
-          description: product.description,
-          image: product.image,
-          gallery: Array.isArray(product.gallery) && product.gallery.length > 0
-            ? product.gallery
-            : null,
-          specs: product.specs && Object.keys(product.specs).length > 0
-            ? product.specs
-            : null
+          id: dbPayload.id,
+          name: dbPayload.name,
+          category: dbPayload.category,
+          price: dbPayload.price,
+          originalPrice: product.originalPrice,
+          discount: dbPayload.discount,
+          subtitle: dbPayload.subtitle,
+          tag: dbPayload.tag,
+          rating: dbPayload.rating,
+          reviewsCount: product.reviewsCount,
+          description: dbPayload.description,
+          image: dbPayload.image,
+          gallery: product.gallery,
+          specs: product.specs
         });
       if (error) {
-        console.error("upsertProduct error:", error.message, error.details, error.hint);
-        throw error;
+        // Fallback with exact column mappings for older tables
+        const { error: err2 } = await supabase
+          .from("products")
+          .upsert({
+            id: dbPayload.id,
+            name: dbPayload.name,
+            category: dbPayload.category,
+            price: dbPayload.price,
+            original_price: product.originalPrice,
+            discount: dbPayload.discount,
+            subtitle: dbPayload.subtitle,
+            tag: dbPayload.tag,
+            rating: dbPayload.rating,
+            reviews_count: product.reviewsCount,
+            description: dbPayload.description,
+            image: dbPayload.image,
+            gallery: product.gallery,
+            specs: product.specs
+          });
+        if (err2) throw err2;
       }
       return true;
-    } catch (err: any) {
-      console.error("Supabase upsert product error:", err?.message ?? err);
+    } catch (err) {
+      console.error("Supabase upsert product error:", err);
       return false;
     }
   },
@@ -181,9 +203,7 @@ export const supabaseDb = {
           role: user.role,
           status: user.status,
           avatar: user.avatar || "",
-          password: user.password || "",
-          phone: (user as any).phone || null,
-          address: (user as any).address || null
+          password: user.password || "" // we save password field
         });
       if (error) throw error;
       return true;
@@ -209,64 +229,70 @@ export const supabaseDb = {
   },
 
   // --- ORDERS ---
-  async fetchOrders(): Promise<any[] | null> {
+  async fetchOrders(): Promise<Order[] | null> {
     if (!supabase) return null;
     try {
       const { data, error } = await supabase
         .from("orders")
         .select("*")
-        .order("created_at", { ascending: false });
+        .order("date", { ascending: false });
       if (error) throw error;
-      return data.map((o: any) => ({
-        id: o.id,
-        date: o.date,
-        status: o.status,
-        subtotal: o.subtotal,
-        grandTotal: o.grand_total,
-        userId: o.user_id,
-        userEmail: o.user_email,
-        items: typeof o.items === "string" ? JSON.parse(o.items) : (o.items ?? [])
-      }));
+      return data.map((item: any) => ({
+        id: item.id,
+        date: item.date,
+        items: typeof item.items === "string" ? JSON.parse(item.items) : (item.items || []),
+        subtotal: Number(item.subtotal),
+        grandTotal: Number(item.grandTotal !== undefined ? item.grandTotal : (item.grand_total || item.subtotal)),
+        status: item.status,
+        userId: item.userId !== undefined ? item.userId : (item.user_id || undefined),
+        userEmail: item.userEmail !== undefined ? item.userEmail : (item.user_email || undefined),
+      })) as Order[];
     } catch (err) {
-      console.warn("Supabase orders fetch failed:", err);
+      console.warn("Supabase orders fetch failed (orders table may not exist yet, running locally):", err);
       return null;
     }
   },
 
-  async upsertOrder(order: any): Promise<boolean> {
+  async upsertOrder(order: Order): Promise<boolean> {
     if (!supabase) return false;
     try {
-      const { error } = await supabase
-        .from("orders")
-        .upsert({
-          id: order.id,
-          date: order.date,
-          status: order.status,
-          subtotal: order.subtotal,
-          grand_total: order.grandTotal,
-          user_id: order.userId ?? null,
-          user_email: order.userEmail ?? null,
-          items: order.items ?? []
-        });
-      if (error) throw error;
-      return true;
-    } catch (err) {
-      console.error("Supabase upsert order error:", err);
-      return false;
-    }
-  },
+      // Compatibility payload with both camelCase and snake_case column names
+      const camelCasePayload = {
+        id: order.id,
+        date: order.date,
+        items: order.items, // JSONB field
+        subtotal: order.subtotal,
+        grandTotal: order.grandTotal,
+        status: order.status,
+        userId: order.userId || null,
+        userEmail: order.userEmail || null,
+      };
 
-  async updateOrderStatus(orderId: string, status: string): Promise<boolean> {
-    if (!supabase) return false;
-    try {
+      const snakeCasePayload = {
+        id: order.id,
+        date: order.date,
+        items: JSON.stringify(order.items),
+        subtotal: order.subtotal,
+        grand_total: order.grandTotal,
+        status: order.status,
+        user_id: order.userId || null,
+        user_email: order.userEmail || null,
+      };
+
       const { error } = await supabase
         .from("orders")
-        .update({ status })
-        .eq("id", orderId);
-      if (error) throw error;
+        .upsert(camelCasePayload);
+
+      if (error) {
+        // Fallback for snake_case column layout
+        const { error: err2 } = await supabase
+          .from("orders")
+          .upsert(snakeCasePayload);
+        if (err2) throw err2;
+      }
       return true;
     } catch (err) {
-      console.error("Supabase update order status error:", err);
+      console.warn("Supabase upsert order error (orders table may not exist yet):", err);
       return false;
     }
   },
@@ -275,33 +301,27 @@ export const supabaseDb = {
   async uploadProductImage(file: File): Promise<string | null> {
     if (!supabase) return null;
     try {
-      const fileExt = (file.name.split(".").pop() || "jpg").toLowerCase();
+      const fileExt = file.name.split('.').pop() || "png";
       const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 10)}.${fileExt}`;
-      // Upload direto na raiz do bucket (sem subpasta) para evitar problemas de permissão
-      const filePath = fileName;
+      const filePath = `products/${fileName}`;
 
-      const { data: uploadData, error: uploadError } = await supabase.storage
+      const { error } = await supabase.storage
         .from("products")
         .upload(filePath, file, {
           cacheControl: "3600",
-          upsert: true // upsert=true evita erro de "already exists"
+          upsert: false
         });
 
-      if (uploadError) {
-        console.error("Storage upload error:", uploadError);
-        // Propaga a mensagem real do Supabase para o caller poder exibir
-        throw new Error(uploadError.message);
-      }
+      if (error) throw error;
 
       const { data: publicUrlData } = supabase.storage
         .from("products")
-        .getPublicUrl(uploadData?.path ?? filePath);
+        .getPublicUrl(filePath);
 
       return publicUrlData.publicUrl;
-    } catch (err: any) {
+    } catch (err) {
       console.error("Supabase storage upload error:", err);
-      // Re-throw para que o AdminView mostre a mensagem real
-      throw err;
+      return null;
     }
   }
 };

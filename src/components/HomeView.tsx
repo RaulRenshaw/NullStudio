@@ -226,7 +226,7 @@ export const HomeView: React.FC = () => {
                     <div className="absolute w-[75%] h-[75%] bg-primary/10 blur-[70px] rounded-full pointer-events-none"></div>
                     <img 
                       alt={slide.name} 
-                      className="relative z-10 w-full max-w-[260px] h-[220px] object-cover rounded-3xl border-2 border-white/10 shadow-3xl drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] cursor-pointer"
+                      className="relative z-10 w-full max-w-[320px] h-[280px] object-cover rounded-3xl border-2 border-white/10 shadow-3xl drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] cursor-pointer"
                       src={slide.image}
                       onClick={() => selectProduct(slide)}
                     />

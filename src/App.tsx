@@ -6,6 +6,7 @@
 import React, { useState, useEffect } from "react";
 import { AppProvider, useApp } from "./context";
 import { Header } from "./components/Header";
+import { ProfileDrawer } from "./components/ProfileDrawer";
 import { HomeView } from "./components/HomeView";
 import { CatalogView } from "./components/CatalogView";
 import { CartView } from "./components/CartView";
@@ -14,7 +15,6 @@ import { AdminView } from "./components/AdminView";
 import { AuthView } from "./components/AuthView";
 import { OrdersHistoryView } from "./components/OrdersHistoryView";
 import { CheckoutModal } from "./components/CheckoutModal";
-import { ProfileDrawer } from "./components/ProfileDrawer";
 import { OrderConfirmationEmailModal } from "./components/OrderConfirmationEmailModal";
 import { ShieldCheck, Calendar, CheckCircle2, AlertCircle } from "lucide-react";
 import { Order } from "./types";
@@ -144,6 +144,9 @@ const AppContent: React.FC = () => {
         {/* Barra de Navegação Superior */}
         <Header />
         
+        {/* Responsive Slide Out Profile Drawer rendered at root level to bypass header CSS backdrop stacking context */}
+        <ProfileDrawer isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
+        
         {/* Tela de exibição principal */}
         <main className="relative">
           {renderView()}
@@ -212,9 +215,6 @@ const AppContent: React.FC = () => {
 
       {/* Modal Global de Conclusão do Checkout */}
       <CheckoutModal />
-
-      {/* Profile Drawer — renderizado no nível raiz para funcionar independente do scroll */}
-      <ProfileDrawer isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
 
       {/* Modal E-mail de Confirmação de Compra */}
       <OrderConfirmationEmailModal 

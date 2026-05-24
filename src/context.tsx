@@ -40,8 +40,8 @@ interface AppContextType {
   
   // Dynamic Product list & CRUD
   products: Product[];
-  addProduct: (product: Omit<Product, "id">) => Promise<boolean>;
-  updateProduct: (product: Product) => Promise<boolean>;
+  addProduct: (product: Omit<Product, "id">) => Promise<void>;
+  updateProduct: (product: Product) => Promise<void>;
   deleteProduct: (productId: string) => Promise<void>;
   
   // Dynamic Categories & CRUD
@@ -60,14 +60,14 @@ interface AppContextType {
   currentUser: User | null;
   login: (email: string, password: string) => Promise<{ success: boolean; message: string }>;
   register: (name: string, email: string, password: string) => Promise<{ success: boolean; message: string }>;
-  logout: () => Promise<void>;
+  logout: () => void;
   signInWithGoogle: () => Promise<{ success: boolean; message: string }>;
   isSupabaseConnected: boolean;
 
   // Real Order tracking & Profile Updates
   orders: Order[];
   addOrder: (order: Order) => Promise<void>;
-  updateOrderStatus: (orderId: string, newStatus: string) => void;
+  updateOrderStatus: (orderId: string, newStatus: string) => Promise<void>;
   updateProfile: (name: string, email: string, phone?: string, address?: string) => Promise<void>;
 
   // Hero Carousel Selection
@@ -76,6 +76,47 @@ interface AppContextType {
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export interface StructuredAddress {
+  cep: string;
+  rua: string;
+  numero: string;
+  complemento: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
+}
+
+export const parseAddress = (addressStr?: string): StructuredAddress => {
+  try {
+    if (addressStr && addressStr.trim().startsWith("{")) {
+      return JSON.parse(addressStr);
+    }
+  } catch (e) {}
+  return {
+    cep: "",
+    rua: addressStr || "",
+    numero: "",
+    complemento: "",
+    bairro: "",
+    cidade: "",
+    uf: ""
+  };
+};
+
+export const formatAddressForDisplay = (addr: StructuredAddress): string => {
+  if (!addr.rua) return "";
+  const parts = [
+    addr.rua,
+    addr.numero ? `, nº ${addr.numero}` : "",
+    addr.complemento ? ` - ${addr.complemento}` : "",
+    addr.bairro ? ` (${addr.bairro})` : "",
+    addr.cidade ? `, ${addr.cidade}` : "",
+    addr.uf ? ` - ${addr.uf}` : "",
+    addr.cep ? ` - CEP: ${addr.cep}` : ""
+  ];
+  return parts.filter(Boolean).join("");
+};
 
 const mapCategoryToPortuguese = (cat: string) => {
   if (cat === "Computers" || cat === "Computadores") return "Computadores";
@@ -174,15 +215,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ];
   });
 
+  const handleSupabaseAuthUser = async (sbUser: any, currentUsersList: User[]) => {
+    const email = sbUser.email;
+    if (!email) return;
+
+    const name = sbUser.user_metadata?.full_name || sbUser.email.split("@")[0];
+    const avatar = sbUser.user_metadata?.avatar_url || "";
+
+    // Look for existing user
+    let existing = currentUsersList.find(u => u.email.toLowerCase() === email.toLowerCase());
+
+    if (!existing) {
+      const newUser: DBUser = {
+        id: sbUser.id || "usr-" + Date.now().toString(),
+        name,
+        email,
+        role: "Cliente",
+        status: "Ativo",
+        avatar,
+        password: ""
+      };
+
+      setUsers(prev => {
+        if (prev.some(u => u.email.toLowerCase() === email.toLowerCase())) return prev;
+        return [newUser, ...prev];
+      });
+
+      if (supabase) {
+        await supabaseDb.upsertUser(newUser);
+      }
+      existing = newUser;
+    }
+
+    setCurrentUser({
+      id: existing.id,
+      name: existing.name,
+      email: existing.email,
+      role: existing.role,
+      status: existing.status,
+      avatar: existing.avatar,
+      phone: existing.phone || "",
+      address: existing.address || ""
+    });
+  };
+
   // --- Realtime Supabase Data Synchronization & Lazy Seeding ---
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
+    if (!supabase) return;
 
     const pullDataFromSupabase = async () => {
       try {
         const dbCategories = await supabaseDb.fetchCategories();
+        let latestCategories = categories;
         if (dbCategories && dbCategories.length > 0) {
           setCategories(dbCategories);
+          latestCategories = dbCategories;
         } else {
           for (const cat of categories) {
             await supabaseDb.upsertCategory(cat);
@@ -199,25 +286,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
 
         const dbUsers = await supabaseDb.fetchUsers();
+        let latestUsers = users;
         if (dbUsers && dbUsers.length > 0) {
           setUsers(dbUsers);
+          latestUsers = dbUsers;
         } else {
           for (const u of users) {
             await supabaseDb.upsertUser(u as DBUser);
           }
         }
 
+        // Sync orders
         const dbOrders = await supabaseDb.fetchOrders();
         if (dbOrders && dbOrders.length > 0) {
-          // Merge: mantém pedidos locais que ainda não chegaram ao banco
-          setOrders(prev => {
-            const dbIds = new Set(dbOrders.map((o: any) => o.id));
-            const localOnly = prev.filter(o => !dbIds.has(o.id));
-            return [...localOnly, ...dbOrders];
-          });
+          setOrders(dbOrders);
+        } else {
+          for (const order of orders) {
+            await supabaseDb.upsertOrder(order);
+          }
         }
 
         setIsSupabaseConnected(true);
+
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          await handleSupabaseAuthUser(session.user, latestUsers);
+        }
       } catch (err) {
         console.warn("Supabase connection check fail - keeping local sandbox:", err);
         setIsSupabaseConnected(false);
@@ -225,154 +319,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     pullDataFromSupabase();
-  }, []);
-
-  // --- Supabase Auth State Listener (Google OAuth redirect handling) ---
-  useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
-
-    // Restore existing session on mount (e.g. user refreshes page after Google login)
-    const restoreSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user && !currentUser) {
-        const authUser = session.user;
-        const isGoogle =
-          authUser.app_metadata?.provider === "google" ||
-          (authUser.identities ?? []).some((i: any) => i.provider === "google");
-        if (!isGoogle) return;
-
-        const googleName =
-          authUser.user_metadata?.full_name ||
-          authUser.user_metadata?.name ||
-          authUser.email?.split("@")[0] ||
-          "Usuário Google";
-        const googleAvatar = authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || "";
-        const googleEmail = authUser.email ?? "";
-
-        const dbUsers = await supabaseDb.fetchUsers();
-        const existingUser = (dbUsers ?? []).find(
-          (u) => u.email.toLowerCase() === googleEmail.toLowerCase()
-        );
-
-        setCurrentUser({
-          id: existingUser?.id ?? authUser.id,
-          name: existingUser?.name ?? googleName,
-          email: googleEmail,
-          role: existingUser?.role ?? "Cliente",
-          status: existingUser?.status ?? "Ativo",
-          avatar: existingUser?.avatar ?? googleAvatar,
-          phone: (existingUser as any)?.phone,
-          address: (existingUser as any)?.address,
-        });
-      }
-    };
-
-    restoreSession();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      // Ignore non-login events or when we already have a local user set
-      if (!session?.user) {
-        // SIGNED_OUT from Supabase Auth — clear local user too
-        if (event === "SIGNED_OUT") {
-          setCurrentUser(null);
-        }
-        return;
-      }
-
-      const authUser = session.user;
-
-      // Only handle Google provider sign-ins (or initial session restore)
-      const isGoogle = authUser.app_metadata?.provider === "google" ||
-        (authUser.identities ?? []).some((i: any) => i.provider === "google");
-
-      if (!isGoogle && event !== "SIGNED_IN") return;
-
-      // Build name from Google metadata
-      const googleName =
-        authUser.user_metadata?.full_name ||
-        authUser.user_metadata?.name ||
-        authUser.email?.split("@")[0] ||
-        "Usuário Google";
-
-      const googleAvatar =
-        authUser.user_metadata?.avatar_url ||
-        authUser.user_metadata?.picture ||
-        "";
-
-      const googleEmail = authUser.email ?? "";
-
-      // Check if user already exists in our users table
-      let dbUsers = await supabaseDb.fetchUsers();
-      let existingUser = (dbUsers ?? []).find(
-        (u) => u.email.toLowerCase() === googleEmail.toLowerCase()
-      );
-
-      let userId: string;
-      let userRole: string;
-      let userStatus: string;
-
-      if (existingUser) {
-        // Update name/avatar if changed
-        userId = existingUser.id;
-        userRole = existingUser.role;
-        userStatus = existingUser.status;
-
-        if (
-          existingUser.name !== googleName ||
-          existingUser.avatar !== googleAvatar
-        ) {
-          const updated: DBUser = {
-            ...existingUser,
-            name: googleName,
-            avatar: googleAvatar,
-          };
-          await supabaseDb.upsertUser(updated);
-          setUsers((prev) =>
-            prev.map((u) => (u.id === userId ? { ...u, name: googleName, avatar: googleAvatar } : u))
-          );
-        }
-      } else {
-        // New Google user — create record
-        userId = authUser.id ?? "usr-google-" + Date.now();
-        userRole = "Cliente";
-        userStatus = "Ativo";
-
-        const newUser: DBUser = {
-          id: userId,
-          name: googleName,
-          email: googleEmail,
-          role: userRole,
-          status: userStatus,
-          avatar: googleAvatar,
-          password: "", // OAuth users have no password
-        };
-
-        setUsers((prev) => [newUser, ...prev]);
-        await supabaseDb.upsertUser(newUser);
-      }
-
-      // Set as currentUser in app context
-      const appUser: User = {
-        id: userId,
-        name: googleName,
-        email: googleEmail,
-        role: userRole,
-        status: userStatus,
-        avatar: googleAvatar,
-        phone: existingUser ? (existingUser as any).phone : undefined,
-        address: existingUser ? (existingUser as any).address : undefined,
-      };
-
-      setCurrentUser(appUser);
-
-      // Redirect to home after successful OAuth login
-      if (event === "SIGNED_IN") {
-        setView("home");
+      if (session?.user) {
+        const dbU = await supabaseDb.fetchUsers();
+        await handleSupabaseAuthUser(session.user, dbU || users);
+      } else if (event === "SIGNED_OUT") {
+        setCurrentUser(null);
       }
     });
 
     return () => {
-      subscription.unsubscribe();
+      subscription?.unsubscribe();
     };
   }, []);
 
@@ -405,22 +363,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [currentUser]);
 
-  // Ref tracking to swap and preserve cart state between users synchronously and avoid race condition overwrites
-  const prevUserRef = React.useRef<User | null>(currentUser);
+  // Ref-based cart ownership tracking to prevent async race condition overwrites when switching accounts
+  const cartOwnerIdRef = React.useRef<string>(currentUser ? currentUser.id : "guest");
 
+  // Swap cart when the current user changes
   useEffect(() => {
-    // 1. Save previous user's cart state to their designated localStorage key
-    const prevUser = prevUserRef.current;
-    const prevKey = prevUser ? `electro_cart_${prevUser.id}` : "electro_cart_guest";
-    localStorage.setItem(prevKey, JSON.stringify(cart));
-
-    // 2. Load the newly active user's cart state
     const currentKey = currentUser ? `electro_cart_${currentUser.id}` : "electro_cart_guest";
     const cachedCart = localStorage.getItem(currentKey);
+    
+    // Safely update the owner ref immediately
+    cartOwnerIdRef.current = currentUser ? currentUser.id : "guest";
+    
     if (cachedCart) {
       setCart(JSON.parse(cachedCart));
     } else {
-      // If none cached for this user, seed default items if guest, otherwise start empty
+      // Seed default items for first-time guests, start empty for registered accounts
       if (!currentUser) {
         const desktopCartItem = products.find(p => p.id === "apex-predator-x17");
         const headphonesCartItem = products.find(p => p.id === "zenith-zero-anc");
@@ -432,20 +389,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCart([]);
       }
     }
-
-    // 3. Keep ref in sync for next login/logout swap event
-    prevUserRef.current = currentUser;
   }, [currentUser]);
 
-  // Keep ongoing changes inside active user's database key
+  // Save changes to localStorage only if the state corresponds to the active user context
   useEffect(() => {
-    const currentKey = currentUser ? `electro_cart_${currentUser.id}` : "electro_cart_guest";
-    if (cart.length > 0) {
-      localStorage.setItem(currentKey, JSON.stringify(cart));
-    } else {
-      localStorage.removeItem(currentKey);
+    const activeOwner = currentUser ? currentUser.id : "guest";
+    if (cartOwnerIdRef.current === activeOwner) {
+      const currentKey = activeOwner === "guest" ? "electro_cart_guest" : `electro_cart_${activeOwner}`;
+      if (cart.length > 0) {
+        localStorage.setItem(currentKey, JSON.stringify(cart));
+      } else {
+        localStorage.removeItem(currentKey);
+      }
     }
-  }, [cart]);
+  }, [cart, currentUser]);
 
   const selectProduct = (product: Product) => {
     setSelectedProduct(product);
@@ -510,31 +467,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // --- Products CRUD with optional Supabase connection ---
-  const addProduct = async (prod: Omit<Product, "id">): Promise<boolean> => {
+  const addProduct = async (prod: Omit<Product, "id">) => {
     const newProd: Product = {
       ...prod,
       id: "prod-" + Date.now().toString()
     };
     setProducts(prev => [newProd, ...prev]);
 
-    if (isSupabaseConfigured) {
-      const ok = await supabaseDb.upsertProduct(newProd);
-      return ok;
+    if (supabase) {
+      await supabaseDb.upsertProduct(newProd);
     }
-    return true;
   };
 
-  const updateProduct = async (prod: Product): Promise<boolean> => {
+  const updateProduct = async (prod: Product) => {
     setProducts(prev => prev.map(p => p.id === prod.id ? prod : p));
     if (selectedProduct?.id === prod.id) {
       setSelectedProduct(prod);
     }
 
-    if (isSupabaseConfigured) {
-      const ok = await supabaseDb.upsertProduct(prod);
-      return ok;
+    if (supabase) {
+      await supabaseDb.upsertProduct(prod);
     }
-    return true;
   };
 
   const deleteProduct = async (id: string) => {
@@ -544,7 +497,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setView("catalog");
     }
 
-    if (isSupabaseConfigured) {
+    if (supabase) {
       await supabaseDb.deleteProduct(id);
     }
   };
@@ -558,11 +511,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setCategories(prev => [...prev, newCat]);
 
-    if (isSupabaseConfigured) {
-      const ok = await supabaseDb.upsertCategory(newCat);
-      if (!ok) {
-        console.error("❌ Categoria não salva no Supabase:", newCat);
-      }
+    if (supabase) {
+      await supabaseDb.upsertCategory(newCat);
     }
   };
 
@@ -577,14 +527,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (oldCat) {
       const updatedProducts = products.map(p => p.category === oldCat.name ? { ...p, category: name } : p);
       setProducts(updatedProducts);
-      if (isSupabaseConfigured) {
+      if (supabase) {
         for (const p of updatedProducts) {
           await supabaseDb.upsertProduct(p);
         }
       }
     }
 
-    if (isSupabaseConfigured) {
+    if (supabase) {
       await supabaseDb.upsertCategory(updatedCat);
     }
   };
@@ -592,7 +542,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteCategory = async (id: string) => {
     setCategories(prev => prev.filter(c => c.id !== id));
 
-    if (isSupabaseConfigured) {
+    if (supabase) {
       await supabaseDb.deleteCategory(id);
     }
   };
@@ -606,7 +556,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setUsers(prev => [newUser, ...prev]);
 
-    if (isSupabaseConfigured) {
+    if (supabase) {
       await supabaseDb.upsertUser(newUser);
     }
   };
@@ -614,7 +564,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateUser = async (usr: User) => {
     setUsers(prev => prev.map(u => u.id === usr.id ? usr : u));
 
-    if (isSupabaseConfigured) {
+    if (supabase) {
       await supabaseDb.upsertUser(usr as DBUser);
     }
   };
@@ -622,7 +572,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteUser = async (id: string) => {
     setUsers(prev => prev.filter(u => u.id !== id));
 
-    if (isSupabaseConfigured) {
+    if (supabase) {
       await supabaseDb.deleteUser(id);
     }
   };
@@ -630,7 +580,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // --- Auth state handlers ---
   const login = async (email: string, password: string): Promise<{ success: boolean; message: string }> => {
     let latestUsers = users as DBUser[];
-    if (isSupabaseConfigured) {
+    if (supabase) {
       const dbUsers = await supabaseDb.fetchUsers();
       if (dbUsers) {
         setUsers(dbUsers);
@@ -682,7 +632,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setUsers(prev => [newUser, ...prev]);
 
-    if (isSupabaseConfigured) {
+    if (supabase) {
       await supabaseDb.upsertUser(newUser);
     }
 
@@ -699,49 +649,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, message: "Cadastro e conexão de segurança ativos." };
   };
 
-  const logout = async () => {
-    setCurrentUser(null);
-    setView("home");
-    // Encerra sessão Supabase Auth (necessário para OAuth do Google)
-    if (isSupabaseConfigured && supabase) {
-      await supabase.auth.signOut();
-    }
-  };
-
   const signInWithGoogle = async (): Promise<{ success: boolean; message: string }> => {
-    if (!isSupabaseConfigured || !supabase) {
-      return { success: false, message: "Supabase não configurado. Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY para usar o login com Google." };
+    if (!supabase) {
+      return { success: false, message: "O banco de dados do Supabase não foi configurado de forma completa nestas credenciais do projeto." };
     }
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
           redirectTo: window.location.origin
         }
       });
       if (error) throw error;
-      // The page will redirect to Google — no further action needed here
-      return { success: true, message: "Redirecionando para o Google..." };
+      return { success: true, message: "Redirecionando para autenticação oficial do Google..." };
     } catch (err: any) {
-      return { success: false, message: err.message || "Erro ao iniciar login com Google." };
+      console.error("Google Auth error:", err);
+      return { success: false, message: err.message || "Falha na chamada com o servidor de login." };
     }
+  };
+
+  const logout = async () => {
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    setCurrentUser(null);
+    setView("home");
   };
 
   // Real Order list appending handler
   const addOrder = async (order: Order) => {
     setOrders(prev => [order, ...prev]);
-    if (isSupabaseConfigured) {
-      const ok = await supabaseDb.upsertOrder(order);
-      if (!ok) {
-        console.error("❌ Pedido não salvo no Supabase:", order);
-      }
+    if (supabase) {
+      await supabaseDb.upsertOrder(order);
     }
   };
 
   const updateOrderStatus = async (orderId: string, newStatus: string) => {
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus as any } : o));
-    if (isSupabaseConfigured) {
-      await supabaseDb.updateOrderStatus(orderId, newStatus);
+    const findOrder = orders.find(o => o.id === orderId);
+    if (findOrder && supabase) {
+      await supabaseDb.upsertOrder({
+        ...findOrder,
+        status: newStatus as any
+      });
     }
   };
 
@@ -770,7 +720,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } : u));
     
     // Sync to Supabase
-    if (isSupabaseConfigured) {
+    if (supabase) {
       const matchInDb = users.find(u => u.id === currentUser.id) as DBUser;
       if (matchInDb) {
         await supabaseDb.upsertUser({

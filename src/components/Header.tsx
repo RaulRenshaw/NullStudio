@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useApp } from "../context";
 import { Search, ShoppingCart, User, X, Laptop, Smartphone, Headphones, Gamepad, Settings } from "lucide-react";
+import { ProfileDrawer } from "./ProfileDrawer";
 
 export const Header: React.FC = () => {
   const {
@@ -240,8 +241,6 @@ export const Header: React.FC = () => {
           </div>
         </div>
       </div>
-
-      {/* Responsive Slide Out Profile Drawer is rendered at App level */}
     </header>
   );
 };
