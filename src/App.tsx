@@ -31,9 +31,23 @@ const AppContent: React.FC = () => {
 
     const val = searchParams.get("payment");
     if (val === "success") {
-      if (cart.length > 0) {
+      // Synchronous fallback read from localStorage to avoid any timing or async state load delays
+      let activeCart = [...cart];
+      if (activeCart.length === 0) {
+        const key = currentUser ? `electro_cart_${currentUser.id}` : "electro_cart_guest";
+        const saved = localStorage.getItem(key);
+        if (saved) {
+          try {
+            activeCart = JSON.parse(saved);
+          } catch (e) {
+            console.error("Failed to parse fallback storage cart:", e);
+          }
+        }
+      }
+
+      if (activeCart.length > 0) {
         // Create actual user order record
-        const orderItems = cart.map((item) => ({
+        const orderItems = activeCart.map((item) => ({
           id: item.product.id,
           name: item.product.name,
           quantity: item.quantity,
@@ -41,7 +55,7 @@ const AppContent: React.FC = () => {
           image: item.product.image,
         }));
 
-        const subtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
+        const subtotal = activeCart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
         const grandTotal = subtotal * 1.0825; // Including 8.25% taxes
 
         const newOrder = {

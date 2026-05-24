@@ -4,8 +4,23 @@ import { ArrowLeft, ShoppingBag, Calendar, CheckCircle, Package, Truck, Clock, A
 import { OrderConfirmationEmailModal } from "./OrderConfirmationEmailModal";
 
 export const OrdersHistoryView: React.FC = () => {
-  const { orders, setView, currentUser } = useApp();
+  const { orders, setView, currentUser, reloadOrders } = useApp();
   const [selectedEmailOrder, setSelectedEmailOrder] = React.useState<any | null>(null);
+  const [isSyncing, setIsSyncing] = React.useState(false);
+
+  React.useEffect(() => {
+    const sync = async () => {
+      setIsSyncing(true);
+      try {
+        await reloadOrders();
+      } catch (err) {
+        console.warn("Failed to sync orders:", err);
+      } finally {
+        setIsSyncing(false);
+      }
+    };
+    sync();
+  }, [reloadOrders]);
 
   const userOrders = orders.filter(o => {
     if (!currentUser) return false;
@@ -71,6 +86,11 @@ export const OrdersHistoryView: React.FC = () => {
             </button>
             <h1 className="text-2xl sm:text-3xl font-black uppercase text-white font-display tracking-tight flex items-center gap-2.5">
               <ShoppingBag className="w-6.5 h-6.5 text-primary" /> Histórico de Pedidos
+              {isSyncing && (
+                <span className="inline-flex items-center gap-1.5 text-[10px] py-1 px-2.5 bg-green-500/10 text-green-400 border border-green-500/20 rounded-full font-mono font-bold animate-pulse lowercase shrink-0">
+                  • sincronizando com banco
+                </span>
+              )}
             </h1>
           </div>
           <div className="text-left sm:text-right font-mono text-[10px] text-outline">

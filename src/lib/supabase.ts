@@ -246,6 +246,8 @@ export const supabaseDb = {
         status: item.status,
         userId: item.userId !== undefined ? item.userId : (item.user_id || undefined),
         userEmail: item.userEmail !== undefined ? item.userEmail : (item.user_email || undefined),
+        stripeSessionId: item.stripeSessionId !== undefined ? item.stripeSessionId : (item.stripe_session_id || undefined),
+        paymentIntentId: item.paymentIntentId !== undefined ? item.paymentIntentId : (item.payment_intent_id || undefined),
       })) as Order[];
     } catch (err) {
       console.warn("Supabase orders fetch failed (orders table may not exist yet, running locally):", err);
@@ -269,6 +271,8 @@ export const supabaseDb = {
           status: order.status,
           userId: order.userId || null,
           userEmail: order.userEmail || null,
+          stripeSessionId: order.stripeSessionId || null,
+          paymentIntentId: order.paymentIntentId || null,
         });
       if (!error) return true;
       console.warn("Supabase upsert order Attempt 1 (camelCase raw) failed:", error);
@@ -289,6 +293,8 @@ export const supabaseDb = {
           status: order.status,
           user_id: order.userId || null,
           user_email: order.userEmail || null,
+          stripe_session_id: order.stripeSessionId || null,
+          payment_intent_id: order.paymentIntentId || null,
         });
       if (!error) return true;
       console.warn("Supabase upsert order Attempt 2 (snake_case raw) failed:", error);
@@ -309,6 +315,8 @@ export const supabaseDb = {
           status: order.status,
           userId: order.userId || null,
           userEmail: order.userEmail || null,
+          stripeSessionId: order.stripeSessionId || null,
+          paymentIntentId: order.paymentIntentId || null,
         });
       if (!error) return true;
       console.warn("Supabase upsert order Attempt 3 (camelCase text items) failed:", error);
@@ -329,6 +337,8 @@ export const supabaseDb = {
           status: order.status,
           user_id: order.userId || null,
           user_email: order.userEmail || null,
+          stripe_session_id: order.stripeSessionId || null,
+          payment_intent_id: order.paymentIntentId || null,
         });
       if (!error) return true;
       console.warn("Supabase upsert order Attempt 4 (snake_case text items) failed:", error);

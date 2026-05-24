@@ -60,15 +60,33 @@ export interface OrderItem {
   image: string;
 }
 
+export type OrderStatus = 
+  | "PENDING"
+  | "PAID"
+  | "PROCESSING"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED"
+  | "REFUNDED"
+  | "Recebido"
+  | "Preparando"
+  | "A caminho"
+  | "Entregue"
+  | "Pendente"
+  | "Confirmado"
+  | "Despachado";
+
 export interface Order {
   id: string;
   date: string;
   items: OrderItem[];
   subtotal: number;
   grandTotal: number;
-  status: "Recebido" | "Preparando" | "A caminho" | "Entregue" | "Pendente" | "Confirmado" | "Despachado";
+  status: OrderStatus;
   userId?: string;
   userEmail?: string;
+  stripeSessionId?: string;
+  paymentIntentId?: string;
 }
 
 export interface PromoCode {

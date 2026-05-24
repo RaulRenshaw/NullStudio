@@ -70,6 +70,7 @@ interface AppContextType {
   addOrder: (order: Order) => Promise<void>;
   updateOrderStatus: (orderId: string, newStatus: string) => Promise<void>;
   updateProfile: (name: string, email: string, phone?: string, address?: string) => Promise<void>;
+  reloadOrders: () => Promise<void>;
 
   // Hero Carousel Selection
   heroProductsIds: string[];
@@ -130,7 +131,35 @@ const mapCategoryToPortuguese = (cat: string) => {
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentView, setView] = useState<ViewType>("home");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const userFromStorage = localStorage.getItem("electro_current_user");
+      const userObj = userFromStorage ? JSON.parse(userFromStorage) : null;
+      const key = userObj ? `electro_cart_${userObj.id}` : "electro_cart_guest";
+      const cached = localStorage.getItem(key);
+      if (cached) {
+        return JSON.parse(cached);
+      }
+    } catch (e) {
+      console.error("Failed to parse initial cart:", e);
+    }
+    return [];
+  });
+
+  // One-off migration to remove legacy seeded carts from local storage of previous sessions
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("electro_cart_seeded_clean_v2") !== "true") {
+        localStorage.removeItem("electro_cart_guest");
+        localStorage.removeItem("electro_cart_1");
+        localStorage.removeItem("electro_cart_usr-admin-seed");
+        localStorage.setItem("electro_cart_seeded_clean_v2", "true");
+        setCart([]);
+      }
+    } catch (e) {
+      console.warn("Storage migration failed:", e);
+    }
+  }, []);
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [priceRange, setPriceRange] = useState<number>(5000);
@@ -388,29 +417,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     fetchOrdersForSession();
   }, [currentUser]);
 
-  // Ref-based cart ownership tracking to prevent async race condition overwrites when switching accounts
-  const cartOwnerIdRef = React.useRef<string>(currentUser ? currentUser.id : "guest");
+  const prevUserIdRef = React.useRef<string | undefined>(currentUser?.id || "guest");
 
-  // Swap cart when the current user changes or merge guest items on login
   useEffect(() => {
-    const isLoggingIn = currentUser && cartOwnerIdRef.current === "guest";
-    const guestCartJson = localStorage.getItem("electro_cart_guest");
-    const guestCart: CartItem[] = guestCartJson ? JSON.parse(guestCartJson) : [];
-
-    const currentKey = currentUser ? `electro_cart_${currentUser.id}` : "electro_cart_guest";
-    const cachedCart = localStorage.getItem(currentKey);
+    const currentUserId = currentUser ? currentUser.id : "guest";
+    const prevUserId = prevUserIdRef.current;
     
-    // Safely update the owner ref immediately
-    cartOwnerIdRef.current = currentUser ? currentUser.id : "guest";
+    if (currentUserId === prevUserId) return;
     
-    let baseCart: CartItem[] = [];
-    if (cachedCart) {
-      baseCart = JSON.parse(cachedCart);
-    }
-
-    if (isLoggingIn && guestCart.length > 0) {
-      // Merge guest cart items into user's baseCart
-      const mergedCart = [...baseCart];
+    prevUserIdRef.current = currentUserId;
+    
+    if (prevUserId === "guest" && currentUser) {
+      // User just logged in! Load guest cart & merge with user cart
+      const guestCartJson = localStorage.getItem("electro_cart_guest");
+      let guestCart: CartItem[] = [];
+      try {
+        guestCart = guestCartJson ? JSON.parse(guestCartJson) : [];
+      } catch (e) {
+        console.error("Failed to parse guest cart:", e);
+      }
+      
+      const userKey = `electro_cart_${currentUser.id}`;
+      const userCartJson = localStorage.getItem(userKey);
+      let userCart: CartItem[] = [];
+      try {
+        userCart = userCartJson ? JSON.parse(userCartJson) : [];
+      } catch (e) {
+        console.error("Failed to parse user cart:", e);
+      }
+      
+      const mergedCart = [...userCart];
       guestCart.forEach(guestItem => {
         const existingIndex = mergedCart.findIndex(item => item.product.id === guestItem.product.id);
         if (existingIndex > -1) {
@@ -422,26 +458,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           mergedCart.push(guestItem);
         }
       });
-      setCart(mergedCart);
       
-      // Persist the merged cart configuration
-      localStorage.setItem(`electro_cart_${currentUser.id}`, JSON.stringify(mergedCart));
+      setCart(mergedCart);
+      localStorage.setItem(userKey, JSON.stringify(mergedCart));
       localStorage.removeItem("electro_cart_guest");
     } else {
-      setCart(baseCart);
+      const targetKey = currentUser ? `electro_cart_${currentUser.id}` : "electro_cart_guest";
+      const cached = localStorage.getItem(targetKey);
+      try {
+        setCart(cached ? JSON.parse(cached) : []);
+      } catch (e) {
+        setCart([]);
+      }
     }
   }, [currentUser]);
 
-  // Save changes to localStorage only if the state corresponds to the active user context
+  // Save changes to localStorage when the cart updates for the active owner
   useEffect(() => {
     const activeOwner = currentUser ? currentUser.id : "guest";
-    if (cartOwnerIdRef.current === activeOwner) {
-      const currentKey = activeOwner === "guest" ? "electro_cart_guest" : `electro_cart_${activeOwner}`;
-      if (cart.length > 0) {
-        localStorage.setItem(currentKey, JSON.stringify(cart));
-      } else {
-        localStorage.removeItem(currentKey);
-      }
+    const currentKey = activeOwner === "guest" ? "electro_cart_guest" : `electro_cart_${activeOwner}`;
+    if (cart && cart.length > 0) {
+      localStorage.setItem(currentKey, JSON.stringify(cart));
+    } else {
+      localStorage.removeItem(currentKey);
     }
   }, [cart, currentUser]);
 
@@ -727,7 +766,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: window.location.origin
+          redirectTo: window.location.origin,
+          queryParams: {
+            prompt: "select_account"
+          }
         }
       });
       if (error) throw error;
@@ -767,10 +809,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     setCurrentUser(null);
+    setCart([]);
     setView("home");
-    
-    // Reboot the application state instantly to prevent any state re-propagation or stale listener triggers
-    window.location.reload();
   };
 
   // Real Order list appending handler
@@ -829,6 +869,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           address: address?.trim()
         } as any);
       }
+    }
+  };
+
+  const reloadOrders = async () => {
+    if (!supabase) return;
+    try {
+      const dbOrders = await supabaseDb.fetchOrders();
+      if (dbOrders) {
+        setOrders(prev => {
+          const dbIds = new Set(dbOrders.map((o: any) => o.id));
+          const localOnly = prev.filter(o => !dbIds.has(o.id));
+          return [...localOnly, ...dbOrders];
+        });
+      }
+    } catch (err) {
+      console.warn("Error reloading orders from Supabase:", err);
     }
   };
 
@@ -896,6 +952,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addOrder,
         updateOrderStatus,
         updateProfile,
+        reloadOrders,
         
         heroProductsIds,
         setHeroProductsIds
