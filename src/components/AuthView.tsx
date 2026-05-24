@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useApp } from "../context";
-import { ShieldCheck, User, Mail, Lock, LogOut, CheckCircle2, UserCheck, Eye, EyeOff, Sparkles, Database } from "lucide-react";
+import { ShieldCheck, User, Mail, Lock, LogOut, CheckCircle2, UserCheck, Eye, EyeOff, Sparkles, Database, AlertCircle } from "lucide-react";
 
 export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) => {
   const {
@@ -8,6 +8,7 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
     login,
     register,
     logout,
+    signInWithGoogle,
     setView,
     isSupabaseConnected
   } = useApp();
@@ -30,40 +31,15 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
     setErrorMsg("");
     setSuccessMsg("");
     try {
-      // Elegant simulated round-trip delay to make Google authentication feel ultra-realistic
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      
-      // Attempt login or registration of the active reviewer account for premium experience
-      const res = await login(defaultAdminEmail, defaultAdminPass);
+      const res = await signInWithGoogle();
       if (res.success) {
-        setSuccessMsg("Autenticado com o Google com sucesso!");
-        setTimeout(() => {
-          setView("home");
-        }, 1200);
+        setSuccessMsg(res.message);
+        // Will redirect to Google — no need to navigate manually
       } else {
-        // Fallback: register a general secure google login account
-        const googleEmail = "google.user@gmail.com";
-        const resReg = await register("Google User", googleEmail, "google-pass-oauth");
-        if (resReg.success) {
-          setSuccessMsg("Conta Google cadastrada e conectada com sucesso!");
-          setTimeout(() => {
-            setView("home");
-          }, 1200);
-        } else {
-          // If already registered, log in directly
-          const resLog = await login(googleEmail, "google-pass-oauth");
-          if (resLog.success) {
-            setSuccessMsg("Conectado na conta Google!");
-            setTimeout(() => {
-              setView("home");
-            }, 1200);
-          } else {
-            setErrorMsg(resLog.message);
-          }
-        }
+        setErrorMsg(res.message);
       }
     } catch (err: any) {
-      setErrorMsg("Falha ao obter credenciais corporativas do Google.");
+      setErrorMsg("Falha ao iniciar login com Google.");
     } finally {
       setLoading(false);
     }
@@ -344,7 +320,7 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
                 type="button"
                 onClick={handleGoogleLogin}
                 disabled={loading}
-                className="w-full py-2.5 bg-white text-black font-extrabold text-[11px] uppercase tracking-wider font-mono rounded-lg hover:bg-slate-100 transition-all cursor-pointer flex items-center justify-center gap-2.5 shadow-md border border-slate-200"
+                className="w-full py-2.5 bg-white text-black font-extrabold text-[11px] uppercase tracking-wider font-mono rounded-lg hover:bg-slate-100 transition-all cursor-pointer flex items-center justify-center gap-2.5 shadow-md border border-slate-200 disabled:opacity-60"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
@@ -354,6 +330,12 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
                 </svg>
                 <span>{isRegister ? "Cadastrar com o Google" : "Conectar com o Google"}</span>
               </button>
+              {!isSupabaseConnected && (
+                <p className="text-[9px] text-outline font-mono text-center flex items-center justify-center gap-1 mt-1">
+                  <AlertCircle className="w-3 h-3 text-amber-500" />
+                  Login com Google requer Supabase configurado
+                </p>
+              )}
             </form>
 
             {/* Master login demo credentials trigger (helpful and secure) */}

@@ -14,13 +14,14 @@ import { AdminView } from "./components/AdminView";
 import { AuthView } from "./components/AuthView";
 import { OrdersHistoryView } from "./components/OrdersHistoryView";
 import { CheckoutModal } from "./components/CheckoutModal";
+import { ProfileDrawer } from "./components/ProfileDrawer";
 import { OrderConfirmationEmailModal } from "./components/OrderConfirmationEmailModal";
 import { ShieldCheck, Calendar, CheckCircle2, AlertCircle } from "lucide-react";
 import { Order } from "./types";
 
 // O controlador externo para a nossa lógica de visualização
 const AppContent: React.FC = () => {
-  const { currentView, currentUser, cart, clearCart, addOrder, setView } = useApp();
+  const { currentView, currentUser, cart, clearCart, addOrder, setView, isProfileOpen, setIsProfileOpen } = useApp();
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "info"; text: string } | null>(null);
   const [emailModalOrder, setEmailModalOrder] = useState<Order | null>(null);
 
@@ -211,6 +212,9 @@ const AppContent: React.FC = () => {
 
       {/* Modal Global de Conclusão do Checkout */}
       <CheckoutModal />
+
+      {/* Profile Drawer — renderizado no nível raiz para funcionar independente do scroll */}
+      <ProfileDrawer isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
 
       {/* Modal E-mail de Confirmação de Compra */}
       <OrderConfirmationEmailModal 

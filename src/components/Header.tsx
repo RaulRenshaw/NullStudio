@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useApp } from "../context";
 import { Search, ShoppingCart, User, X, Laptop, Smartphone, Headphones, Gamepad, Settings } from "lucide-react";
-import { ProfileDrawer } from "./ProfileDrawer";
 
 export const Header: React.FC = () => {
   const {
@@ -13,13 +12,14 @@ export const Header: React.FC = () => {
     setCategoryFilter,
     recentSearches,
     addRecentSearch,
-    currentUser
+    currentUser,
+    isProfileOpen,
+    setIsProfileOpen
   } = useApp();
 
   const [inputVal, setInputVal] = useState(searchQuery);
   const [showDropdown, setShowDropdown] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   // Synced state with changes
   useEffect(() => {
@@ -241,8 +241,7 @@ export const Header: React.FC = () => {
         </div>
       </div>
 
-      {/* Responsive Slide Out Profile Drawer */}
-      <ProfileDrawer isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
+      {/* Responsive Slide Out Profile Drawer is rendered at App level */}
     </header>
   );
 };

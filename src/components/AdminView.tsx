@@ -48,23 +48,54 @@ export const AdminView: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    setUploading(true);
+
+    // Fallback local: converte para base64 quando Supabase não está configurado
     if (!isSupabaseConfigured) {
-      triggerAlert("Supabase não está configurado de forma completa.", "error");
+      try {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target?.result as string;
+          if (dataUrl) {
+            setProdImage(dataUrl);
+            triggerAlert("Imagem carregada localmente (Supabase não configurado).");
+          } else {
+            triggerAlert("Falha ao ler o arquivo localmente.", "error");
+          }
+          setUploading(false);
+        };
+        reader.onerror = () => {
+          triggerAlert("Erro ao ler o arquivo.", "error");
+          setUploading(false);
+        };
+        reader.readAsDataURL(file);
+      } catch {
+        triggerAlert("Erro inesperado ao carregar imagem local.", "error");
+        setUploading(false);
+      }
       return;
     }
 
-    setUploading(true);
     try {
       const publicUrl = await supabaseDb.uploadProductImage(file);
       if (publicUrl) {
         setProdImage(publicUrl);
         triggerAlert("Imagem enviada com sucesso para o Supabase Storage!");
       } else {
-        triggerAlert("Erro ao fazer upload da imagem. O bucket 'products' precisa existir e ser público no Supabase.", "error");
+        triggerAlert("Upload retornou vazio. Verifique as políticas do bucket 'products'.", "error");
       }
-    } catch (err) {
-      console.error(err);
-      triggerAlert("Erro inesperado ao realizar upload.", "error");
+    } catch (err: any) {
+      console.error("Upload error:", err);
+      const msg = err?.message || "Erro desconhecido ao fazer upload.";
+      if (msg.includes("Bucket not found") || msg.includes("bucket")) {
+        triggerAlert("Bucket 'products' não encontrado. Execute o supabase_migration.sql no SQL Editor do Supabase.", "error");
+      } else if (msg.includes("row-level security") || msg.includes("policy") || msg.includes("violates")) {
+        triggerAlert("Permissão negada pelo Supabase Storage. Execute o supabase_migration.sql para recriar as políticas.", "error");
+      } else if (msg.includes("Invalid API key") || msg.includes("apikey") || msg.includes("JWT")) {
+        triggerAlert("Chave de API inválida. Verifique VITE_SUPABASE_ANON_KEY no arquivo .env.", "error");
+      } else {
+        triggerAlert(`Erro no upload: ${msg}`, "error");
+      }
     } finally {
       setUploading(false);
     }
@@ -144,7 +175,7 @@ export const AdminView: React.FC = () => {
     setSpecPairs(prev => prev.map(s => s.id === id ? { ...s, value: newVal } : s));
   };
 
-  const handleSaveProduct = (e: React.FormEvent) => {
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!prodName || !prodPrice || !prodCategory || !prodDesc || !prodImage) {
       triggerAlert("Por favor, preencha todos os campos obrigatórios.", "error");
@@ -172,12 +203,20 @@ export const AdminView: React.FC = () => {
     };
 
     if (editingProduct) {
-      updateProduct({ ...payload, id: editingProduct.id });
-      triggerAlert(`Produto "${prodName}" atualizado com sucesso!`);
+      const ok = await updateProduct({ ...payload, id: editingProduct.id });
+      if (ok) {
+        triggerAlert(`Produto "${prodName}" atualizado com sucesso!`);
+      } else {
+        triggerAlert(`Produto atualizado localmente, mas falhou ao salvar no Supabase. Verifique o console e as políticas RLS.`, "error");
+      }
       setEditingProduct(null);
     } else {
-      addProduct(payload);
-      triggerAlert(`Produto "${prodName}" adicionado com sucesso!`);
+      const ok = await addProduct(payload);
+      if (ok) {
+        triggerAlert(`Produto "${prodName}" adicionado com sucesso!`);
+      } else {
+        triggerAlert(`Produto criado localmente, mas falhou ao salvar no Supabase. Verifique o console e as políticas RLS.`, "error");
+      }
       setIsAddingProduct(false);
     }
   };
@@ -201,7 +240,7 @@ export const AdminView: React.FC = () => {
     }
   };
 
-  const handleSaveCategory = (e: React.FormEvent) => {
+  const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!catName) {
       triggerAlert("O nome da categoria é obrigatório.", "error");
@@ -209,11 +248,11 @@ export const AdminView: React.FC = () => {
     }
 
     if (editingCategory) {
-      updateCategory(editingCategory.id, catName);
+      await updateCategory(editingCategory.id, catName);
       triggerAlert(`Categoria atualizada para "${catName}"!`);
       setEditingCategory(null);
     } else {
-      addCategory(catName);
+      await addCategory(catName);
       triggerAlert(`Categoria "${catName}" adicionada com sucesso!`);
       setIsAddingCategory(false);
     }
@@ -429,6 +468,30 @@ export const AdminView: React.FC = () => {
                     </div>
                   </div>
                 </div>
+
+                {prodImage && (
+                  <div className="md:col-span-2 flex items-center gap-4 bg-surface-container-low border border-outline-variant/50 p-3 rounded-xl animate-fade-in">
+                    <img 
+                      src={prodImage} 
+                      alt="Prévia do hardware" 
+                      className="w-20 h-20 object-cover rounded bg-black/40 border border-outline-variant/60 shrink-0" 
+                      onError={(e) => {
+                        (e.target as HTMLElement).style.display = 'none';
+                      }}
+                    />
+                    <div className="space-y-1 leading-relaxed text-xs text-left">
+                      <p className="font-bold font-mono text-primary uppercase text-[9px] tracking-wider">Prévia da Imagem</p>
+                      <p className="text-on-surface-variant font-mono truncate max-w-[200px] sm:max-w-xs md:max-w-sm text-[10px]">{prodImage}</p>
+                      <button 
+                        type="button" 
+                        onClick={() => setProdImage("")}
+                        className="text-[10px] font-mono font-bold text-red-400 hover:text-red-300 uppercase underline cursor-pointer block pt-0.5"
+                      >
+                        Remover Imagem
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="space-y-1 md:col-span-2">
                   <label className="text-xs font-mono text-outline block font-bold">DESCRIÇÃO DETALHADA *</label>

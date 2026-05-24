@@ -1,10 +1,45 @@
 import React, { useState } from "react";
 import { useApp } from "../context";
-import { X, User, Mail, CreditCard, ShoppingBag, Shield, LogOut, CheckCircle, Package, Settings, Edit3, ArrowRight } from "lucide-react";
+import { X, User, Mail, ShoppingBag, Shield, LogOut, CheckCircle, Package, Settings, Edit3, ArrowRight, Phone, MapPin, Hash, Home, Building, Search } from "lucide-react";
 
 interface ProfileDrawerProps {
   isOpen: boolean;
   onClose: () => void;
+}
+
+interface AddressFields {
+  cep: string;
+  street: string;
+  number: string;
+  complement: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+}
+
+function parseAddress(address?: string): AddressFields {
+  if (!address) return { cep: "", street: "", number: "", complement: "", neighborhood: "", city: "", state: "" };
+  // Try to parse a formatted address string back into fields
+  // Format: "Rua X, 123, Comp, Bairro, Cidade - UF, CEP"
+  try {
+    const parts = address.split(", ");
+    return {
+      street: parts[0] || "",
+      number: parts[1] || "",
+      complement: parts[2] || "",
+      neighborhood: parts[3] || "",
+      city: (parts[4] || "").split(" - ")[0] || "",
+      state: (parts[4] || "").split(" - ")[1] || "",
+      cep: parts[5] || ""
+    };
+  } catch {
+    return { cep: "", street: address, number: "", complement: "", neighborhood: "", city: "", state: "" };
+  }
+}
+
+function formatAddress(a: AddressFields): string {
+  const parts = [a.street, a.number, a.complement, a.neighborhood, `${a.city}${a.state ? " - " + a.state : ""}`, a.cep].filter(Boolean);
+  return parts.join(", ");
 }
 
 export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose }) => {
@@ -14,14 +49,15 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
     updateProfile,
     logout,
     setView,
-    currentView
   } = useApp();
 
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(currentUser?.name || "");
   const [editEmail, setEditEmail] = useState(currentUser?.email || "");
   const [editPhone, setEditPhone] = useState(currentUser?.phone || "");
-  const [editAddress, setEditAddress] = useState(currentUser?.address || "");
+  const [addr, setAddr] = useState<AddressFields>(() => parseAddress(currentUser?.address));
+  const [cepLoading, setCepLoading] = useState(false);
+  const [cepError, setCepError] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
 
   React.useEffect(() => {
@@ -29,11 +65,41 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
       setEditName(currentUser.name);
       setEditEmail(currentUser.email);
       setEditPhone(currentUser.phone || "");
-      setEditAddress(currentUser.address || "");
+      setAddr(parseAddress(currentUser.address));
     }
   }, [currentUser]);
 
   if (!isOpen) return null;
+
+  const handleCepLookup = async () => {
+    const cleanCep = addr.cep.replace(/\D/g, "");
+    if (cleanCep.length !== 8) {
+      setCepError("CEP deve ter 8 dígitos.");
+      return;
+    }
+    setCepLoading(true);
+    setCepError("");
+    try {
+      const res = await fetch(`https://viacep.com.br/ws/${cleanCep}/json/`);
+      const data = await res.json();
+      if (data.erro) {
+        setCepError("CEP não encontrado.");
+        return;
+      }
+      setAddr(prev => ({
+        ...prev,
+        street: data.logradouro || prev.street,
+        neighborhood: data.bairro || prev.neighborhood,
+        city: data.localidade || prev.city,
+        state: data.uf || prev.state,
+        complement: data.complemento || prev.complement
+      }));
+    } catch {
+      setCepError("Erro ao consultar o CEP. Verifique sua conexão.");
+    } finally {
+      setCepLoading(false);
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +109,8 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
     }
     
     try {
-      await updateProfile(editName, editEmail, editPhone, editAddress);
+      const fullAddress = formatAddress(addr);
+      await updateProfile(editName, editEmail, editPhone, fullAddress);
       setStatusMsg("Cadastro do perfil atualizado!");
       setTimeout(() => {
         setStatusMsg("");
@@ -62,10 +129,10 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
   const activeOrders = orders.filter(o => {
     if (!currentUser) return false;
     return o.userId === currentUser.id || o.userEmail === currentUser.email;
-  }); // Reads live list from context & transaction checkout filtered by owner
+  });
 
   return (
-    <div className="fixed inset-0 z-[100] overflow-hidden leading-relaxed">
+    <div className="fixed inset-0 z-[200] overflow-hidden leading-relaxed">
       
       {/* Backdrop blur overlay click to close */}
       <div 
@@ -74,7 +141,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
       />
 
       {/* Drawer Container Panel: Bottom-Sheet on mobile, Side-Panel on Desktop */}
-      <div className="absolute bottom-0 md:top-0 md:bottom-auto md:inset-y-0 right-0 left-0 md:left-auto w-full md:max-w-md bg-surface-container rounded-t-3xl md:rounded-none border-t md:border-t-0 md:border-l border-outline-variant shadow-3xl flex flex-col focus:outline-none max-h-[88vh] md:max-h-full animate-slide-up md:animate-slide-in-right">
+      <div className="absolute bottom-0 md:top-0 md:bottom-auto md:inset-y-0 right-0 left-0 md:left-auto w-full md:max-w-md bg-surface-container rounded-t-3xl md:rounded-none border-t md:border-t-0 md:border-l border-outline-variant shadow-3xl flex flex-col focus:outline-none max-h-[92vh] md:max-h-full animate-slide-up md:animate-slide-in-right">
         
         {/* Bottom sheet top grab handles for premium mobile aesthetics */}
         <div className="w-14 h-1.5 bg-outline-variant/60 rounded-full mx-auto mt-3.5 mb-1.5 md:hidden shrink-0" />
@@ -121,6 +188,8 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                     onClick={() => {
                       setEditName(currentUser.name);
                       setEditEmail(currentUser.email);
+                      setEditPhone(currentUser.phone || "");
+                      setAddr(parseAddress(currentUser.address));
                       setIsEditing(true);
                     }}
                     className="w-full py-1.5 bg-white/5 border border-outline-variant/40 hover:bg-white/10 hover:border-outline-variant text-[11px] font-mono font-bold text-white uppercase tracking-wider rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
@@ -129,8 +198,12 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                   </button>
                 ) : (
                   <form onSubmit={handleSaveProfile} className="space-y-3 pt-2 border-t border-outline-variant/30 animate-fade-in">
+                    
+                    {/* Nome */}
                     <div className="space-y-1">
-                      <label className="text-[9px] font-mono text-outline block uppercase">Nome do Perfil</label>
+                      <label className="text-[9px] font-mono text-outline block uppercase flex items-center gap-1">
+                        <User className="w-3 h-3" /> Nome do Perfil
+                      </label>
                       <input 
                         type="text"
                         value={editName}
@@ -140,37 +213,137 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                       />
                     </div>
                     
+                    {/* E-mail */}
                     <div className="space-y-1">
-                      <label className="text-[9px] font-mono text-outline block uppercase">E-mail</label>
+                      <label className="text-[9px] font-mono text-outline block uppercase flex items-center gap-1">
+                        <Mail className="w-3 h-3" /> E-mail
+                      </label>
                       <input 
                         type="email"
                         value={editEmail}
                         onChange={(e) => setEditEmail(e.target.value)}
-                        className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary font-mono text-xs"
+                        className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary font-mono"
                         required
                       />
                     </div>
 
+                    {/* Telefone */}
                     <div className="space-y-1">
-                      <label className="text-[9px] font-mono text-outline block uppercase">Telefone</label>
+                      <label className="text-[9px] font-mono text-outline block uppercase flex items-center gap-1">
+                        <Phone className="w-3 h-3" /> Telefone
+                      </label>
                       <input 
-                        type="text"
+                        type="tel"
                         value={editPhone}
                         onChange={(e) => setEditPhone(e.target.value)}
-                        placeholder="Ex: (11) 99999-9999"
-                        className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary font-mono text-xs"
+                        placeholder="(11) 99999-9999"
+                        className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary font-mono"
                       />
                     </div>
 
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-mono text-outline block uppercase">Endereço Completo</label>
-                      <textarea 
-                        value={editAddress}
-                        onChange={(e) => setEditAddress(e.target.value)}
-                        placeholder="Ex: Rua das Flores, 123, São Paulo - SP"
-                        rows={2}
-                        className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary font-sans resize-none"
-                      />
+                    {/* Endereço — CEP com ViaCEP */}
+                    <div className="space-y-2 pt-1 border-t border-outline-variant/20">
+                      <span className="text-[9px] font-mono text-outline uppercase flex items-center gap-1">
+                        <MapPin className="w-3 h-3" /> Endereço de Entrega
+                      </span>
+
+                      {/* CEP */}
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-mono text-outline/70 block uppercase">CEP</label>
+                        <div className="flex gap-1.5">
+                          <input 
+                            type="text"
+                            value={addr.cep}
+                            onChange={(e) => { setAddr(p => ({ ...p, cep: e.target.value })); setCepError(""); }}
+                            placeholder="00000-000"
+                            maxLength={9}
+                            className="flex-1 bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary font-mono"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleCepLookup}
+                            disabled={cepLoading}
+                            className="px-2.5 py-1.5 bg-primary/20 hover:bg-primary/30 border border-primary/30 text-primary rounded text-[10px] font-mono font-bold uppercase flex items-center gap-1 transition-colors disabled:opacity-50 cursor-pointer"
+                          >
+                            <Search className="w-3 h-3" />
+                            {cepLoading ? "..." : "Buscar"}
+                          </button>
+                        </div>
+                        {cepError && <p className="text-[9px] text-red-400 font-mono">{cepError}</p>}
+                      </div>
+
+                      {/* Rua + Número */}
+                      <div className="grid grid-cols-[1fr_auto] gap-1.5">
+                        <div className="space-y-1">
+                          <label className="text-[9px] font-mono text-outline/70 block uppercase">Rua / Av.</label>
+                          <input 
+                            type="text"
+                            value={addr.street}
+                            onChange={(e) => setAddr(p => ({ ...p, street: e.target.value }))}
+                            placeholder="Ex: Rua das Flores"
+                            className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
+                          />
+                        </div>
+                        <div className="space-y-1 w-20">
+                          <label className="text-[9px] font-mono text-outline/70 block uppercase">Nº</label>
+                          <input 
+                            type="text"
+                            value={addr.number}
+                            onChange={(e) => setAddr(p => ({ ...p, number: e.target.value }))}
+                            placeholder="123"
+                            className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Complemento */}
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-mono text-outline/70 block uppercase">Complemento</label>
+                        <input 
+                          type="text"
+                          value={addr.complement}
+                          onChange={(e) => setAddr(p => ({ ...p, complement: e.target.value }))}
+                          placeholder="Apto, Sala, Bloco..."
+                          className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
+                        />
+                      </div>
+
+                      {/* Bairro */}
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-mono text-outline/70 block uppercase">Bairro</label>
+                        <input 
+                          type="text"
+                          value={addr.neighborhood}
+                          onChange={(e) => setAddr(p => ({ ...p, neighborhood: e.target.value }))}
+                          placeholder="Ex: Centro"
+                          className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
+                        />
+                      </div>
+
+                      {/* Cidade + Estado */}
+                      <div className="grid grid-cols-[1fr_auto] gap-1.5">
+                        <div className="space-y-1">
+                          <label className="text-[9px] font-mono text-outline/70 block uppercase">Cidade</label>
+                          <input 
+                            type="text"
+                            value={addr.city}
+                            onChange={(e) => setAddr(p => ({ ...p, city: e.target.value }))}
+                            placeholder="Ex: São Paulo"
+                            className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
+                          />
+                        </div>
+                        <div className="space-y-1 w-16">
+                          <label className="text-[9px] font-mono text-outline/70 block uppercase">UF</label>
+                          <input 
+                            type="text"
+                            value={addr.state}
+                            onChange={(e) => setAddr(p => ({ ...p, state: e.target.value.toUpperCase() }))}
+                            placeholder="SP"
+                            maxLength={2}
+                            className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary uppercase"
+                          />
+                        </div>
+                      </div>
                     </div>
 
                     {statusMsg && (
@@ -180,14 +353,14 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <button
                         type="submit"
-                        className="py-1.5 bg-primary text-on-primary text-[10px] font-mono font-bold rounded hover:opacity-90 transition-opacity"
+                        className="py-1.5 bg-primary text-on-primary text-[10px] font-mono font-bold rounded hover:opacity-90 transition-opacity cursor-pointer"
                       >
                         SALVAR
                       </button>
                       <button
                         type="button"
-                        onClick={() => { setIsEditing(false); setStatusMsg(""); }}
-                        className="py-1.5 bg-surface-container-high border border-outline-variant text-[10px] font-mono font-bold text-outline rounded hover:text-white transition-colors"
+                        onClick={() => { setIsEditing(false); setStatusMsg(""); setCepError(""); }}
+                        className="py-1.5 bg-surface-container-high border border-outline-variant text-[10px] font-mono font-bold text-outline rounded hover:text-white transition-colors cursor-pointer"
                       >
                         CANCELAR
                       </button>
@@ -213,7 +386,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                 </button>
               )}
 
-              {/* MY ORDERS LOG SECTION COOKED AS A DIRECT ROUTE BUTTON */}
+              {/* MY ORDERS LOG SECTION */}
               <div className="space-y-3">
                 <button
                   onClick={() => {

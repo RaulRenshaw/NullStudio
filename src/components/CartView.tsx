@@ -9,7 +9,9 @@ export const CartView: React.FC = () => {
     updateQuantity,
     setView,
     setCategoryFilter,
-    currentUser
+    currentUser,
+    setIsProfileOpen,
+    setShowCheckoutModal
   } = useApp();
 
   const [promoInput, setPromoInput] = useState("");
@@ -61,6 +63,19 @@ export const CartView: React.FC = () => {
       setView("auth");
       return;
     }
+
+    // Validate that user has delivery info
+    if (!currentUser.phone || !currentUser.address) {
+      setApiError(
+        !currentUser.phone && !currentUser.address
+          ? "⚠️ Complete seu perfil com telefone e endereço de entrega antes de finalizar a compra."
+          : !currentUser.phone
+          ? "⚠️ Adicione seu telefone de contato no perfil antes de finalizar a compra."
+          : "⚠️ Adicione seu endereço de entrega no perfil antes de finalizar a compra."
+      );
+      return;
+    }
+
     setCheckingOut(true);
     setApiError(null);
 
@@ -81,19 +96,31 @@ export const CartView: React.FC = () => {
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Falha na comunicação com o Stripe Checkout.");
+        const errorData = await response.json().catch(() => ({}));
+        const errMsg = errorData.error || "";
+        // If Stripe key is missing, fall back to local checkout modal
+        if (response.status === 401 || errMsg.includes("STRIPE_SECRET_KEY")) {
+          setCheckingOut(false);
+          setShowCheckoutModal(true);
+          return;
+        }
+        throw new Error(errMsg || "Falha na comunicação com o Stripe Checkout.");
       }
 
       const data = await response.json();
-      
-      // Redirect dynamically either to Stripe real checkout page or simulated portal url
+
       if (data.url) {
         window.location.href = data.url;
       } else {
         throw new Error("Sessão Stripe retornou nula ou inválida.");
       }
     } catch (err: any) {
+      // Network error (e.g. no backend running in dev) — fall back to local checkout
+      if (err instanceof TypeError && err.message.includes("fetch")) {
+        setCheckingOut(false);
+        setShowCheckoutModal(true);
+        return;
+      }
       console.error("Cart Checkout Error:", err);
       setApiError(err.message || "Não foi possível iniciar o Stripe Checkout. Por favor, tente novamente mais tarde.");
       setCheckingOut(false);
@@ -298,8 +325,16 @@ export const CartView: React.FC = () => {
 
               {/* Feedbacks de redirecionamento ou API */}
               {apiError && (
-                <div className="bg-red-500/10 border border-red-500/30 p-3 rounded-lg text-xs font-mono text-red-400">
-                  {apiError}
+                <div className="bg-red-500/10 border border-red-500/30 p-3 rounded-lg text-xs font-mono text-red-400 space-y-2">
+                  <p>{apiError}</p>
+                  {apiError.includes("perfil") && (
+                    <button
+                      onClick={() => setIsProfileOpen(true)}
+                      className="text-primary underline text-[11px] font-bold cursor-pointer hover:text-primary/80"
+                    >
+                      → Abrir perfil para completar
+                    </button>
+                  )}
                 </div>
               )}
 

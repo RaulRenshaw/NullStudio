@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useApp } from "../context";
-import { X, CheckCircle, Package, Truck, Check } from "lucide-react";
+import { X, CheckCircle, Package, Truck, Check, AlertCircle, User } from "lucide-react";
 
 export const CheckoutModal: React.FC = () => {
   const {
@@ -10,7 +10,8 @@ export const CheckoutModal: React.FC = () => {
     clearCart,
     setView,
     addOrder,
-    currentUser
+    currentUser,
+    setIsProfileOpen
   } = useApp();
 
   const [finished, setFinished] = useState(false);
@@ -23,8 +24,13 @@ export const CheckoutModal: React.FC = () => {
   const shipping = subtotal > 500 ? 0 : 25;
   const grandTotal = subtotal + taxes + shipping;
 
-  const handleConclude = () => {
-    // Generate and store dynamic Order for dashboard profile review
+  const missingPhone = !currentUser?.phone;
+  const missingAddress = !currentUser?.address;
+  const hasMissingInfo = missingPhone || missingAddress;
+
+  const handleConclude = async () => {
+    if (hasMissingInfo) return; // Button is disabled anyway
+
     const orderItems = cart.map(item => ({
       id: item.product.id,
       name: item.product.name,
@@ -44,7 +50,7 @@ export const CheckoutModal: React.FC = () => {
       userEmail: currentUser?.email
     };
 
-    addOrder(newOrder);
+    await addOrder(newOrder);
 
     setFinished(true);
     setTimeout(() => {
@@ -56,19 +62,19 @@ export const CheckoutModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4">
       {/* Overlay escuro de fundo */}
-      <div 
+      <div
         onClick={() => { if (!finished) setShowCheckoutModal(false); }}
         className="absolute inset-0 bg-black/85 backdrop-blur-sm transition-opacity"
       ></div>
 
       {/* Container principal do diálogo */}
       <div className="bg-surface border border-outline-variant rounded-xl max-w-lg w-full p-8 relative z-10 shadow-2xl overflow-y-auto max-h-[90vh] animate-fade-in space-y-6">
-        
+
         {/* Ícone de fechar */}
         {!finished && (
-          <button 
+          <button
             onClick={() => setShowCheckoutModal(false)}
             className="absolute top-4 right-4 p-1 hover:bg-surface-container-high rounded-full text-outline hover:text-on-surface cursor-pointer transition-colors"
             title="Fechar"
@@ -87,7 +93,7 @@ export const CheckoutModal: React.FC = () => {
               Os componentes de alta fidelidade foram designados para a fila de produção. Você será redirecionado para a página inicial operacional.
             </p>
             <div className="w-12 h-1 bg-primary/20 rounded mx-auto overflow-hidden">
-              <div className="h-full bg-primary animate-[infinite-scroll_2s_ease-in-out_infinite] w-6 rounded"></div>
+              <div className="h-full bg-primary w-6 rounded animate-pulse"></div>
             </div>
           </div>
         ) : (
@@ -102,6 +108,32 @@ export const CheckoutModal: React.FC = () => {
             </div>
 
             <div className="border-t border-outline-variant/60"></div>
+
+            {/* Alerta de perfil incompleto */}
+            {hasMissingInfo && (
+              <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 space-y-3">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <div className="text-xs font-mono text-amber-300 leading-relaxed">
+                    <p className="font-bold uppercase tracking-wider mb-1">Perfil incompleto</p>
+                    <p>Para finalizar a compra, complete seu perfil com:</p>
+                    <ul className="mt-1 space-y-0.5 text-amber-400/80">
+                      {missingPhone && <li>• Telefone de contato</li>}
+                      {missingAddress && <li>• Endereço de entrega</li>}
+                    </ul>
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    setShowCheckoutModal(false);
+                    setIsProfileOpen(true);
+                  }}
+                  className="w-full py-2 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-mono text-[11px] font-bold uppercase rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <User className="w-3.5 h-3.5" /> Completar Perfil Agora
+                </button>
+              </div>
+            )}
 
             {/* Lista dos componentes sendo adquiridos */}
             <div className="space-y-3">
@@ -147,11 +179,12 @@ export const CheckoutModal: React.FC = () => {
             </div>
 
             {/* Botão de Finalização */}
-            <button 
+            <button
               onClick={handleConclude}
-              className="w-full py-3.5 bg-primary text-on-primary font-bold text-xs rounded-lg cursor-pointer hover:opacity-95 transition-all font-mono tracking-wider uppercase text-center"
+              disabled={hasMissingInfo}
+              className="w-full py-3.5 bg-primary disabled:opacity-40 disabled:cursor-not-allowed text-on-primary font-bold text-xs rounded-lg cursor-pointer hover:opacity-95 transition-all font-mono tracking-wider uppercase text-center"
             >
-              CONCLUIR MONTAGEM DO PEDIDO
+              {hasMissingInfo ? "COMPLETE O PERFIL PARA CONTINUAR" : "CONCLUIR MONTAGEM DO PEDIDO"}
             </button>
           </>
         )}
