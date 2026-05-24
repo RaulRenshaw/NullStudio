@@ -15,7 +15,9 @@ CREATE TABLE IF NOT EXISTS public.categories (
 
 -- Enable Row Level Security (RLS) optionally, or allow full read/write for local console
 ALTER TABLE public.categories ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Permitir leitura pública de categorias" ON public.categories;
 CREATE POLICY "Permitir leitura pública de categorias" ON public.categories FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Permitir modificações por todos (Console/Admin)" ON public.categories;
 CREATE POLICY "Permitir modificações por todos (Console/Admin)" ON public.categories FOR ALL USING (true) WITH CHECK (true);
 
 
@@ -42,7 +44,9 @@ CREATE TABLE IF NOT EXISTS public.products (
 );
 
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Permitir leitura pública de produtos" ON public.products;
 CREATE POLICY "Permitir leitura pública de produtos" ON public.products FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Permitir modificações por todos no catálogo" ON public.products;
 CREATE POLICY "Permitir modificações por todos no catálogo" ON public.products FOR ALL USING (true) WITH CHECK (true);
 
 
@@ -60,7 +64,9 @@ CREATE TABLE IF NOT EXISTS public.users (
 );
 
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Permitir leitura pública de usuários" ON public.users;
 CREATE POLICY "Permitir leitura pública de usuários" ON public.users FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Permitir modificações por todos na autenticação" ON public.users;
 CREATE POLICY "Permitir modificações por todos na autenticação" ON public.users FOR ALL USING (true) WITH CHECK (true);
 
 
@@ -71,14 +77,17 @@ VALUES ('products', 'products', true)
 ON CONFLICT (id) DO NOTHING;
 
 -- Storage Security Policies for "products"
+DROP POLICY IF EXISTS "Leitura pública de imagens" ON storage.objects;
 CREATE POLICY "Leitura pública de imagens"
 ON storage.objects FOR SELECT
 USING (bucket_id = 'products');
 
+DROP POLICY IF EXISTS "Permitir upload para todos" ON storage.objects;
 CREATE POLICY "Permitir upload para todos"
 ON storage.objects FOR INSERT
 WITH CHECK (bucket_id = 'products');
 
+DROP POLICY IF EXISTS "Permitir deleção para todos" ON storage.objects;
 CREATE POLICY "Permitir deleção para todos"
 ON storage.objects FOR DELETE
 USING (bucket_id = 'products');
@@ -117,6 +126,8 @@ CREATE TABLE IF NOT EXISTS public.orders (
 );
 
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Permitir leitura pública de pedidos" ON public.orders;
 CREATE POLICY "Permitir leitura pública de pedidos" ON public.orders FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Permitir modificações por todos em pedidos" ON public.orders;
 CREATE POLICY "Permitir modificações por todos em pedidos" ON public.orders FOR ALL USING (true) WITH CHECK (true);
 

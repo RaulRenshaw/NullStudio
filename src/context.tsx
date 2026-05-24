@@ -363,6 +363,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [currentUser]);
 
+  // Re-fetch orders when currentUser changes to ensure 100% correct data sync per profile
+  useEffect(() => {
+    if (!supabase) return;
+
+    const fetchOrdersForSession = async () => {
+      try {
+        const dbOrders = await supabaseDb.fetchOrders();
+        if (dbOrders) {
+          setOrders(dbOrders);
+        }
+      } catch (err) {
+        console.warn("Error re-fetching orders for active session:", err);
+      }
+    };
+
+    fetchOrdersForSession();
+  }, [currentUser]);
+
   // Ref-based cart ownership tracking to prevent async race condition overwrites when switching accounts
   const cartOwnerIdRef = React.useRef<string>(currentUser ? currentUser.id : "guest");
 
@@ -669,9 +687,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = async () => {
-    if (supabase) {
-      await supabase.auth.signOut();
+    try {
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
+    } catch (err) {
+      console.warn("Error during supabase signOut, forcing local cleanup:", err);
     }
+
+    try {
+      // Complete cleanup of any Supabase tokens in localStorage
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key && (key.startsWith("sb-") || key.includes("supabase") || key.includes("auth-token") || key === "electro_current_user")) {
+          localStorage.removeItem(key);
+        }
+      }
+    } catch (e) {
+      console.warn("Storage cleanup warning:", e);
+    }
+
     setCurrentUser(null);
     setView("home");
   };
