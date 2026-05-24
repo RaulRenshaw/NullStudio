@@ -1,0 +1,6 @@
+{
+  "name": "VOID",
+  "description": "VOID Technology Store - Precision engineered consumer electronics brand for premium audio, ultra-wide displays, and high-performance computing hardware.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

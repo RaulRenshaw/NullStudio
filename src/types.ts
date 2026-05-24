@@ -1,0 +1,78 @@
+export interface TechSpec {
+  CPU?: string;
+  GPU?: string;
+  RAM?: string;
+  OS?: string;
+  Display?: string;
+  Storage?: string;
+  Weight?: string;
+  Battery?: string;
+  Camera?: string;
+  Connectivity?: string;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+  originalPrice?: number;
+  discount?: string;
+  subtitle?: string; // Spec identifier for catalog
+  tag?: string;      // Backordered, New, Premium, Best Seller
+  rating?: number;
+  reviewsCount?: number;
+  description: string;
+  image: string;
+  gallery?: string[];
+  specs?: TechSpec;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: "Administrador" | "Cliente" | "Moderador";
+  status: "Ativo" | "Inativo";
+  avatar?: string;
+  phone?: string;
+  address?: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface CartItem {
+  product: Product;
+  quantity: number;
+}
+
+export type ViewType = "home" | "catalog" | "cart" | "details" | "admin" | "auth" | "orders-history";
+
+export interface OrderItem {
+  id: string;
+  name: string;
+  quantity: number;
+  price: number;
+  image: string;
+}
+
+export interface Order {
+  id: string;
+  date: string;
+  items: OrderItem[];
+  subtotal: number;
+  grandTotal: number;
+  status: "Recebido" | "Preparando" | "A caminho" | "Entregue" | "Pendente" | "Confirmado" | "Despachado";
+  userId?: string;
+  userEmail?: string;
+}
+
+export interface PromoCode {
+  code: string;
+  type: "percent" | "fixed";
+  value: number;
+}

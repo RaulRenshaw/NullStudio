@@ -1,0 +1,220 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useEffect } from "react";
+import { AppProvider, useApp } from "./context";
+import { Header } from "./components/Header";
+import { HomeView } from "./components/HomeView";
+import { CatalogView } from "./components/CatalogView";
+import { CartView } from "./components/CartView";
+import { ProductDetailsView } from "./components/ProductDetailsView";
+import { AdminView } from "./components/AdminView";
+import { AuthView } from "./components/AuthView";
+import { OrdersHistoryView } from "./components/OrdersHistoryView";
+import { CheckoutModal } from "./components/CheckoutModal";
+import { ShieldCheck, Calendar, CheckCircle2, AlertCircle } from "lucide-react";
+
+// O controlador externo para a nossa lógica de visualização
+const AppContent: React.FC = () => {
+  const { currentView, currentUser, cart, clearCart, addOrder, setView } = useApp();
+  const [toastMessage, setToastMessage] = useState<{ type: "success" | "info"; text: string } | null>(null);
+
+  // Sync parameter interceptors for Stripe Payment callbacks
+  useEffect(() => {
+    const searchParams = new URLSearchParams(window.location.search);
+
+    const val = searchParams.get("payment");
+    if (val === "success") {
+      if (cart.length > 0) {
+        // Create actual user order record
+        const orderItems = cart.map((item) => ({
+          id: item.product.id,
+          name: item.product.name,
+          quantity: item.quantity,
+          price: item.product.price,
+          image: item.product.image,
+        }));
+
+        const subtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
+        const grandTotal = subtotal * 1.0825; // Including 8.25% taxes
+
+        const newOrder = {
+          id: "PED-" + Math.floor(10000 + Math.random() * 90000),
+          date: new Date().toISOString().split("T")[0],
+          items: orderItems,
+          subtotal,
+          grandTotal,
+          status: "Confirmado" as const,
+          userId: currentUser?.id,
+          userEmail: currentUser?.email,
+        };
+
+        addOrder(newOrder);
+        clearCart();
+        setToastMessage({
+          type: "success",
+          text: `Compra concluída com sucesso via Stripe! Pedido gerado: ${newOrder.id}`,
+        });
+        setView("orders-history");
+      }
+      // Remove query parameters from Address bar
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (val === "cancel") {
+      setToastMessage({
+        type: "info",
+        text: "Checkout do Stripe cancelado pelo usuário. Itens continuam no carrinho.",
+      });
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [cart, currentUser, addOrder, clearCart, setView]);
+
+  const renderView = () => {
+    switch (currentView) {
+      case "home":
+        return <HomeView />;
+      case "catalog":
+        return <CatalogView />;
+      case "cart":
+        return <CartView />;
+      case "details":
+        return <ProductDetailsView />;
+      case "auth":
+        return <AuthView />;
+      case "orders-history":
+        return <OrdersHistoryView />;
+      case "admin":
+        if (currentUser && currentUser.role === "Administrador") {
+          return <AdminView />;
+        } else {
+          // Force authorization flow for admin console requests
+          return <AuthView fallbackView="admin" />;
+        }
+      default:
+        return <HomeView />;
+    }
+  };
+
+  // Auto-clear Stripe toast notifications after 7 seconds
+  useEffect(() => {
+    if (toastMessage) {
+      const timer = setTimeout(() => {
+        setToastMessage(null);
+      }, 7000);
+      return () => clearTimeout(timer);
+    }
+  }, [toastMessage]);
+
+  return (
+    <div className="min-h-screen bg-background text-on-surface flex flex-col justify-between font-sans selection:bg-primary/30 selection:text-white relative">
+      <div>
+        {/* Toast Alert Banner for Stripe transaction updates */}
+        {toastMessage && (
+          <div className={`fixed top-4 right-4 z-[200] max-w-md p-4 rounded-xl border shadow-2xl animate-shake flex items-start gap-3 backdrop-blur-md ${
+            toastMessage.type === "success" 
+              ? "bg-green-950/90 border-green-500/30 text-green-200" 
+              : "bg-surface-container border-outline-variant/55 text-on-surface"
+          }`}>
+            {toastMessage.type === "success" ? (
+              <CheckCircle2 className="w-5 h-5 text-green-400 shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
+            )}
+            <div className="space-y-1 text-left">
+              <h4 className="font-mono text-[9px] font-bold uppercase tracking-widest text-[#a8a8a8]">
+                {toastMessage.type === "success" ? "TRANSAÇÃO CONCLUÍDA" : "MENSSAGEM DO CHECKOUT"}
+              </h4>
+              <p className="text-xs leading-relaxed font-semibold">{toastMessage.text}</p>
+            </div>
+            <button 
+              onClick={() => setToastMessage(null)}
+              className="px-1 text-sm hover:text-white transition-all hover:scale-110 font-bold self-start"
+            >
+              &times;
+            </button>
+          </div>
+        )}
+
+        {/* Barra de Navegação Superior */}
+        <Header />
+        
+        {/* Tela de exibição principal */}
+        <main className="relative">
+          {renderView()}
+        </main>
+      </div>
+
+      {/* Rodapé Elegante de Alto Contraste */}
+      <footer className="bg-surface-container-low border-t border-outline-variant py-12 text-xs text-outline font-mono mt-auto">
+        <div className="max-w-7xl mx-auto px-6 md:px-8 grid grid-cols-1 md:grid-cols-4 gap-8">
+          
+          <div className="space-y-4">
+            <h4 className="text-white font-bold text-sm tracking-wider">ELECTRO_PRO</h4>
+            <p className="text-on-surface-variant font-sans leading-relaxed text-xs">
+              Marca de eletrônicos de consumo projetada com precisão para áudio premium, telas ultra-amplas e hardware de computação de alta performance.
+            </p>
+            <div className="flex items-center gap-2 pt-1 text-primary">
+              <ShieldCheck className="w-4 h-4" />
+              <span className="text-[10px] uppercase font-bold tracking-wider">SELO DE CONFIANÇA CERTIFICADO</span>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h4 className="text-white font-bold text-xs uppercase tracking-wider">DIVISÃO DO ECOSSISTEMA</h4>
+            <ul className="space-y-1.5 font-sans">
+              <li><a href="#laptops" className="hover:text-primary transition-colors text-xs">Computadores & Servidores</a></li>
+              <li><a href="#phones" className="hover:text-primary transition-colors text-xs">Tecnologia Móvel Flagship</a></li>
+              <li><a href="#audio" className="hover:text-primary transition-colors text-xs">Áudio Hi-Fi com Isolamento</a></li>
+              <li><a href="#gaming" className="hover:text-primary transition-colors text-xs">Periféricos de Jogos de Precisão</a></li>
+            </ul>
+          </div>
+
+          <div className="space-y-3">
+            <h4 className="text-white font-bold text-xs uppercase tracking-wider">TRANSPARÊNCIA DE ESPECIFICAÇÃO</h4>
+            <p className="text-on-surface-variant font-sans leading-relaxed text-xs">
+              Todas as imagens apresentadas nesta plataforma contêm URLs protegidas e verificadas com segurança originadas dos pipelines do Google Cloud Storage.
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            <h4 className="text-white font-bold text-xs uppercase tracking-wider">SISTEMA ATIVO VERIFICADO</h4>
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 p-1 bg-surface-container rounded font-mono text-[10px] text-primary w-fit border border-outline-variant/30">
+                <Calendar className="w-3.5 h-3.5" /> <span>HORÁRIO UTC: 2026-05-23</span>
+              </div>
+              <p className="text-[11px] text-on-surface-variant pt-1 font-sans">
+                Operando sob condições rígidas de sandbox e iframe protegido. Imagens diretas ativas.
+              </p>
+            </div>
+          </div>
+
+        </div>
+
+        <div className="border-t border-outline-variant/50 max-w-7xl mx-auto my-8"></div>
+
+        <div className="max-w-7xl mx-auto px-6 md:px-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-center text-outline">
+          <span>© 2026 ELECTRO_PRO Corp. Todos os direitos de blueprint intelectual reservados.</span>
+          <div className="flex gap-4 font-sans text-xs">
+            <a href="#privacy" className="hover:text-primary transition-colors">Normas de Privacidade</a>
+            <span>•</span>
+            <a href="#terms" className="hover:text-primary transition-colors">Termos de Uso</a>
+            <span>•</span>
+            <a href="#support" className="hover:text-primary transition-colors">Suporte Técnico</a>
+          </div>
+        </div>
+      </footer>
+
+      {/* Modal Global de Conclusão do Checkout */}
+      <CheckoutModal />
+    </div>
+  );
+};
+
+export default function App() {
+  return (
+    <AppProvider>
+      <AppContent />
+    </AppProvider>
+  );
+}
