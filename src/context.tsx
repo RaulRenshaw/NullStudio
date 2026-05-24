@@ -384,16 +384,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Ref-based cart ownership tracking to prevent async race condition overwrites when switching accounts
   const cartOwnerIdRef = React.useRef<string>(currentUser ? currentUser.id : "guest");
 
-  // Swap cart when the current user changes
+  // Swap cart when the current user changes or merge guest items on login
   useEffect(() => {
+    const isLoggingIn = currentUser && cartOwnerIdRef.current === "guest";
+    const guestCartJson = localStorage.getItem("electro_cart_guest");
+    const guestCart: CartItem[] = guestCartJson ? JSON.parse(guestCartJson) : [];
+
     const currentKey = currentUser ? `electro_cart_${currentUser.id}` : "electro_cart_guest";
     const cachedCart = localStorage.getItem(currentKey);
     
     // Safely update the owner ref immediately
     cartOwnerIdRef.current = currentUser ? currentUser.id : "guest";
     
+    let baseCart: CartItem[] = [];
     if (cachedCart) {
-      setCart(JSON.parse(cachedCart));
+      baseCart = JSON.parse(cachedCart);
     } else {
       // Seed default items for first-time guests, start empty for registered accounts
       if (!currentUser) {
@@ -402,10 +407,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const initialCart: CartItem[] = [];
         if (desktopCartItem) initialCart.push({ product: desktopCartItem, quantity: 1 });
         if (headphonesCartItem) initialCart.push({ product: headphonesCartItem, quantity: 1 });
-        setCart(initialCart);
+        baseCart = initialCart;
       } else {
-        setCart([]);
+        baseCart = [];
       }
+    }
+
+    if (isLoggingIn && guestCart.length > 0) {
+      // Merge guest cart items into user's baseCart
+      const mergedCart = [...baseCart];
+      guestCart.forEach(guestItem => {
+        const existingIndex = mergedCart.findIndex(item => item.product.id === guestItem.product.id);
+        if (existingIndex > -1) {
+          mergedCart[existingIndex] = {
+            ...mergedCart[existingIndex],
+            quantity: mergedCart[existingIndex].quantity + guestItem.quantity
+          };
+        } else {
+          mergedCart.push(guestItem);
+        }
+      });
+      setCart(mergedCart);
+      
+      // Persist the merged cart configuration
+      localStorage.setItem(`electro_cart_${currentUser.id}`, JSON.stringify(mergedCart));
+      localStorage.removeItem("electro_cart_guest");
+    } else {
+      setCart(baseCart);
     }
   }, [currentUser]);
 

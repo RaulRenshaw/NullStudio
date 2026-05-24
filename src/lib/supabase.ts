@@ -256,38 +256,34 @@ export const supabaseDb = {
   async upsertOrder(order: Order): Promise<boolean> {
     if (!supabase) return false;
     try {
-      // Compatibility payload with both camelCase and snake_case column names
-      const camelCasePayload = {
+      // Unified payload with both camelCase and snake_case column layout for absolute compatibility
+      const payload = {
         id: order.id,
         date: order.date,
-        items: order.items, // JSONB field
+        items: order.items, // Try raw JSONB array/object
         subtotal: order.subtotal,
         grandTotal: order.grandTotal,
-        status: order.status,
-        userId: order.userId || null,
-        userEmail: order.userEmail || null,
-      };
-
-      const snakeCasePayload = {
-        id: order.id,
-        date: order.date,
-        items: JSON.stringify(order.items),
-        subtotal: order.subtotal,
         grand_total: order.grandTotal,
         status: order.status,
+        userId: order.userId || null,
         user_id: order.userId || null,
+        userEmail: order.userEmail || null,
         user_email: order.userEmail || null,
       };
 
       const { error } = await supabase
         .from("orders")
-        .upsert(camelCasePayload);
+        .upsert(payload);
 
       if (error) {
-        // Fallback for snake_case column layout
+        console.warn("Supabase order upsert warning, retrying with serialized items...", error);
+        // Fallback with stringified items for environments requiring text serialization for jsonb
         const { error: err2 } = await supabase
           .from("orders")
-          .upsert(snakeCasePayload);
+          .upsert({
+            ...payload,
+            items: JSON.stringify(order.items)
+          });
         if (err2) throw err2;
       }
       return true;

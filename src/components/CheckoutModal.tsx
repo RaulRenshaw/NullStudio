@@ -159,7 +159,7 @@ export const CheckoutModal: React.FC = () => {
     try {
       const serializedAddress = JSON.stringify(addressObj);
       await updateProfile(currentUser?.name || "", currentUser?.email || "", telVal.trim(), serializedAddress);
-      setActiveStep("confirm");
+      setShowCheckoutModal(false);
     } catch (err) {
       setAddressError("Falha ao salvar especificações de entrega.");
     }

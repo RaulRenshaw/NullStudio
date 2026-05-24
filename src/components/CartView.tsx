@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useApp } from "../context";
+import { useApp, parseAddress } from "../context";
 import { Trash2, Plus, Minus, Tag, ShieldCheck, Ticket, Gift, ArrowLeft, Loader2 } from "lucide-react";
 
 export const CartView: React.FC = () => {
@@ -9,7 +9,8 @@ export const CartView: React.FC = () => {
     updateQuantity,
     setView,
     setCategoryFilter,
-    currentUser
+    currentUser,
+    setShowCheckoutModal
   } = useApp();
 
   const [promoInput, setPromoInput] = useState("");
@@ -58,9 +59,16 @@ export const CartView: React.FC = () => {
   // Stripe Checkout Action handler
   const handleStripeCheckout = async () => {
     if (!currentUser) {
-      setView("auth");
+      setShowCheckoutModal(true);
       return;
     }
+
+    const parsed = parseAddress(currentUser.address);
+    if (!currentUser.phone || !parsed.cep || !parsed.rua || !parsed.numero) {
+      setShowCheckoutModal(true);
+      return;
+    }
+
     setCheckingOut(true);
     setApiError(null);
 
