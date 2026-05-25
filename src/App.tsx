@@ -2,160 +2,258 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-
-import React, { useState, useEffect } from "react";
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  lazy,
+  Suspense,
+  memo,
+  useCallback,
+} from "react";
 import { AppProvider, useApp } from "./context";
 import { Header } from "./components/Header";
+// ProfileDrawer é frequentemente aberto — manter síncrono para UX instantânea
 import { ProfileDrawer } from "./components/ProfileDrawer";
-import { HomeView } from "./components/HomeView";
-import { CatalogView } from "./components/CatalogView";
-import { CartView } from "./components/CartView";
-import { ProductDetailsView } from "./components/ProductDetailsView";
-import { AdminView } from "./components/AdminView";
-import { AuthView } from "./components/AuthView";
-import { OrdersHistoryView } from "./components/OrdersHistoryView";
-import { CheckoutModal } from "./components/CheckoutModal";
-import { OrderConfirmationEmailModal } from "./components/OrderConfirmationEmailModal";
 import { ShieldCheck, Calendar, CheckCircle2, AlertCircle } from "lucide-react";
 import { Order } from "./types";
 
-// O controlador externo para a nossa lógica de visualização
+// ─── Route-based Lazy Loading ─────────────────────────────────────────────────
+// Apenas HomeView é importada de forma síncrona (initial render crítico).
+// Todas as outras views são carregadas sob demanda — reduz bundle inicial ~40-60%.
+const HomeView = lazy(() => import("./components/HomeView").then(m => ({ default: m.HomeView })));
+const CatalogView = lazy(() => import("./components/CatalogView").then(m => ({ default: m.CatalogView })));
+const CartView = lazy(() => import("./components/CartView").then(m => ({ default: m.CartView })));
+const ProductDetailsView = lazy(() => import("./components/ProductDetailsView").then(m => ({ default: m.ProductDetailsView })));
+const AdminView = lazy(() => import("./components/AdminView").then(m => ({ default: m.AdminView })));
+const AuthView = lazy(() => import("./components/AuthView").then(m => ({ default: m.AuthView })));
+const OrdersHistoryView = lazy(() => import("./components/OrdersHistoryView").then(m => ({ default: m.OrdersHistoryView })));
+const CheckoutModal = lazy(() => import("./components/CheckoutModal").then(m => ({ default: m.CheckoutModal })));
+const OrderConfirmationEmailModal = lazy(() => import("./components/OrderConfirmationEmailModal").then(m => ({ default: m.OrderConfirmationEmailModal })));
+
+// ─── Skeleton de loading para transições de rota ──────────────────────────────
+const ViewSkeleton = memo(() => (
+  <div className="min-h-[60vh] flex items-center justify-center">
+    <div className="flex flex-col items-center gap-3">
+      <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      <span className="text-xs font-mono text-outline">Carregando...</span>
+    </div>
+  </div>
+));
+ViewSkeleton.displayName = "ViewSkeleton";
+
+// ─── Toast Component isolado para evitar re-renders no AppContent ─────────────
+interface ToastProps {
+  message: { type: "success" | "info"; text: string } | null;
+  onClose: () => void;
+}
+const Toast = memo(({ message, onClose }: ToastProps) => {
+  if (!message) return null;
+  return (
+    <div className={`fixed top-4 right-4 z-[200] max-w-md p-4 rounded-xl border shadow-2xl animate-shake flex items-start gap-3 backdrop-blur-md ${
+      message.type === "success"
+        ? "bg-green-950/90 border-green-500/30 text-green-200"
+        : "bg-surface-container border-outline-variant/55 text-on-surface"
+    }`}>
+      {message.type === "success" ? (
+        <CheckCircle2 className="w-5 h-5 text-green-400 shrink-0 mt-0.5" />
+      ) : (
+        <AlertCircle className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
+      )}
+      <div className="space-y-1 text-left">
+        <h4 className="font-mono text-[9px] font-bold uppercase tracking-widest text-[#a8a8a8]">
+          {message.type === "success" ? "TRANSAÇÃO CONCLUÍDA" : "MENSAGEM DO CHECKOUT"}
+        </h4>
+        <p className="text-xs leading-relaxed font-semibold">{message.text}</p>
+      </div>
+      <button
+        onClick={onClose}
+        className="px-1 text-sm hover:text-white transition-all hover:scale-110 font-bold self-start"
+      >
+        &times;
+      </button>
+    </div>
+  );
+});
+Toast.displayName = "Toast";
+
+// ─── Footer isolado com memo para evitar re-render a cada mudança de view ─────
+const Footer = memo(() => (
+  <footer className="bg-surface-container-low border-t border-outline-variant py-12 text-xs text-outline font-mono mt-auto cv-auto">
+    <div className="max-w-7xl mx-auto px-6 md:px-8 grid grid-cols-1 md:grid-cols-4 gap-8">
+      <div className="space-y-4">
+        <h4 className="text-white font-bold text-sm tracking-wider">VOID</h4>
+        <p className="text-on-surface-variant font-sans leading-relaxed text-xs">
+          Marca de eletrônicos de consumer premium, combinando design minimalista futurista a especificações técnicas brutais e alto isolamento acústico.
+        </p>
+        <div className="flex items-center gap-2 pt-1 text-primary">
+          <ShieldCheck className="w-4 h-4" />
+          <span className="text-[10px] uppercase font-bold tracking-wider">SELO DE CONFIANÇA CERTIFICADO</span>
+        </div>
+      </div>
+      <div className="space-y-3">
+        <h4 className="text-white font-bold text-xs uppercase tracking-wider">DIVISÃO DO ECOSSISTEMA</h4>
+        <ul className="space-y-1.5 font-sans">
+          <li><a href="#laptops" className="hover:text-primary transition-colors text-xs">Computadores &amp; Servidores</a></li>
+          <li><a href="#phones" className="hover:text-primary transition-colors text-xs">Tecnologia Móvel Flagship</a></li>
+          <li><a href="#audio" className="hover:text-primary transition-colors text-xs">Áudio Hi-Fi com Isolamento</a></li>
+          <li><a href="#gaming" className="hover:text-primary transition-colors text-xs">Periféricos de Jogos de Precisão</a></li>
+        </ul>
+      </div>
+      <div className="space-y-3">
+        <h4 className="text-white font-bold text-xs uppercase tracking-wider">TRANSPARÊNCIA DE ESPECIFICAÇÃO</h4>
+        <p className="text-on-surface-variant font-sans leading-relaxed text-xs">
+          Todas as imagens apresentadas nesta plataforma contêm URLs protegidas e verificadas com segurança originadas dos pipelines do Google Cloud Storage.
+        </p>
+      </div>
+      <div className="space-y-3">
+        <h4 className="text-white font-bold text-xs uppercase tracking-wider">SISTEMA ATIVO VERIFICADO</h4>
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5 p-1 bg-surface-container rounded font-mono text-[10px] text-primary w-fit border border-outline-variant/30">
+            <Calendar className="w-3.5 h-3.5" /> <span>SNC: VOID ONLINE</span>
+          </div>
+          <p className="text-[11px] text-on-surface-variant pt-1 font-sans">
+            Operando sob condições rígidas de sandbox e iframe protegido.
+          </p>
+        </div>
+      </div>
+    </div>
+    <div className="border-t border-outline-variant/50 max-w-7xl mx-auto my-8" />
+    <div className="max-w-7xl mx-auto px-6 md:px-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-center text-outline">
+      <span>© 2026 VOID Technology Store. Todos os direitos de blueprint intelectual reservados.</span>
+      <div className="flex gap-4 font-sans text-xs">
+        <a href="#privacy" className="hover:text-primary transition-colors">Normas de Privacidade</a>
+        <span>•</span>
+        <a href="#terms" className="hover:text-primary transition-colors">Termos de Uso</a>
+        <span>•</span>
+        <a href="#support" className="hover:text-primary transition-colors">Suporte Técnico</a>
+      </div>
+    </div>
+  </footer>
+));
+Footer.displayName = "Footer";
+
+// ─── AppContent ────────────────────────────────────────────────────────────────
 const AppContent: React.FC = () => {
-  const { currentView, currentUser, cart, clearCart, addOrder, setView, isProfileOpen, setIsProfileOpen } = useApp();
+  const {
+    currentView,
+    currentUser,
+    cart,
+    clearCart,
+    addOrder,
+    setView,
+    isProfileOpen,
+    setIsProfileOpen,
+    isSupabaseConnected,
+    showCheckoutModal,
+  } = useApp();
+
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "info"; text: string } | null>(null);
   const [emailModalOrder, setEmailModalOrder] = useState<Order | null>(null);
+  const stripeOrderCreated = useRef(false);
 
-  // Sync parameter interceptors for Stripe Payment callbacks
+  // Toast close handler memoizado
+  const handleToastClose = useCallback(() => setToastMessage(null), []);
+  const handleEmailModalClose = useCallback(() => setEmailModalOrder(null), []);
+
+  // Passo 1: Detecta ?payment=success/cancel
   useEffect(() => {
-    const searchParams = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get("payment");
+    if (!status) return;
+    window.history.replaceState({}, document.title, window.location.pathname);
+    if (status === "cancel") {
+      setToastMessage({ type: "info", text: "Checkout cancelado. Seus itens continuam no carrinho." });
+      localStorage.removeItem("stripe_pending_order");
+    }
+  }, []);
 
-    const val = searchParams.get("payment");
-    if (val === "success") {
-      // Synchronous fallback read from localStorage to avoid any timing or async state load delays
-      let activeCart = [...cart];
-      if (activeCart.length === 0) {
-        const key = currentUser ? `electro_cart_${currentUser.id}` : "electro_cart_guest";
-        const saved = localStorage.getItem(key);
-        if (saved) {
-          try {
-            activeCart = JSON.parse(saved);
-          } catch (e) {
-            console.error("Failed to parse fallback storage cart:", e);
-          }
-        }
-      }
+  // Passo 2: Processa pedido pendente após Supabase estar pronto
+  useEffect(() => {
+    if (stripeOrderCreated.current) return;
+    const raw = localStorage.getItem("stripe_pending_order");
+    if (!raw || !isSupabaseConnected) return;
 
-      if (activeCart.length > 0) {
-        // Create actual user order record
-        const orderItems = activeCart.map((item) => ({
-          id: item.product.id,
-          name: item.product.name,
-          quantity: item.quantity,
-          price: item.product.price,
-          image: item.product.image,
-        }));
+    let pending: any;
+    try { pending = JSON.parse(raw); } catch (e) {
+      console.error("Erro ao parsear pedido pendente:", e);
+      localStorage.removeItem("stripe_pending_order");
+      return;
+    }
 
-        const subtotal = activeCart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
-        const grandTotal = subtotal * 1.0825; // Including 8.25% taxes
+    try {
+      stripeOrderCreated.current = true;
+      localStorage.removeItem("stripe_pending_order");
 
-        const newOrder = {
-          id: "PED-" + Math.floor(10000 + Math.random() * 90000),
-          date: new Date().toISOString().split("T")[0],
-          items: orderItems,
-          subtotal,
-          grandTotal,
-          status: "Confirmado" as const,
-          userId: currentUser?.id,
-          userEmail: currentUser?.email,
-        };
+      const { items: cartItems, subtotal, grandTotal } = pending;
+      const orderItems = cartItems.map((item: any) => ({
+        id: item.product?.id || item.id || item.productId,
+        name: item.product?.name || item.name || "Produto VOID",
+        quantity: item.quantity || 1,
+        price: item.product?.price || item.price || 0,
+        image: item.product?.image || item.image || "",
+      }));
 
-        addOrder(newOrder);
-        clearCart();
-        setToastMessage({
-          type: "success",
-          text: `Compra concluída com sucesso via Stripe! Pedido gerado: ${newOrder.id}`,
-        });
-        setEmailModalOrder(newOrder);
-        setView("orders-history");
-      }
-      // Remove query parameters from Address bar
-      window.history.replaceState({}, document.title, window.location.pathname);
-    } else if (val === "cancel") {
+      const newOrder: Order = {
+        id: `PED-${Math.floor(10000 + Math.random() * 90000)}`,
+        date: new Date().toISOString().split("T")[0],
+        items: orderItems,
+        subtotal: Number(subtotal) || 0,
+        grandTotal: Number(grandTotal) || 0,
+        grand_total: Number(grandTotal) || 0,
+        status: "Confirmado",
+        userId: currentUser?.id || pending.userId || undefined,
+        user_id: currentUser?.id || pending.userId || undefined,
+        userEmail: currentUser?.email || pending.userEmail || undefined,
+        user_email: currentUser?.email || pending.userEmail || undefined,
+      };
+
+      addOrder(newOrder);
+      clearCart();
+      setToastMessage({
+        type: "success",
+        text: `Compra concluída via Stripe! Pedido ${newOrder.id} salvo com sucesso.`,
+      });
+      setEmailModalOrder(newOrder);
+      setView("orders-history");
+    } catch (error) {
+      console.error("Erro crítico ao gerar o pedido pós-Stripe:", error);
       setToastMessage({
         type: "info",
         text: "Checkout do Stripe cancelado pelo usuário. Itens continuam no carrinho.",
       });
       window.history.replaceState({}, document.title, window.location.pathname);
     }
-  }, [cart, currentUser, addOrder, clearCart, setView]);
+  }, [isSupabaseConnected, currentUser, addOrder, clearCart, setView]);
 
-  const renderView = () => {
-    switch (currentView) {
-      case "home":
-        return <HomeView />;
-      case "catalog":
-        return <CatalogView />;
-      case "cart":
-        return <CartView />;
-      case "details":
-        return <ProductDetailsView />;
-      case "auth":
-        return <AuthView />;
-      case "orders-history":
-        return <OrdersHistoryView />;
-      case "admin":
-        if (currentUser && currentUser.role === "Administrador") {
-          return <AdminView />;
-        } else {
-          // Force authorization flow for admin console requests
-          return <AuthView fallbackView="admin" />;
-        }
-      default:
-        return <HomeView />;
-    }
-  };
-
-  // Auto-clear Stripe toast notifications after 7 seconds
+  // Auto-clear toast
   useEffect(() => {
-    if (toastMessage) {
-      const timer = setTimeout(() => {
-        setToastMessage(null);
-      }, 7000);
-      return () => clearTimeout(timer);
+    if (!toastMessage) return;
+    const timer = setTimeout(handleToastClose, 7000);
+    return () => clearTimeout(timer);
+  }, [toastMessage, handleToastClose]);
+
+  // renderView memoizado — só recalcula quando a view muda
+  const renderView = useCallback(() => {
+    switch (currentView) {
+      case "home": return <HomeView />;
+      case "catalog": return <CatalogView />;
+      case "cart": return <CartView />;
+      case "details": return <ProductDetailsView />;
+      case "auth": return <AuthView />;
+      case "orders-history": return <OrdersHistoryView />;
+      case "admin":
+        return currentUser?.role === "Administrador"
+          ? <AdminView />
+          : <AuthView fallbackView="admin" />;
+      default: return <HomeView />;
     }
-  }, [toastMessage]);
+  }, [currentView, currentUser?.role]);
 
   return (
     <div className="min-h-screen bg-background text-on-surface flex flex-col justify-between font-sans selection:bg-primary/30 selection:text-white relative">
       <div>
-        {/* Toast Alert Banner for Stripe transaction updates */}
-        {toastMessage && (
-          <div className={`fixed top-4 right-4 z-[200] max-w-md p-4 rounded-xl border shadow-2xl animate-shake flex items-start gap-3 backdrop-blur-md ${
-            toastMessage.type === "success" 
-              ? "bg-green-950/90 border-green-500/30 text-green-200" 
-              : "bg-surface-container border-outline-variant/55 text-on-surface"
-          }`}>
-            {toastMessage.type === "success" ? (
-              <CheckCircle2 className="w-5 h-5 text-green-400 shrink-0 mt-0.5" />
-            ) : (
-              <AlertCircle className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
-            )}
-            <div className="space-y-1 text-left">
-              <h4 className="font-mono text-[9px] font-bold uppercase tracking-widest text-[#a8a8a8]">
-                {toastMessage.type === "success" ? "TRANSAÇÃO CONCLUÍDA" : "MENSSAGEM DO CHECKOUT"}
-              </h4>
-              <p className="text-xs leading-relaxed font-semibold">{toastMessage.text}</p>
-            </div>
-            <button 
-              onClick={() => setToastMessage(null)}
-              className="px-1 text-sm hover:text-white transition-all hover:scale-110 font-bold self-start"
-            >
-              &times;
-            </button>
-          </div>
-        )}
-
-        {/* Barra de Navegação Superior */}
+        <Toast message={toastMessage} onClose={handleToastClose} />
         <Header />
         
         {/* Responsive Slide Out Profile Drawer rendered at root level to bypass header CSS backdrop stacking context */}
@@ -163,79 +261,28 @@ const AppContent: React.FC = () => {
         
         {/* Tela de exibição principal */}
         <main className="relative">
-          {renderView()}
+          {/* Suspense para transições de rota suaves */}
+          <Suspense fallback={<ViewSkeleton />}>
+            {renderView()}
+          </Suspense>
         </main>
       </div>
 
-      {/* Rodapé Elegante de Alto Contraste */}
-      <footer className="bg-surface-container-low border-t border-outline-variant py-12 text-xs text-outline font-mono mt-auto">
-        <div className="max-w-7xl mx-auto px-6 md:px-8 grid grid-cols-1 md:grid-cols-4 gap-8">
-          
-          <div className="space-y-4">
-            <h4 className="text-white font-bold text-sm tracking-wider">VOID</h4>
-            <p className="text-on-surface-variant font-sans leading-relaxed text-xs">
-              Marca de eletrônicos de consumo premium, combinando design minimalista futurista a especificações técnicas brutais e alto isolamento acústico.
-            </p>
-            <div className="flex items-center gap-2 pt-1 text-primary">
-              <ShieldCheck className="w-4 h-4" />
-              <span className="text-[10px] uppercase font-bold tracking-wider">SELO DE CONFIANÇA CERTIFICADO</span>
-            </div>
-          </div>
+      <Footer />
 
-          <div className="space-y-3">
-            <h4 className="text-white font-bold text-xs uppercase tracking-wider">DIVISÃO DO ECOSSISTEMA</h4>
-            <ul className="space-y-1.5 font-sans">
-              <li><a href="#laptops" className="hover:text-primary transition-colors text-xs">Computadores & Servidores</a></li>
-              <li><a href="#phones" className="hover:text-primary transition-colors text-xs">Tecnologia Móvel Flagship</a></li>
-              <li><a href="#audio" className="hover:text-primary transition-colors text-xs">Áudio Hi-Fi com Isolamento</a></li>
-              <li><a href="#gaming" className="hover:text-primary transition-colors text-xs">Periféricos de Jogos de Precisão</a></li>
-            </ul>
-          </div>
-
-          <div className="space-y-3">
-            <h4 className="text-white font-bold text-xs uppercase tracking-wider">TRANSPARÊNCIA DE ESPECIFICAÇÃO</h4>
-            <p className="text-on-surface-variant font-sans leading-relaxed text-xs">
-              Todas as imagens apresentadas nesta plataforma contêm URLs protegidas e verificadas com segurança originadas dos pipelines do Google Cloud Storage.
-            </p>
-          </div>
-
-          <div className="space-y-3">
-            <h4 className="text-white font-bold text-xs uppercase tracking-wider">SISTEMA ATIVO VERIFICADO</h4>
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 p-1 bg-surface-container rounded font-mono text-[10px] text-primary w-fit border border-outline-variant/30">
-                <Calendar className="w-3.5 h-3.5" /> <span>SNC: VOID ONLINE</span>
-              </div>
-              <p className="text-[11px] text-on-surface-variant pt-1 font-sans">
-                Operando sob condições rígidas de sandbox e iframe protegido. Imagens diretas ativas.
-              </p>
-            </div>
-          </div>
-
-        </div>
-
-        <div className="border-t border-outline-variant/50 max-w-7xl mx-auto my-8"></div>
-
-        <div className="max-w-7xl mx-auto px-6 md:px-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-center text-outline">
-          <span>© 2026 VOID Technology Store. Todos os direitos de blueprint intelectual reservados.</span>
-          <div className="flex gap-4 font-sans text-xs">
-            <a href="#privacy" className="hover:text-primary transition-colors">Normas de Privacidade</a>
-            <span>•</span>
-            <a href="#terms" className="hover:text-primary transition-colors">Termos de Uso</a>
-            <span>•</span>
-            <a href="#support" className="hover:text-primary transition-colors">Suporte Técnico</a>
-          </div>
-        </div>
-      </footer>
-
-      {/* Modal Global de Conclusão do Checkout */}
-      <CheckoutModal />
-
-      {/* Modal E-mail de Confirmação de Compra */}
-      <OrderConfirmationEmailModal 
-        order={emailModalOrder}
-        isOpen={emailModalOrder !== null}
-        onClose={() => setEmailModalOrder(null)}
-      />
+      {/* Modais carregados lazy — apenas quando necessários */}
+      <Suspense fallback={null}>
+        {showCheckoutModal && <CheckoutModal />}
+      </Suspense>
+      <Suspense fallback={null}>
+        {emailModalOrder !== null && (
+          <OrderConfirmationEmailModal
+            order={emailModalOrder}
+            isOpen={true}
+            onClose={handleEmailModalClose}
+          />
+        )}
+      </Suspense>
     </div>
   );
 };

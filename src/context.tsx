@@ -484,13 +484,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [cart, currentUser]);
 
-  const selectProduct = (product: Product) => {
+  const selectProduct = useCallback((product: Product) => {
     setSelectedProduct(product);
     setView("details");
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  }, []);
 
-  const addToCart = (product: Product, quantity = 1) => {
+  const addToCart = useCallback((product: Product, quantity = 1) => {
     setCart(prev => {
       const existing = prev.find(item => item.product.id === product.id);
       if (existing) {
@@ -502,49 +502,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return [...prev, { product, quantity }];
     });
-  };
+  }, []);
 
-  const removeFromCart = (productId: string) => {
+  const removeFromCart = useCallback((productId: string) => {
     setCart(prev => prev.filter(item => item.product.id !== productId));
-  };
+  }, []);
 
-  const updateQuantity = (productId: string, quantity: number) => {
+  const updateQuantity = useCallback((productId: string, quantity: number) => {
     if (quantity < 1) return;
     setCart(prev => prev.map(item => 
       item.product.id === productId ? { ...item, quantity } : item
     ));
-  };
+  }, []);
 
-  const clearCart = () => {
+  const clearCart = useCallback(() => {
     setCart([]);
-  };
+  }, []);
 
-  const toggleManufacturer = (m: string) => {
+  const toggleManufacturer = useCallback((m: string) => {
     setManufacturers(prev => 
       prev.includes(m) ? prev.filter(x => x !== m) : [...prev, m]
     );
-  };
+  }, []);
 
-  const resetFilters = () => {
+  const resetFilters = useCallback(() => {
     setPriceRange(5000);
     setManufacturers([]);
     setCategoryFilter(null);
     setSearchQuery("");
-  };
+  }, []);
 
-  const addRecentSearch = (query: string) => {
+  const addRecentSearch = useCallback((query: string) => {
     if (!query.trim()) return;
     setRecentSearches(prev => {
       const filtered = prev.filter(x => x !== query);
       return [query, ...filtered].slice(0, 5);
     });
-  };
+  }, []);
 
-  const toggleFavorite = (productId: string) => {
+  const toggleFavorite = useCallback((productId: string) => {
     setFavorites(prev => 
       prev.includes(productId) ? prev.filter(id => id !== productId) : [...prev, productId]
     );
-  };
+  }, []);
 
   // --- Products CRUD with optional Supabase connection ---
   const addProduct = async (prod: Omit<Product, "id">) => {

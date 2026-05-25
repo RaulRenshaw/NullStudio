@@ -161,7 +161,7 @@ export const CartView: React.FC = () => {
                     {item.product.subtitle && (
                       <p className="font-mono text-[11px] text-outline leading-none">{item.product.subtitle}</p>
                     )}
-                    <p className="text-xs text-outline font-mono">${item.product.price.toFixed(2)} por unidade</p>
+                    <p className="text-xs text-outline font-mono">R${item.product.price.toFixed(2).replace('.', ',')} por unidade</p>
                   </div>
                 </div>
 
@@ -185,7 +185,7 @@ export const CartView: React.FC = () => {
 
                   <div className="text-right shrink-0">
                     <span className="text-xs text-outline font-mono block">VALOR</span>
-                    <span className="font-bold text-base font-mono text-primary">${(item.product.price * item.quantity).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
+                    <span className="font-bold text-base font-mono text-primary">R${(item.product.price * item.quantity).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
                   </div>
 
                   <button 
@@ -272,25 +272,25 @@ export const CartView: React.FC = () => {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-on-surface-variant font-medium">Subtotal</span>
-                  <span className="font-mono">${subtotal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
+                  <span className="font-mono">R${subtotal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
                 </div>
 
                 {activePromo && (
                   <div className="flex items-center justify-between text-sm text-green-400">
                     <span className="flex items-center gap-1 font-medium"><Gift className="w-3.5 h-3.5" /> Cupom de Desconto ({activePromo})</span>
-                    <span className="font-mono">-${discountAmt.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
+                    <span className="font-mono">-R${discountAmt.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
                   </div>
                 )}
 
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-on-surface-variant font-medium">Impostos Governamentais (8.25%)</span>
-                  <span className="font-mono">${estimatedTax.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
+                  <span className="font-mono">R${estimatedTax.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
                 </div>
 
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-on-surface-variant font-medium">Envio Express / Sedex</span>
                   <span className="font-mono">
-                    {estimatedShipping === 0 ? <span className="text-primary font-bold animate-pulse">GRÁTIS</span> : `$${estimatedShipping.toFixed(2)}`}
+                    {estimatedShipping === 0 ? <span className="text-primary font-bold animate-pulse">GRÁTIS</span> : `R${estimatedShipping.toFixed(2).replace('.', ',')}`}
                   </span>
                 </div>
 
@@ -299,7 +299,7 @@ export const CartView: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-bold text-white uppercase">DESPESA FINAL</span>
                   <span className="text-primary font-extrabold text-lg font-mono">
-                    ${finalTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                    R${finalTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
                   </span>
                 </div>
               </div>
