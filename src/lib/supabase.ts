@@ -28,7 +28,7 @@ export const supabaseDb = {
     try {
       const { data, error } = await supabase
         .from("categories")
-        .select("*")
+        .select("id, name, slug")
         .order("name", { ascending: true });
       if (error) throw error;
       return data as Category[];
@@ -77,7 +77,7 @@ export const supabaseDb = {
     try {
       const { data, error } = await supabase
         .from("products")
-        .select("*")
+        .select("id, name, category, price, original_price, discount, tag, description, subtitle, image, gallery, rating, specs")
         .order("price", { ascending: false });
       if (error) throw error;
       return data.map(item => ({
@@ -181,7 +181,7 @@ export const supabaseDb = {
     try {
       const { data, error } = await supabase
         .from("users")
-        .select("*")
+        .select("id, name, email, role, status, avatar, phone, address, password")
         .order("role", { ascending: false });
       if (error) throw error;
       return data as DBUser[];
@@ -236,7 +236,7 @@ export const supabaseDb = {
     try {
       const { data, error } = await supabase
         .from("orders")
-        .select("*")
+        .select("id, date, items, subtotal, grand_total, status, user_id, user_email")
         .order("date", { ascending: false });
       if (error) throw error;
       return data.map((item: any) => ({

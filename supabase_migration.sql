@@ -131,3 +131,32 @@ CREATE POLICY "Permitir leitura pública de pedidos" ON public.orders FOR SELECT
 DROP POLICY IF EXISTS "Permitir modificações por todos em pedidos" ON public.orders;
 CREATE POLICY "Permitir modificações por todos em pedidos" ON public.orders FOR ALL USING (true) WITH CHECK (true);
 
+
+
+-- =========================================================================
+-- PERFORMANCE OPTIMIZATION INDEXES
+-- Adicionados para eliminar seq scans e queries N+1
+-- =========================================================================
+
+-- Products: filtros mais comuns no catálogo
+CREATE INDEX IF NOT EXISTS idx_products_category ON public.products(category);
+CREATE INDEX IF NOT EXISTS idx_products_price ON public.products(price);
+CREATE INDEX IF NOT EXISTS idx_products_rating ON public.products(rating DESC);
+-- Índice composto para filtros combinados (categoria + preço) — uso frequente
+CREATE INDEX IF NOT EXISTS idx_products_category_price ON public.products(category, price);
+
+-- Orders: buscas por usuário são o padrão mais comum no histórico
+CREATE INDEX IF NOT EXISTS idx_orders_user_id ON public.orders(user_id);
+CREATE INDEX IF NOT EXISTS idx_orders_user_email ON public.orders(user_email);
+CREATE INDEX IF NOT EXISTS idx_orders_created_at ON public.orders(created_at DESC);
+
+-- Users: busca por email é crítica no login
+CREATE INDEX IF NOT EXISTS idx_users_email ON public.users(email);
+CREATE INDEX IF NOT EXISTS idx_users_role ON public.users(role);
+
+-- Categories: já indexado por PK, slug é útil para URL routing
+CREATE INDEX IF NOT EXISTS idx_categories_slug ON public.categories(slug);
+
+-- Adicionar colunas de profile faltantes na tabela users (se não existirem)
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS address TEXT;
