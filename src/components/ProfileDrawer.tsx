@@ -34,13 +34,6 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
   const [loadingCep, setLoadingCep] = useState(false);
 
   React.useEffect(() => {
-    if (!isOpen) {
-      setIsEditing(false);
-      setStatusMsg("");
-    }
-  }, [isOpen]);
-  
-  React.useEffect(() => {
     if (currentUser) {
       setEditName(currentUser.name);
       setEditEmail(currentUser.email);
