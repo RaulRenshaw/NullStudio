@@ -220,8 +220,9 @@ const AppContent: React.FC = () => {
       console.error("Erro crítico ao gerar o pedido pós-Stripe:", error);
       setToastMessage({
         type: "info",
-        text: "O pagamento foi aprovado, mas houve um erro ao sincronizar o pedido. Entre em contato com o suporte.",
+        text: "Checkout do Stripe cancelado pelo usuário. Itens continuam no carrinho.",
       });
+      window.history.replaceState({}, document.title, window.location.pathname);
     }
   }, [isSupabaseConnected, currentUser, addOrder, clearCart, setView]);
 
@@ -254,8 +255,11 @@ const AppContent: React.FC = () => {
       <div>
         <Toast message={toastMessage} onClose={handleToastClose} />
         <Header />
+        
+        {/* Responsive Slide Out Profile Drawer rendered at root level to bypass header CSS backdrop stacking context */}
         <ProfileDrawer isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
-
+        
+        {/* Tela de exibição principal */}
         <main className="relative">
           {/* Suspense para transições de rota suaves */}
           <Suspense fallback={<ViewSkeleton />}>

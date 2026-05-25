@@ -1,7 +1,7 @@
+import React, { createContext, useContext, useState, useEffect } from "react";
 import { ViewType, Product, CartItem, User, Category, Order } from "./types";
 import { PRODUCTS } from "./data";
 import { isSupabaseConfigured, supabase, supabaseDb, DBUser } from "./lib/supabase";
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 
 interface AppContextType {
   currentView: ViewType;
@@ -220,18 +220,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // 5. Dynamic Orders list
   const [orders, setOrders] = useState<Order[]>(() => {
     const cached = localStorage.getItem("electro_orders");
-    if (cached) {
-      try {
-        return JSON.parse(cached);
-      } catch (error) {
-        console.error("Erro ao ler ordens do localStorage:", error);
-        // Se o dado local estiver corrompido, limpa para evitar erros futuros
-        localStorage.removeItem("electro_orders"); 
-      }
-    }
+    if (cached) return JSON.parse(cached);
     
-    // Inicia totalmente vazio, esperando o Supabase carregar
-    return [];
+    // Seed initial past order for review
+    return [
+      {
+        id: "PED-88402",
+        date: "2026-05-20",
+        items: [
+          {
+            id: "zenith-zero-anc",
+            name: "Zenith Zero ANC Headset",
+            quantity: 1,
+            price: 349.99,
+            image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=300&auto=format&fit=crop"
+          }
+        ],
+        subtotal: 349.99,
+        grandTotal: 378.86,
+        status: "Despachado",
+        userId: "1",
+        userEmail: "raulrenshaw@gmail.com"
+      }
+    ];
   });
 
   const handleSupabaseAuthUser = async (sbUser: any, currentUsersList: User[]) => {
@@ -770,50 +781,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = async () => {
-    // 1. Limpar estado React imediatamente (evita race condition com onAuthStateChange)
-    setCurrentUser(null);
-    setCart([]);
-    setView("home");
+    try {
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
+    } catch (err) {
+      console.warn("Error during supabase signOut, forcing local cleanup:", err);
+    }
 
     try {
-      // 2. Remover apenas chaves de autenticação — preservar pedidos, produtos e categorias
+      // Clear all items from localStorage to prevent any stale state or ghost logins
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i);
         if (key && (
-          key.startsWith("sb-") ||
-          key.includes("supabase") ||
-          key.includes("auth-token") ||
-          key === "electro_current_user"
+          key.startsWith("sb-") || 
+          key.includes("supabase") || 
+          key.includes("auth-token") || 
+          key.startsWith("electro_")
         )) {
           localStorage.removeItem(key);
         }
       }
+      // Also reset sessionStorage entirely
       sessionStorage.clear();
     } catch (e) {
       console.warn("Storage cleanup warning:", e);
     }
 
-    // 3. signOut por último, sem bloquear — listener onAuthStateChange já tratou o estado
-    if (supabase) {
-      supabase.auth.signOut().catch(err =>
-        console.warn("Error during supabase signOut:", err)
-      );
-    }
+    setCurrentUser(null);
+    setCart([]);
+    setView("home");
   };
 
   // Real Order list appending handler
   const addOrder = async (order: Order) => {
-    // Persistir imediatamente no localStorage — não depender só do useEffect
-    // Isso garante que o pedido sobreviva mesmo se o Supabase falhar
-    try {
-      const existing = JSON.parse(localStorage.getItem("electro_orders") || "[]");
-      localStorage.setItem("electro_orders", JSON.stringify([order, ...existing]));
-    } catch (e) {
-      console.warn("Falha ao salvar pedido localmente:", e);
-    }
-
     setOrders(prev => [order, ...prev]);
-
     if (isSupabaseConfigured && supabase) {
       const ok = await supabaseDb.upsertOrder(order);
       if (!ok) console.error("❌ Pedido não salvo no Supabase:", order);
@@ -870,21 +872,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const reloadOrders = useCallback(async () => {
-  if (!supabase) return;
-  try {
-    const dbOrders = await supabaseDb.fetchOrders();
-    if (dbOrders) {
-      setOrders(prev => {
-        const dbIds = new Set(dbOrders.map((o: any) => o.id));
-        const localOnly = prev.filter(o => !dbIds.has(o.id));
-        return [...localOnly, ...dbOrders];
-      });
+  const reloadOrders = async () => {
+    if (!supabase) return;
+    try {
+      const dbOrders = await supabaseDb.fetchOrders();
+      if (dbOrders) {
+        setOrders(prev => {
+          const dbIds = new Set(dbOrders.map((o: any) => o.id));
+          const localOnly = prev.filter(o => !dbIds.has(o.id));
+          return [...localOnly, ...dbOrders];
+        });
+      }
+    } catch (err) {
+      console.warn("Error reloading orders from Supabase:", err);
     }
-  } catch (err) {
-    console.warn("Error reloading orders from Supabase:", err);
-  }
-}, []); // Array de dependências vazio garante que a referência da função nunca mude
+  };
 
   const activeFilterCount = 
     (categoryFilter ? 1 : 0) + 

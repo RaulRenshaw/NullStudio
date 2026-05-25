@@ -72,8 +72,7 @@ export const CartView: React.FC = () => {
     setCheckingOut(true);
     setApiError(null);
 
-    const successUrl =
-      `${window.location.origin}/checkout-success?session_id={CHECKOUT_SESSION_ID}`;
+    const successUrl = `${window.location.origin}/?payment=success`;
     const cancelUrl = `${window.location.origin}/?payment=cancel`;
 
     try {
@@ -82,23 +81,11 @@ export const CartView: React.FC = () => {
         headers: {
           "Content-Type": "application/json"
         },
-       body: JSON.stringify({
-        items: cart,
-        successUrl,
-        cancelUrl,
-
-        userId: currentUser.id,
-
-        cartId: crypto.randomUUID(),
-
-        subtotal,
-        discountAmt,
-        estimatedTax,
-        estimatedShipping,
-        finalTotal,
-
-        promoCode: activePromo
-      })
+        body: JSON.stringify({
+          items: cart,
+          successUrl,
+          cancelUrl
+        })
       });
 
       if (!response.ok) {
@@ -200,14 +187,11 @@ export const CartView: React.FC = () => {
                     <span className="text-xs text-outline font-mono block">VALOR</span>
                     <span className="font-bold text-base font-mono text-primary">R${(item.product.price * item.quantity).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
                   </div>
-                  <button
-                    onClick={() => {
-                      if (item.quantity === 1) removeFromCart(item.product.id);
-                      else updateQuantity(item.product.id, item.quantity - 1);
-                    }}
+
+                  <button 
+                    onClick={() => removeFromCart(item.product.id)}
                     className="p-2 text-outline hover:text-error transition-colors cursor-pointer rounded-lg hover:bg-error-container/10"
                     title="Excluir item"
-                    disabled={false} // já está correto
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

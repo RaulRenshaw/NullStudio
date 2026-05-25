@@ -43,26 +43,7 @@ export const AdminView: React.FC = () => {
   const [prodTag, setProdTag] = useState("");
   const [prodDesc, setProdDesc] = useState("");
   const [prodImage, setProdImage] = useState("");
-  const [prodGallery, setProdGallery] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [uploadingGalleryIdx, setUploadingGalleryIdx] = useState<number | null>(null);
-
-  const uploadImageFile = async (file: File): Promise<string | null> => {
-    if (isSupabaseConfigured) {
-      const uploadPromise = supabaseDb.uploadProductImage(file);
-      const timeoutPromise = new Promise<null>((_, reject) =>
-        setTimeout(() => reject(new Error("Timeout")), 6000)
-      );
-      const publicUrl = await Promise.race([uploadPromise, timeoutPromise]).catch(() => null);
-      if (publicUrl) return publicUrl;
-    }
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(typeof reader.result === "string" ? reader.result : null);
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(file);
-    });
-  };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -70,45 +51,51 @@ export const AdminView: React.FC = () => {
 
     setUploading(true);
     try {
-      const url = await uploadImageFile(file);
-      if (url) {
-        setProdImage(url);
-        triggerAlert("Imagem principal carregada com sucesso!");
-      } else {
-        triggerAlert("Falha no envio da imagem.", "error");
+      // 1. If Supabase is active, execute upload wrapped inside a 6-second safety timeout gate
+      if (isSupabaseConfigured) {
+        const uploadPromise = supabaseDb.uploadProductImage(file);
+        const timeoutPromise = new Promise<null>((_, reject) => 
+          setTimeout(() => reject(new Error("Timeout")), 6000)
+        );
+
+        const publicUrl = await Promise.race([uploadPromise, timeoutPromise])
+          .catch((err) => {
+            console.warn("Supabase upload timed out or failed:", err);
+            return null;
+          });
+
+        if (publicUrl) {
+          setProdImage(publicUrl);
+          triggerAlert("Imagem enviada com sucesso para o Supabase Storage!");
+          setUploading(false);
+          return;
+        }
       }
-    } catch {
-      triggerAlert("Falha no envio. Insira uma URL manual.", "error");
-    } finally {
+
+      // 2. Local Base64 FileReader fallback - instantaneous & 100% reliable
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === "string") {
+          setProdImage(reader.result);
+          triggerAlert("Imagem carregada localmente com sucesso! (Modo sandbox)");
+        } else {
+          triggerAlert("Falha ao analisar arquivo da imagem.", "error");
+        }
+        setUploading(false);
+      };
+      reader.onerror = () => {
+        triggerAlert("Erro de leitura do arquivo local.", "error");
+        setUploading(false);
+      };
+      reader.readAsDataURL(file);
+
+    } catch (err) {
+      console.error("Image upload exception route:", err);
+      // Ensure uploading keeps reset
       setUploading(false);
+      triggerAlert("Falha no envio. Insira uma URL manual na especificação.", "error");
     }
   };
-
-  const handleGalleryImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, idx: number) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingGalleryIdx(idx);
-    try {
-      const url = await uploadImageFile(file);
-      if (url) {
-        setProdGallery(prev => {
-          const next = [...prev];
-          next[idx] = url;
-          return next;
-        });
-      } else {
-        triggerAlert("Falha no envio da imagem da galeria.", "error");
-      }
-    } catch {
-      triggerAlert("Erro ao enviar imagem da galeria.", "error");
-    } finally {
-      setUploadingGalleryIdx(null);
-    }
-  };
-
-  const addGallerySlot = () => setProdGallery(prev => [...prev, ""]);
-  const removeGallerySlot = (idx: number) => setProdGallery(prev => prev.filter((_, i) => i !== idx));
-  const updateGalleryUrl = (idx: number, val: string) => setProdGallery(prev => { const n = [...prev]; n[idx] = val; return n; });
 
   // Dynamic Specifications State
   const [specPairs, setSpecPairs] = useState<{ id: string; name: string; value: string }[]>([]);
@@ -118,7 +105,7 @@ export const AdminView: React.FC = () => {
 
   // Notifications
   const [alertMsg, setAlertMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
-
+  
   const triggerAlert = (text: string, type: "success" | "error" = "success") => {
     setAlertMsg({ text, type });
     setTimeout(() => setAlertMsg(null), 3500);
@@ -134,8 +121,7 @@ export const AdminView: React.FC = () => {
       setProdTag(product.tag || "");
       setProdDesc(product.description);
       setProdImage(product.image);
-      setProdGallery(product.gallery || []);
-
+      
       // Parse current specs into array list
       if (product.specs && typeof product.specs === "object") {
         const parsed = Object.entries(product.specs).map(([key, value]) => ({
@@ -156,8 +142,7 @@ export const AdminView: React.FC = () => {
       setProdTag("NOVO");
       setProdDesc("");
       setProdImage("https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=1470&auto=format&fit=crop");
-      setProdGallery([]);
-
+      
       // Default specs for custom hardware guidance
       setSpecPairs([
         { id: "1", name: "Garantia", value: "2 Anos Oficial" },
@@ -210,7 +195,6 @@ export const AdminView: React.FC = () => {
       tag: prodTag || undefined,
       description: prodDesc,
       image: prodImage,
-      gallery: prodGallery.filter(url => url.trim() !== ""),
       specs: finalSpecs
     };
 
@@ -251,8 +235,8 @@ export const AdminView: React.FC = () => {
       return;
     }
 
-    const modeSuf = isSupabaseConnected
-      ? "Sincronizado na nuvem do Supabase!"
+    const modeSuf = isSupabaseConnected 
+      ? "Sincronizado na nuvem do Supabase!" 
       : "Salvo localmente (Modo Sandbox Offline).";
 
     try {
@@ -281,13 +265,14 @@ export const AdminView: React.FC = () => {
 
   return (
     <div className="bg-background text-on-surface py-8 max-w-7xl mx-auto px-4 md:px-8 min-h-[75vh]">
-
+      
       {/* Alert toast notifications */}
       {alertMsg && (
-        <div className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-lg shadow-xl flex items-center gap-3 border font-mono text-xs max-w-sm animate-slide-in ${alertMsg.type === "success"
-            ? "bg-surface border-primary/40 text-primary"
+        <div className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-lg shadow-xl flex items-center gap-3 border font-mono text-xs max-w-sm animate-slide-in ${
+          alertMsg.type === "success" 
+            ? "bg-surface border-primary/40 text-primary" 
             : "bg-surface border-error/40 text-error"
-          }`}>
+        }`}>
           {alertMsg.type === "success" ? (
             <CheckCircle2 className="w-4 h-4 text-primary shrink-0 animate-bounce" />
           ) : (
@@ -301,7 +286,7 @@ export const AdminView: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <button
+            <button 
               onClick={() => setView("home")}
               className="p-1 px-3 hover:bg-surface-container-high rounded-lg text-outline hover:text-primary border border-outline-variant font-mono text-xs flex items-center gap-1 cursor-pointer transition-colors"
             >
@@ -317,7 +302,7 @@ export const AdminView: React.FC = () => {
         {/* Action button trigger for currently active tab */}
         <div>
           {activeTab === "products" && !editingProduct && !isAddingProduct && (
-            <button
+            <button 
               onClick={() => handleOpenProductForm()}
               className="px-4 py-2.5 bg-primary text-on-primary font-mono text-xs font-bold rounded-lg cursor-pointer flex items-center gap-1.5 transition-all hover:bg-primary/95 active:scale-95 text-center justify-center w-full sm:w-auto"
             >
@@ -325,7 +310,7 @@ export const AdminView: React.FC = () => {
             </button>
           )}
           {activeTab === "categories" && !editingCategory && !isAddingCategory && (
-            <button
+            <button 
               onClick={() => handleOpenCategoryForm()}
               className="px-4 py-2.5 bg-primary text-on-primary font-mono text-xs font-bold rounded-lg cursor-pointer flex items-center gap-1.5 transition-all hover:bg-primary/95 active:scale-95 text-center justify-center w-full sm:w-auto"
             >
@@ -337,31 +322,35 @@ export const AdminView: React.FC = () => {
 
       {/* Tab Switcher Grid - Products, Categories & Orders */}
       <div className="flex border-b border-outline-variant/60 mb-6 overflow-x-auto gap-2">
-        <button
+        <button 
           onClick={() => { setActiveTab("products"); setEditingProduct(null); setIsAddingProduct(false); }}
-          className={`px-5 py-3 font-mono text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${activeTab === "products" ? "text-primary border-primary bg-primary/5" : "text-outline border-transparent hover:text-on-surface"
-            }`}
+          className={`px-5 py-3 font-mono text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === "products" ? "text-primary border-primary bg-primary/5" : "text-outline border-transparent hover:text-on-surface"
+          }`}
         >
           <Package className="w-4 h-4" /> CATÁLOGO ({products.length})
         </button>
-        <button
+        <button 
           onClick={() => { setActiveTab("categories"); setEditingCategory(null); setIsAddingCategory(false); }}
-          className={`px-5 py-3 font-mono text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${activeTab === "categories" ? "text-primary border-primary bg-primary/5" : "text-outline border-transparent hover:text-on-surface"
-            }`}
+          className={`px-5 py-3 font-mono text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === "categories" ? "text-primary border-primary bg-primary/5" : "text-outline border-transparent hover:text-on-surface"
+          }`}
         >
           <Database className="w-4 h-4" /> CATEGORIAS ({categories.length})
         </button>
-        <button
+        <button 
           onClick={() => { setActiveTab("orders"); }}
-          className={`px-5 py-3 font-mono text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${activeTab === "orders" ? "text-primary border-primary bg-primary/5" : "text-outline border-transparent hover:text-on-surface"
-            }`}
+          className={`px-5 py-3 font-mono text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === "orders" ? "text-primary border-primary bg-primary/5" : "text-outline border-transparent hover:text-on-surface"
+          }`}
         >
           <ShoppingBag className="w-4 h-4" /> PEDIDOS ({orders.length})
         </button>
-        <button
+        <button 
           onClick={() => { setActiveTab("carousel"); }}
-          className={`px-5 py-3 font-mono text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${activeTab === "carousel" ? "text-primary border-primary bg-primary/5" : "text-outline border-transparent hover:text-on-surface"
-            }`}
+          className={`px-5 py-3 font-mono text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === "carousel" ? "text-primary border-primary bg-primary/5" : "text-outline border-transparent hover:text-on-surface"
+          }`}
         >
           <Sparkles className="w-4 h-4" /> HERÓIS CARROSSEL (3)
         </button>
@@ -377,7 +366,7 @@ export const AdminView: React.FC = () => {
                   <Settings className="w-4 h-4 animate-spin text-primary" />
                   {editingProduct ? "EDITAR PRODUTO" : "CADASTRAR NOVO PRODUTO"}
                 </h3>
-                <button
+                <button 
                   onClick={() => { setEditingProduct(null); setIsAddingProduct(false); }}
                   className="px-3 py-1 font-mono text-xs text-outline hover:text-white border border-outline-variant/60 rounded"
                 >
@@ -388,9 +377,9 @@ export const AdminView: React.FC = () => {
               <form onSubmit={handleSaveProduct} className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 leading-relaxed">
                 <div className="space-y-1 md:col-span-2">
                   <label className="text-xs font-mono text-outline block font-bold">NOME DO HARDWARE *</label>
-                  <input
-                    type="text"
-                    value={prodName}
+                  <input 
+                    type="text" 
+                    value={prodName} 
                     required
                     onChange={(e) => setProdName(e.target.value)}
                     placeholder="Ex: Teclado Mecânico Hyper X-1"
@@ -400,11 +389,11 @@ export const AdminView: React.FC = () => {
 
                 <div className="space-y-1">
                   <label className="text-xs font-mono text-outline block font-bold">PREÇO DE VENDA (USD) *</label>
-                  <input
-                    type="number"
-                    step="0.01"
+                  <input 
+                    type="number" 
+                    step="0.01" 
                     required
-                    value={prodPrice}
+                    value={prodPrice} 
                     onChange={(e) => setProdPrice(Number(e.target.value))}
                     className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono"
                   />
@@ -412,10 +401,10 @@ export const AdminView: React.FC = () => {
 
                 <div className="space-y-1">
                   <label className="text-xs font-mono text-outline block">PREÇO ORIGINAL (OPCIONAL)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={prodOrigPrice}
+                  <input 
+                    type="number" 
+                    step="0.01" 
+                    value={prodOrigPrice} 
                     onChange={(e) => setProdOrigPrice(Number(e.target.value))}
                     className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono"
                   />
@@ -423,8 +412,8 @@ export const AdminView: React.FC = () => {
 
                 <div className="space-y-1">
                   <label className="text-xs font-mono text-outline block font-bold">CATEGORIA *</label>
-                  <select
-                    value={prodCategory}
+                  <select 
+                    value={prodCategory} 
                     required
                     onChange={(e) => setProdCategory(e.target.value)}
                     className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary"
@@ -437,89 +426,52 @@ export const AdminView: React.FC = () => {
 
                 <div className="space-y-1">
                   <label className="text-xs font-mono text-outline block">BADGE / TAG VISUAL</label>
-                  <input
-                    type="text"
-                    value={prodTag}
+                  <input 
+                    type="text" 
+                    value={prodTag} 
                     onChange={(e) => setProdTag(e.target.value)}
                     placeholder="Ex: LANÇAMENTO, OFERTA"
                     className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono"
                   />
                 </div>
 
-                <div className="space-y-2 md:col-span-2">
-                  <label className="text-xs font-mono text-outline block font-bold">IMAGEM PRINCIPAL (URL OU UPLOAD) *</label>
+                <div className="space-y-1 md:col-span-2">
+                  <label className="text-xs font-mono text-outline block font-bold">IMAGEM DO PRODUTO (URL OU UPLOAD DE FOTO) *</label>
                   <div className="flex flex-col sm:flex-row gap-3">
                     <div className="flex-1">
-                      <input
-                        type="text"
+                      <input 
+                        type="text" 
                         required
-                        value={prodImage}
+                        value={prodImage} 
                         onChange={(e) => setProdImage(e.target.value)}
                         placeholder="Insira o link https://images..."
                         className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono text-xs"
                       />
                     </div>
-                    <label className="shrink-0 flex items-center justify-center gap-2 px-4 py-2.5 border border-outline-variant hover:border-primary/60 hover:bg-primary/5 rounded-lg cursor-pointer bg-surface-container-low transition-all text-xs font-mono font-bold">
-                      <Upload className={`w-4 h-4 ${uploading ? 'animate-bounce text-primary' : 'text-outline-variant'}`} />
-                      <span className={uploading ? "animate-pulse text-primary" : "text-outline hover:text-white"}>
-                        {uploading ? "ENVIANDO..." : "ENVIAR FOTO"}
-                      </span>
-                      <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" disabled={uploading} />
-                    </label>
-                  </div>
-                  {/* GALERIA DE IMAGENS ADICIONAIS */}
-                  <div className="mt-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono text-outline uppercase tracking-wider">Galeria de Imagens Adicionais</span>
-                      <button
-                        type="button"
-                        onClick={addGallerySlot}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-primary/10 border border-primary/20 hover:bg-primary/20 text-primary text-[10px] font-mono font-bold rounded transition-all"
-                      >
-                        <Plus className="w-3 h-3" /> ADICIONAR IMAGEM
-                      </button>
+                    <div className="shrink-0 flex items-stretch">
+                      <label className="flex items-center justify-center gap-2 px-4 py-2.5 border border-outline-variant hover:border-primary/60 hover:bg-primary/5 rounded-lg cursor-pointer bg-surface-container-low transition-all text-xs font-mono font-bold text-center w-full">
+                        <Upload className={`w-4 h-4 ${uploading ? 'animate-bounce text-primary' : 'text-outline-variant'}`} />
+                        <span className={uploading ? "animate-pulse text-primary" : "text-outline hover:text-white"}>
+                          {uploading ? "ENVIANDO..." : "ENVIAR FOTO"}
+                        </span>
+                        <input 
+                          type="file" 
+                          accept="image/*" 
+                          onChange={handleImageUpload} 
+                          className="hidden" 
+                          disabled={uploading}
+                        />
+                      </label>
                     </div>
-                    {prodGallery.length === 0 ? (
-                      <p className="text-[10px] text-outline font-mono italic">Nenhuma imagem extra. Clique em "Adicionar Imagem" para incluir fotos da galeria.</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {prodGallery.map((url, idx) => (
-                          <div key={idx} className="flex gap-2 items-center">
-                            {url && (
-                              <img src={url} alt={`gallery-${idx}`} className="w-10 h-10 object-contain rounded border border-outline-variant/40 bg-[#131212] shrink-0" />
-                            )}
-                            <input
-                              type="text"
-                              value={url}
-                              onChange={(e) => updateGalleryUrl(idx, e.target.value)}
-                              placeholder="URL da imagem..."
-                              className="flex-1 bg-background border border-outline-variant/55 rounded px-2.5 py-1.5 text-xs text-on-surface focus:outline-none focus:border-primary font-mono"
-                            />
-                            <label className="shrink-0 flex items-center gap-1 px-2 py-1.5 border border-outline-variant hover:border-primary/50 rounded cursor-pointer text-[10px] font-mono text-outline hover:text-primary transition-all">
-                              <Upload className={`w-3 h-3 ${uploadingGalleryIdx === idx ? 'animate-bounce text-primary' : ''}`} />
-                              {uploadingGalleryIdx === idx ? "..." : "FOTO"}
-                              <input type="file" accept="image/*" onChange={(e) => handleGalleryImageUpload(e, idx)} className="hidden" disabled={uploadingGalleryIdx !== null} />
-                            </label>
-                            <button
-                              type="button"
-                              onClick={() => removeGallerySlot(idx)}
-                              className="shrink-0 p-1.5 border border-outline-variant hover:border-red-500/50 rounded text-outline hover:text-red-400 transition-colors cursor-pointer"
-                            >
-                              <Trash className="w-3 h-3" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 </div>
 
                 <div className="space-y-1 md:col-span-2">
                   <label className="text-xs font-mono text-outline block font-bold">DESCRIÇÃO DETALHADA *</label>
-                  <textarea
+                  <textarea 
                     rows={3}
                     required
-                    value={prodDesc}
+                    value={prodDesc} 
                     onChange={(e) => setProdDesc(e.target.value)}
                     placeholder="Especificações promocionais e descrições do hardware..."
                     className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary"
@@ -547,18 +499,18 @@ export const AdminView: React.FC = () => {
                     <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
                       {specPairs.map((spec) => (
                         <div key={spec.id} className="flex gap-2 items-center bg-surface-container-low/60 border border-outline-variant/30 p-2 rounded-xl">
-                          <input
-                            type="text"
+                          <input 
+                            type="text" 
                             required
-                            placeholder="Nome (Ex: CPU, Cor)"
+                            placeholder="Nome (Ex: CPU, Cor)" 
                             value={spec.name}
                             onChange={(e) => handleUpdateSpecName(spec.id, e.target.value)}
                             className="bg-background border border-outline-variant/55 rounded px-2.5 py-1.5 text-xs text-on-surface w-1/3 focus:outline-none focus:border-primary"
                           />
-                          <input
-                            type="text"
+                          <input 
+                            type="text" 
                             required
-                            placeholder="Valor (Ex: AMD Ryzen 9, Cinza)"
+                            placeholder="Valor (Ex: AMD Ryzen 9, Cinza)" 
                             value={spec.value}
                             onChange={(e) => handleUpdateSpecValue(spec.id, e.target.value)}
                             className="bg-background border border-outline-variant/55 rounded px-2.5 py-1.5 text-xs text-on-surface flex-1 focus:outline-none focus:border-primary"
@@ -578,8 +530,8 @@ export const AdminView: React.FC = () => {
                 </div>
 
                 <div className="md:col-span-2 pt-4 border-t border-outline-variant/50">
-                  <button
-                    type="submit"
+                  <button 
+                    type="submit" 
                     className="w-full py-3 bg-primary text-on-primary border border-transparent font-bold text-xs rounded-lg cursor-pointer hover:bg-opacity-95 font-mono uppercase tracking-wider"
                   >
                     CONCLUIR E SALVAR PRODUTO
@@ -604,10 +556,10 @@ export const AdminView: React.FC = () => {
                     {products.map(product => (
                       <tr key={product.id} className="hover:bg-surface-container-low/40 transition-colors">
                         <td className="p-4 pl-6 flex items-center gap-3">
-                          <img
-                            src={product.image}
-                            alt={product.name}
-                            className="w-10 h-10 object-cover rounded bg-black/40 border border-outline-variant/50 shrink-0"
+                          <img 
+                            src={product.image} 
+                            alt={product.name} 
+                            className="w-10 h-10 object-cover rounded bg-black/40 border border-outline-variant/50 shrink-0" 
                           />
                           <div className="max-w-xs sm:max-w-md">
                             <h4 className="font-bold text-on-surface leading-tight line-clamp-1">{product.name}</h4>
@@ -633,13 +585,13 @@ export const AdminView: React.FC = () => {
                         </td>
                         <td className="p-4 pr-6 text-right">
                           <div className="flex gap-2 justify-end">
-                            <button
+                            <button 
                               onClick={() => handleOpenProductForm(product)}
                               className="p-1 px-2 border border-outline-variant hover:border-primary hover:text-primary rounded text-xs transition-colors cursor-pointer flex items-center gap-1 font-mono hover:bg-primary/5"
                             >
                               <Edit2 className="w-3.5 h-3.5" /> Editar
                             </button>
-                            <button
+                            <button 
                               onClick={() => handleDeleteProductClick(product.id, product.name)}
                               className="p-1 px-2 border border-outline-variant hover:border-error hover:text-error rounded text-xs transition-colors cursor-pointer flex items-center gap-1 font-mono hover:bg-error-container/5"
                             >
@@ -669,9 +621,9 @@ export const AdminView: React.FC = () => {
             <form onSubmit={handleSaveCategory} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-xs font-mono text-outline block">NOME DA CATEGORIA *</label>
-                <input
-                  type="text"
-                  value={catName}
+                <input 
+                  type="text" 
+                  value={catName} 
                   required
                   onChange={(e) => setCatName(e.target.value)}
                   placeholder="Ex: Armazenamento, Celulares"
@@ -680,14 +632,14 @@ export const AdminView: React.FC = () => {
               </div>
 
               <div className="flex gap-2 pt-2">
-                <button
+                <button 
                   type="submit"
                   className="w-full py-2.5 bg-primary text-on-primary text-xs font-mono font-bold rounded-lg hover:bg-primary/95 transition-all cursor-pointer"
                 >
                   SALVAR CATEGORIA
                 </button>
                 {editingCategory && (
-                  <button
+                  <button 
                     type="button"
                     onClick={() => { setEditingCategory(null); setCatName(""); }}
                     className="px-3 bg-surface-container border border-outline-variant rounded-lg text-xs font-mono"
@@ -724,13 +676,13 @@ export const AdminView: React.FC = () => {
                     </td>
                     <td className="p-4 pr-6 text-right">
                       <div className="flex gap-2 justify-end">
-                        <button
+                        <button 
                           onClick={() => handleOpenCategoryForm(cat)}
                           className="p-1 px-2 border border-outline-variant hover:border-primary hover:text-primary rounded text-xs transition-colors cursor-pointer flex items-center gap-1 font-mono hover:bg-primary/5"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
-                        <button
+                        <button 
                           onClick={() => handleDeleteCategoryClick(cat.id, cat.name)}
                           className="p-1 px-2 border border-outline-variant hover:border-error hover:text-error rounded text-xs transition-colors cursor-pointer flex items-center gap-1 font-mono hover:bg-error-container/5"
                         >
@@ -862,7 +814,7 @@ export const AdminView: React.FC = () => {
               </p>
             </div>
 
-            <form
+            <form 
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!slide1 || !slide2 || !slide3) {

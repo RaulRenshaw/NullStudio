@@ -332,7 +332,7 @@ export const HomeView: React.FC = () => {
       <div className="bg-gradient-to-r from-primary/10 via-amber-600/15 to-primary/10 border-b border-outline-variant/40 py-1.5 px-4 text-center">
         <p className="font-mono text-[10px] sm:text-xs text-white/90 tracking-wider flex items-center justify-center gap-2 flex-wrap">
           <Truck className="w-3.5 h-3.5 text-primary animate-bounce shrink-0" />
-          FRETE GRÁTIS EXPEDIDO EM COMPRAS ACIMA DE <span className="text-primary font-bold font-sans">$500</span> • CHECKOUT GARANTIDO COM <span className="text-secondary font-bold font-sans">STRIPE</span>
+           FRETE GRÁTIS EXPEDIDO EM COMPRAS ACIMA DE <span className="text-primary font-bold font-sans">$500</span> • CHECKOUT GARANTIDO COM <span className="text-secondary font-bold font-sans">STRIPE</span>
         </p>
       </div>
 
@@ -372,7 +372,7 @@ export const HomeView: React.FC = () => {
 
                     {/* Título */}
                     <h1 className="font-display text-4xl sm:text-5xl lg:text-7xl font-bold leading-[0.95] tracking-tight">
-                      {slide.name.split(" ")[0]} <br />
+                      {slide.name.split(" ")[0]} <br/>
                       <span className="bg-gradient-to-r from-primary to-amber-500 bg-clip-text text-transparent">
                         {slide.name.split(" ").slice(1).join(" ") || "ULTRA PRO"}
                       </span>
@@ -642,7 +642,7 @@ export const HomeView: React.FC = () => {
         <div className="space-y-5 text-left">
           <p className="text-[10px] font-sans font-extrabold text-outline uppercase tracking-wider">Cofre Tecnológico</p>
           <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-[1] text-white font-display uppercase">
-            Os Mais Procurados <br /><span className="text-primary font-bold">Da Temporada</span>
+            Os Mais Procurados <br/><span className="text-primary font-bold">Da Temporada</span>
           </h2>
           <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-normal">
             Consulte componentes premium de alta integridade técnica. Modelos revisados e certificados por arquitetos de hardware certificados ElectroPro.

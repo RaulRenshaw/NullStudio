@@ -156,7 +156,7 @@ export const Header: React.FC = () => {
                 value={inputVal}
                 onChange={(e) => setInputVal(e.target.value)}
                 onFocus={() => setShowDropdown(true)}
-                onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
+                onBlur={() => setTimeout(() => setShowDropdown(false), 2500)}
                 className="bg-transparent border-none focus:outline-none text-xs text-on-surface placeholder:text-outline w-full focus:ring-0"
               />
               {inputVal && (
