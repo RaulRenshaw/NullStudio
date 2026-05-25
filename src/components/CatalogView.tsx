@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback, memo } from "react";
 import { useApp } from "../context";
-import { Star, SlidersHorizontal, ShoppingCart, RotateCcw, X, Grid, List, Tag } from "lucide-react";
+import { Star, SlidersHorizontal, ShoppingCart, RotateCcw, X, Grid, List, Tag, ArrowRight } from "lucide-react";
 import { OptimizedImage } from "./OptimizedImage";
 
 // ─── ProductCard isolado com memo — evita re-render de toda a grade ───────────
@@ -43,31 +43,37 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast }:
     return (
       <div
         onClick={() => onSelect(product)}
-        className="group bg-surface-container border border-outline-variant/60 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-5 transition-all hover:border-outline cursor-pointer"
+        className="group bg-surface-container border border-outline-variant/60 rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-5 transition-all hover:border-outline cursor-pointer min-w-0"
       >
-        <div className="flex gap-4 items-center">
-          <div className="w-20 h-20 bg-surface-low rounded-lg p-2 overflow-hidden shrink-0 flex items-center justify-center relative">
-            <OptimizedImage src={product.image} alt={product.name} className="max-w-full max-h-full" objectFit="contain" skeletonClassName="w-20 h-20 rounded-lg" />
+        <div className="flex gap-3 items-center min-w-0">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-surface-low rounded-lg p-1.5 sm:p-2 overflow-hidden shrink-0 flex items-center justify-center relative">
+            <OptimizedImage src={product.image} alt={product.name} className="max-w-full max-h-full" objectFit="contain" skeletonClassName="w-16 h-16 rounded-lg" />
             {product.discount && <span className="absolute left-1 top-1 bg-red-600 text-white text-[8px] font-bold px-1 rounded font-mono">{product.discount}</span>}
           </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-mono font-bold text-primary uppercase">{product.category}</span>
-              {product.rating && <span className="text-[9px] bg-primary/10 text-primary rounded font-mono font-bold px-1 select-none flex items-center gap-0.5"><Star className="w-2.5 h-2.5 fill-current" /> {product.rating}</span>}
+          <div className="flex flex-col gap-1 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[10px] font-mono font-bold text-primary uppercase truncate">{product.category}</span>
+              {product.rating && <span className="text-[9px] bg-primary/10 text-primary rounded font-mono font-bold px-1 select-none flex items-center gap-0.5 shrink-0"><Star className="w-2.5 h-2.5 fill-current" /> {product.rating}</span>}
             </div>
-            <h3 className="font-bold text-sm text-on-surface group-hover:text-primary transition-colors leading-tight">{product.name}</h3>
-            <p className="text-xs text-on-surface-variant font-mono line-clamp-1">{product.subtitle || product.description}</p>
+            <h3 className="font-bold text-sm text-on-surface group-hover:text-primary transition-colors leading-snug line-clamp-1 min-w-0">{product.name}</h3>
+            <p className="text-xs text-on-surface-variant font-mono line-clamp-1 leading-snug">{product.subtitle || product.description}</p>
           </div>
         </div>
-        <div className="flex items-center justify-between sm:justify-end gap-6 pt-3 sm:pt-0 border-t sm:border-t-0 border-outline-variant/30">
+        <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-6 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-outline-variant/30 shrink-0">
           <div className="text-right font-mono">
-            {product.originalPrice && <span className="text-[10px] text-outline line-through block">${product.originalPrice.toFixed(2)}</span>}
-            <span className="font-bold text-base text-white">${product.price.toFixed(2)}</span>
+            {product.originalPrice && <span className="text-[10px] text-outline line-through block leading-none mb-0.5">R${product.originalPrice.toFixed(2).replace('.', ',')}</span>}
+            <span className="font-bold text-sm sm:text-base text-white leading-none">R${product.price.toFixed(2).replace('.', ',')}</span>
           </div>
-          <button onClick={(e) => { e.stopPropagation(); onAddToCart(product); onToast(`🛒 ${product.name} adicionado ao carrinho!`); }}
-            className="px-4 py-2 bg-white hover:bg-white/90 text-black text-xs font-bold font-mono rounded-lg transition-all">
-            Adicionar
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={(e) => { e.stopPropagation(); onSelect(product); }}
+              className="px-2.5 sm:px-3 py-2 bg-white/10 border border-white/20 text-white text-xs font-bold font-mono rounded-lg transition-all hover:bg-white/20 flex items-center gap-1">
+              <ArrowRight className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Detalhes</span>
+            </button>
+            <button onClick={(e) => { e.stopPropagation(); onAddToCart(product); onToast(`🛒 ${product.name} adicionado ao carrinho!`); }}
+              className="px-3 sm:px-4 py-2 bg-white hover:bg-white/90 text-black text-xs font-bold font-mono rounded-lg transition-all flex items-center gap-1.5">
+              <ShoppingCart className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Adicionar</span><span className="sm:hidden">ADD</span>
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -78,9 +84,9 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast }:
       onClick={() => onSelect(product)}
       onMouseEnter={startCycle}
       onMouseLeave={stopCycle}
-      className="group relative flex flex-col justify-between bg-surface-container border border-outline-variant/60 rounded-xl overflow-hidden transition-all hover:border-outline hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] cursor-pointer"
+      className="group relative flex flex-col min-w-0 bg-surface-container border border-outline-variant/60 rounded-xl overflow-hidden transition-all hover:border-outline hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] cursor-pointer"
     >
-      <div>
+      <div className="flex flex-col min-w-0">
         <div className="aspect-square overflow-hidden relative" onClick={handleTapImage}>
           <OptimizedImage
             src={allImages[activeIdx] || product.image}
@@ -89,31 +95,68 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast }:
             objectFit="cover"
             skeletonClassName="w-full h-full"
           />
-          {product.discount && <span className="absolute left-3 top-3 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full font-mono">{product.discount}</span>}
+
+          {/* Badge de desconto */}
+          {product.discount && <span className="absolute left-3 top-3 z-10 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full font-mono">{product.discount}</span>}
+
+          {/* Botões prev / next — sempre visíveis no mobile, hover no desktop */}
           {allImages.length > 1 && (
-            <div className="absolute bottom-2 left-0 right-0 flex justify-center gap-1">
+            <>
+              <button
+                onClick={(e) => { e.stopPropagation(); if (hoverTimerRef.current) clearInterval(hoverTimerRef.current); setActiveIdx(prev => (prev - 1 + allImages.length) % allImages.length); }}
+                className="absolute left-1.5 top-1/2 -translate-y-1/2 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-black/75 border border-white/10 text-white text-base sm:text-lg flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 hover:bg-black transition-all duration-200 z-20"
+              >‹</button>
+              <button
+                onClick={(e) => { e.stopPropagation(); if (hoverTimerRef.current) clearInterval(hoverTimerRef.current); setActiveIdx(prev => (prev + 1) % allImages.length); }}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-black/75 border border-white/10 text-white text-base sm:text-lg flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 hover:bg-black transition-all duration-200 z-20"
+              >›</button>
+            </>
+          )}
+
+          {/* Dots indicadores — sempre visíveis no mobile, hover no desktop */}
+          {allImages.length > 1 && (
+            <div className="absolute bottom-2 left-0 right-0 flex justify-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity z-10">
               {allImages.map((_, i) => (
-                <span key={i} className={`w-1 h-1 rounded-full transition-all ${i === activeIdx ? "bg-primary w-3" : "bg-white/30"}`} />
+                <span key={i} className={`h-1 rounded-full transition-all ${i === activeIdx ? "bg-primary w-3" : "bg-white/30 w-1"}`} />
               ))}
             </div>
           )}
-        </div>
-        <div className="space-y-1 px-3 pt-3">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-mono font-bold text-primary uppercase tracking-wider">{product.category}</span>
-            {product.rating && <span className="text-[9px] bg-primary/10 text-primary border border-primary/20 rounded font-mono font-bold px-1 py-0.5 select-none flex items-center gap-0.5"><Star className="w-2.5 h-2.5 fill-current" /> {product.rating}</span>}
+
+          {/* Overlay de ações — só desktop */}
+          <div className="hidden sm:flex absolute inset-x-0 bottom-0 flex-col gap-1.5 p-2.5 opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-300 z-20 bg-gradient-to-t from-black/80 via-black/40 to-transparent pt-8">
+            <button
+              onClick={(e) => { e.stopPropagation(); onAddToCart(product); onToast(`🛒 ${product.name} adicionado ao carrinho!`); }}
+              className="w-full py-2 bg-primary text-on-primary rounded-lg text-[10px] font-black font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95 transition-all shadow-lg"
+            >
+              <ShoppingCart className="w-3.5 h-3.5 shrink-0" /> Compre Agora
+            </button>
+            <button
+              onClick={(e) => { e.stopPropagation(); onSelect(product); }}
+              className="w-full py-1.5 bg-white/10 border border-white/20 text-white rounded-lg text-[10px] font-bold font-mono uppercase tracking-widest flex items-center justify-center gap-1 hover:bg-white/20 transition-all"
+            >
+              <ArrowRight className="w-3 h-3" /> Ver Detalhes
+            </button>
           </div>
-          <h3 className="font-bold text-sm text-on-surface group-hover:text-primary transition-colors leading-tight line-clamp-2 min-h-[2.5rem]">{product.name}</h3>
+        </div>
+
+        <div className="flex flex-col gap-1.5 px-2.5 sm:px-3 pt-2.5 pb-1 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-[10px] font-mono font-bold text-primary uppercase tracking-wider truncate">{product.category}</span>
+            {product.rating && <span className="text-[9px] bg-primary/10 text-primary border border-primary/20 rounded font-mono font-bold px-1 py-0.5 select-none flex items-center gap-0.5 shrink-0"><Star className="w-2.5 h-2.5 fill-current" /> {product.rating}</span>}
+          </div>
+          <h3 className="font-bold text-xs sm:text-sm text-on-surface group-hover:text-primary transition-colors leading-snug line-clamp-2 min-w-0">{product.name}</h3>
+          {product.subtitle && <p className="text-[10px] text-on-surface-variant font-mono line-clamp-1 leading-snug">{product.subtitle}</p>}
         </div>
       </div>
-      <div className="flex items-center justify-between px-3 pb-3 pt-2 mt-1 border-t border-outline-variant/20">
-        <div className="font-mono">
-          {product.originalPrice && <span className="text-[10px] text-outline line-through block">${product.originalPrice.toFixed(2)}</span>}
-          <span className="font-bold text-base text-white">${product.price.toFixed(2)}</span>
+
+      <div className="flex items-center justify-between px-2.5 sm:px-3 pb-2.5 pt-2 mt-auto border-t border-outline-variant/20 min-w-0 gap-2">
+        <div className="font-mono min-w-0">
+          {product.originalPrice && <span className="text-[10px] text-outline line-through block leading-none mb-0.5">R${product.originalPrice.toFixed(2).replace('.', ',')}</span>}
+          <span className="font-bold text-sm sm:text-base text-white leading-none">R${product.price.toFixed(2).replace('.', ',')}</span>
         </div>
         <button onClick={(e) => { e.stopPropagation(); onAddToCart(product); onToast(`🛒 ${product.name} adicionado ao carrinho!`); }}
-          className="flex items-center gap-1.5 px-3 py-2 bg-primary text-on-primary rounded-xl cursor-pointer hover:bg-opacity-90 active:scale-95 transition-all text-[11px] font-bold font-mono">
-          <ShoppingCart className="w-3.5 h-3.5" /> ADD
+          className="shrink-0 flex items-center gap-1 px-2.5 sm:px-3 py-2 bg-primary text-on-primary rounded-xl cursor-pointer hover:bg-opacity-90 active:scale-95 transition-all text-[10px] sm:text-[11px] font-bold font-mono">
+          <ShoppingCart className="w-3.5 h-3.5 shrink-0" /> ADD
         </button>
       </div>
     </div>
@@ -270,10 +313,10 @@ export const CatalogView: React.FC = () => {
             <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <label className="text-xs font-mono text-outline uppercase tracking-wider">PREÇO MÁXIMO</label>
-                <span className="font-mono text-xs font-bold text-primary">${priceRange.toFixed(2)}</span>
+                <span className="font-mono text-xs font-bold text-primary">R${priceRange.toFixed(2).replace('.', ',')}</span>
               </div>
               <input type="range" min="50" max="5000" step="50" value={priceRange} onChange={e => setPriceRange(Number(e.target.value))} className="w-full accent-primary bg-background border border-outline-variant rounded-lg h-2 cursor-pointer" />
-              <div className="flex justify-between text-[10px] font-mono text-outline"><span>$50.00</span><span>$5,000.00</span></div>
+              <div className="flex justify-between text-[10px] font-mono text-outline"><span>R$50.00</span><span>R$5,000.00</span></div>
             </div>
             <div className="space-y-3">
               <label className="text-xs font-mono text-outline uppercase tracking-wider block">FABRICANTES</label>
@@ -317,10 +360,10 @@ export const CatalogView: React.FC = () => {
             <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <label className="text-xs font-mono text-outline uppercase tracking-wider">PREÇO MÁXIMO</label>
-                <span className="font-mono text-xs font-bold text-primary">${priceRange.toFixed(2)}</span>
+                <span className="font-mono text-xs font-bold text-primary">R${priceRange.toFixed(2).replace('.', ',')}</span>
               </div>
               <input type="range" min="50" max="5000" step="50" value={priceRange} onChange={e => setPriceRange(Number(e.target.value))} className="w-full accent-primary bg-background border border-outline-variant rounded-lg h-2 cursor-pointer" />
-              <div className="flex justify-between text-[10px] font-mono text-outline"><span>$50.00</span><span>$5,000.00</span></div>
+              <div className="flex justify-between text-[10px] font-mono text-outline"><span>R$50.00</span><span>R$5,000.00</span></div>
             </div>
             <div className="space-y-3">
               <label className="text-xs font-mono text-outline uppercase tracking-wider block">FABRICANTES</label>
@@ -350,7 +393,7 @@ export const CatalogView: React.FC = () => {
               </button>
             </div>
           ) : viewMode === "grid" ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
               {sortedProducts.map(product => (
                 <ProductCard
                   key={product.id}
