@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { ViewType, Product, CartItem, User, Category, Order } from "./types";
-import { PRODUCTS } from "./data";
 import { isSupabaseConfigured, supabase, supabaseDb, DBUser } from "./lib/supabase";
 
 interface AppContextType {
@@ -120,15 +119,7 @@ export const formatAddressForDisplay = (addr: StructuredAddress): string => {
   return parts.filter(Boolean).join("");
 };
 
-const mapCategoryToPortuguese = (cat: string) => {
-  if (cat === "Computers" || cat === "Computadores") return "Computadores";
-  if (cat === "Phones" || cat === "Celulares") return "Celulares";
-  if (cat === "Audio" || cat === "Áudio") return "Áudio";
-  if (cat === "Gaming") return "Gaming";
-  return cat;
-};
-
-export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }: { children: React.ReactNode }) => {
   const [currentView, setView] = useState<ViewType>("home");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cart, setCart] = useState<CartItem[]>(() => {
@@ -169,37 +160,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [recentSearches, setRecentSearches] = useState<string[]>(["Core", "Ultra", "RTX 4090"]);
   const [favorites, setFavorites] = useState<string[]>([]);
 
-  // 1. Dynamic Products state
+  // 1. Dynamic Products state - starts empty, no mock data
   const [products, setProducts] = useState<Product[]>(() => {
     const cached = localStorage.getItem("electro_products");
-    if (cached) return JSON.parse(cached);
-    return PRODUCTS.map(p => ({
-      ...p,
-      category: mapCategoryToPortuguese(p.category)
-    }));
+    return cached ? JSON.parse(cached) : [];
   });
 
-  // 2. Dynamic Categories state
+  // 2. Dynamic Categories state - starts empty, no mock data
   const [categories, setCategories] = useState<Category[]>(() => {
     const cached = localStorage.getItem("electro_categories");
-    if (cached) return JSON.parse(cached);
-    return [
-      { id: "1", name: "Computadores", slug: "computadores" },
-      { id: "2", name: "Celulares", slug: "celulares" },
-      { id: "3", name: "Áudio", slug: "audio" },
-      { id: "4", name: "Gaming", slug: "gaming" }
-    ];
+    return cached ? JSON.parse(cached) : [];
   });
 
-  // 3. Dynamic Users state (loads credentials locally too)
+  // 3. Dynamic Users state - starts empty, no mock data
   const [users, setUsers] = useState<User[]>(() => {
     const cached = localStorage.getItem("electro_users");
-    if (cached) return JSON.parse(cached);
-    return [
-      { id: "1", name: "Raul Renshaw", email: "raulrenshaw@gmail.com", role: "Administrador", status: "Ativo", avatar: "", password: "admin" } as any,
-      { id: "2", name: "Ana Silva", email: "ana.silva@example.com", role: "Cliente", status: "Ativo", avatar: "", password: "senha" } as any,
-      { id: "3", name: "Lucas Souza", email: "lucas.souza@example.com", role: "Moderador", status: "Ativo", avatar: "", password: "senha" } as any
-    ];
+    return cached ? JSON.parse(cached) : [];
   });
 
   // 4. Authentication Session State
@@ -210,39 +186,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [isSupabaseConnected, setIsSupabaseConnected] = useState(isSupabaseConfigured);
 
-  // Hero carousel products
+  // Hero carousel products - starts empty, no mock data
   const [heroProductsIds, setHeroProductsIds] = useState<string[]>(() => {
     const cached = localStorage.getItem("electro_hero_ids");
-    if (cached) return JSON.parse(cached);
-    return ["phantom-x1", "apex-predator-x17", "zenith-zero-anc"];
+    return cached ? JSON.parse(cached) : [];
   });
 
-  // 5. Dynamic Orders list
+  // 5. Dynamic Orders list - starts empty, no mock data
   const [orders, setOrders] = useState<Order[]>(() => {
     const cached = localStorage.getItem("electro_orders");
-    if (cached) return JSON.parse(cached);
-    
-    // Seed initial past order for review
-    return [
-      {
-        id: "PED-88402",
-        date: "2026-05-20",
-        items: [
-          {
-            id: "zenith-zero-anc",
-            name: "Zenith Zero ANC Headset",
-            quantity: 1,
-            price: 349.99,
-            image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=300&auto=format&fit=crop"
-          }
-        ],
-        subtotal: 349.99,
-        grandTotal: 378.86,
-        status: "Despachado",
-        userId: "1",
-        userEmail: "raulrenshaw@gmail.com"
-      }
-    ];
+    return cached ? JSON.parse(cached) : [];
   });
 
   const handleSupabaseAuthUser = async (sbUser: any, currentUsersList: User[]) => {
@@ -266,8 +219,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         password: ""
       };
 
-      setUsers(prev => {
-        if (prev.some(u => u.email.toLowerCase() === email.toLowerCase())) return prev;
+      setUsers((prev: User[]) => {
+        if (prev.some((u: User) => u.email.toLowerCase() === email.toLowerCase())) return prev;
         return [newUser, ...prev];
       });
 
@@ -298,53 +251,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const dbCategories = await supabaseDb.fetchCategories();
         let latestCategories = categories;
         if (dbCategories && dbCategories.length > 0) {
-          setCategories(dbCategories);
+          setCategories(dbCategories as Category[]);
           latestCategories = dbCategories;
-        } else {
-          for (const cat of categories) {
-            await supabaseDb.upsertCategory(cat);
-          }
         }
 
         const dbProducts = await supabaseDb.fetchProducts();
         if (dbProducts && dbProducts.length > 0) {
-          setProducts(dbProducts);
-        } else {
-          for (const prod of products) {
-            await supabaseDb.upsertProduct(prod);
-          }
+          setProducts(dbProducts as Product[]);
         }
 
         const dbUsers = await supabaseDb.fetchUsers();
         let latestUsers = users;
         if (dbUsers && dbUsers.length > 0) {
-          setUsers(dbUsers);
+          setUsers(dbUsers as User[]);
           latestUsers = dbUsers;
-        } else {
-          for (const u of users) {
-            await supabaseDb.upsertUser(u as DBUser);
-          }
         }
 
         // Sync orders
         const dbOrders = await supabaseDb.fetchOrders();
         if (dbOrders && dbOrders.length > 0) {
-          setOrders(prev => {
+          setOrders((prev: Order[]) => {
             const dbIds = new Set(dbOrders.map((o: any) => o.id));
-            const localOnly = prev.filter(o => !dbIds.has(o.id));
+            const localOnly = prev.filter((o: Order) => !dbIds.has(o.id));
             return [...localOnly, ...dbOrders];
           });
-        } else {
-          for (const order of orders) {
-            await supabaseDb.upsertOrder(order);
-          }
         }
 
         setIsSupabaseConnected(true);
 
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user) {
-          await handleSupabaseAuthUser(session.user, latestUsers);
+        if (supabase) {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session?.user) {
+            await handleSupabaseAuthUser(session.user, latestUsers);
+          }
         }
       } catch (err) {
         console.warn("Supabase connection check fail - keeping local sandbox:", err);
@@ -354,48 +293,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     pullDataFromSupabase();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (session?.user) {
-        const dbU = await supabaseDb.fetchUsers();
-        await handleSupabaseAuthUser(session.user, dbU || users);
-      } else if (event === "SIGNED_OUT") {
-        setCurrentUser(null);
-      }
-    });
+    if (supabase) {
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+        if (session?.user) {
+          const dbU = await supabaseDb.fetchUsers();
+          await handleSupabaseAuthUser(session.user, dbU || users);
+        } else if (event === "SIGNED_OUT") {
+          setCurrentUser(null);
+        }
+      });
 
-    return () => {
-      subscription?.unsubscribe();
-    };
+      return () => {
+        subscription?.unsubscribe();
+      };
+    }
   }, []);
 
-  // Save states to localStorage when they change for instant fallbacks
-  useEffect(() => {
-    localStorage.setItem("electro_products", JSON.stringify(products));
-  }, [products]);
-
-  useEffect(() => {
-    localStorage.setItem("electro_categories", JSON.stringify(categories));
-  }, [categories]);
-
-  useEffect(() => {
-    localStorage.setItem("electro_users", JSON.stringify(users));
-  }, [users]);
-
-  useEffect(() => {
-    localStorage.setItem("electro_orders", JSON.stringify(orders));
-  }, [orders]);
-
-  useEffect(() => {
-    localStorage.setItem("electro_hero_ids", JSON.stringify(heroProductsIds));
-  }, [heroProductsIds]);
-
-  useEffect(() => {
-    if (currentUser) {
-      localStorage.setItem("electro_current_user", JSON.stringify(currentUser));
-    } else {
-      localStorage.removeItem("electro_current_user");
-    }
-  }, [currentUser]);
+  // Auto-save removed: only sync when user explicitly saves through operations
 
   // Re-fetch orders when currentUser changes to ensure 100% correct data sync per profile
   useEffect(() => {
@@ -404,9 +318,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const dbOrders = await supabaseDb.fetchOrders();
         if (dbOrders) {
-          setOrders(prev => {
+          setOrders((prev: Order[]) => {
             const dbIds = new Set(dbOrders.map((o: any) => o.id));
-            const localOnly = prev.filter(o => !dbIds.has(o.id));
+            const localOnly = prev.filter((o: Order) => !dbIds.has(o.id));
             return [...localOnly, ...dbOrders]; // ✅ mantém pedidos locais não confirmados ainda
           });
         }
@@ -491,10 +405,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const addToCart = useCallback((product: Product, quantity = 1) => {
-    setCart(prev => {
-      const existing = prev.find(item => item.product.id === product.id);
+    setCart((prev: CartItem[]) => {
+      const existing = prev.find((item: CartItem) => item.product.id === product.id);
       if (existing) {
-        return prev.map(item => 
+        return prev.map((item: CartItem) => 
           item.product.id === product.id 
             ? { ...item, quantity: item.quantity + quantity }
             : item
@@ -505,12 +419,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const removeFromCart = useCallback((productId: string) => {
-    setCart(prev => prev.filter(item => item.product.id !== productId));
+    setCart((prev: CartItem[]) => prev.filter((item: CartItem) => item.product.id !== productId));
   }, []);
 
   const updateQuantity = useCallback((productId: string, quantity: number) => {
     if (quantity < 1) return;
-    setCart(prev => prev.map(item => 
+    setCart((prev: CartItem[]) => prev.map((item: CartItem) => 
       item.product.id === productId ? { ...item, quantity } : item
     ));
   }, []);
@@ -520,8 +434,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const toggleManufacturer = useCallback((m: string) => {
-    setManufacturers(prev => 
-      prev.includes(m) ? prev.filter(x => x !== m) : [...prev, m]
+    setManufacturers((prev: string[]) => 
+      prev.includes(m) ? prev.filter((x: string) => x !== m) : [...prev, m]
     );
   }, []);
 
@@ -534,15 +448,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addRecentSearch = useCallback((query: string) => {
     if (!query.trim()) return;
-    setRecentSearches(prev => {
-      const filtered = prev.filter(x => x !== query);
+    setRecentSearches((prev: string[]) => {
+      const filtered = prev.filter((x: string) => x !== query);
       return [query, ...filtered].slice(0, 5);
     });
   }, []);
 
   const toggleFavorite = useCallback((productId: string) => {
-    setFavorites(prev => 
-      prev.includes(productId) ? prev.filter(id => id !== productId) : [...prev, productId]
+    setFavorites((prev: string[]) => 
+      prev.includes(productId) ? prev.filter((id: string) => id !== productId) : [...prev, productId]
     );
   }, []);
 
@@ -552,7 +466,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...prod,
       id: "prod-" + Date.now().toString()
     };
-    setProducts(prev => [newProd, ...prev]);
+    setProducts((prev: Product[]) => [newProd, ...prev]);
 
     if (supabase) {
       await supabaseDb.upsertProduct(newProd);
@@ -560,7 +474,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateProduct = async (prod: Product) => {
-    setProducts(prev => prev.map(p => p.id === prod.id ? prod : p));
+    setProducts((prev: Product[]) => prev.map((p: Product) => p.id === prod.id ? prod : p));
     if (selectedProduct?.id === prod.id) {
       setSelectedProduct(prod);
     }
@@ -571,7 +485,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteProduct = async (id: string) => {
-    setProducts(prev => prev.filter(p => p.id !== id));
+    setProducts((prev: Product[]) => prev.filter((p: Product) => p.id !== id));
     if (selectedProduct?.id === id) {
       setSelectedProduct(null);
       setView("catalog");
@@ -589,7 +503,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       name,
       slug: name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-")
     };
-    setCategories(prev => [...prev, newCat]);
+    setCategories((prev: Category[]) => [...prev, newCat]);
 
     if (supabase) {
       await supabaseDb.upsertCategory(newCat);
@@ -602,10 +516,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       name,
       slug: name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-")
     };
-    setCategories(prev => prev.map(c => c.id === id ? updatedCat : c));
-    const oldCat = categories.find(c => c.id === id);
+    setCategories((prev: Category[]) => prev.map((c: Category) => c.id === id ? updatedCat : c));
+    const oldCat = categories.find((c: Category) => c.id === id);
     if (oldCat) {
-      const updatedProducts = products.map(p => p.category === oldCat.name ? { ...p, category: name } : p);
+      const updatedProducts = products.map((p: Product) => p.category === oldCat.name ? { ...p, category: name } : p);
       setProducts(updatedProducts);
       if (supabase) {
         for (const p of updatedProducts) {
@@ -620,7 +534,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteCategory = async (id: string) => {
-    setCategories(prev => prev.filter(c => c.id !== id));
+    setCategories((prev: Category[]) => prev.filter((c: Category) => c.id !== id));
 
     if (supabase) {
       await supabaseDb.deleteCategory(id);
@@ -634,7 +548,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: "usr-" + Date.now().toString(),
       password: "senha"
     };
-    setUsers(prev => [newUser, ...prev]);
+    setUsers((prev: User[]) => [newUser, ...prev]);
 
     if (supabase) {
       await supabaseDb.upsertUser(newUser);
@@ -642,7 +556,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateUser = async (usr: User) => {
-    setUsers(prev => prev.map(u => u.id === usr.id ? usr : u));
+    setUsers((prev: User[]) => prev.map((u: User) => u.id === usr.id ? usr : u));
 
     if (supabase) {
       await supabaseDb.upsertUser(usr as DBUser);
@@ -650,7 +564,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteUser = async (id: string) => {
-    setUsers(prev => prev.filter(u => u.id !== id));
+    setUsers((prev: User[]) => prev.filter((u: User) => u.id !== id));
 
     if (supabase) {
       await supabaseDb.deleteUser(id);
@@ -663,7 +577,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (supabase) {
       const dbUsers = await supabaseDb.fetchUsers();
       if (dbUsers) {
-        setUsers(dbUsers);
+        setUsers(dbUsers as User[]);
         latestUsers = dbUsers;
       }
     }
@@ -695,7 +609,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const register = async (name: string, email: string, password: string): Promise<{ success: boolean; message: string }> => {
-    const alreadyExists = users.some(u => u.email.toLowerCase() === email.trim().toLowerCase());
+    const alreadyExists = users.some((u: User) => u.email.toLowerCase() === email.trim().toLowerCase());
     if (alreadyExists) {
       return { success: false, message: "Este endereço de correio eletrônico já possui cadastro." };
     }
@@ -710,7 +624,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       password
     };
 
-    setUsers(prev => [newUser, ...prev]);
+    setUsers((prev: User[]) => [newUser, ...prev]);
 
     if (supabase) {
       await supabaseDb.upsertUser(newUser);
@@ -731,7 +645,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const loginGuest = (name: string, email: string) => {
     const emailLower = email.trim().toLowerCase();
-    const existing = users.find(u => u.email.toLowerCase() === emailLower);
+    const existing = users.find((u: User) => u.email.toLowerCase() === emailLower);
     
     if (existing) {
       setCurrentUser({
@@ -815,7 +729,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Real Order list appending handler
   const addOrder = async (order: Order) => {
-    setOrders(prev => [order, ...prev]);
+    setOrders((prev: Order[]) => [order, ...prev]);
     if (isSupabaseConfigured && supabase) {
       const ok = await supabaseDb.upsertOrder(order);
       if (!ok) console.error("❌ Pedido não salvo no Supabase:", order);
@@ -823,8 +737,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateOrderStatus = async (orderId: string, newStatus: string) => {
-    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus as any } : o));
-    const findOrder = orders.find(o => o.id === orderId);
+    setOrders((prev: Order[]) => prev.map((o: Order) => o.id === orderId ? { ...o, status: newStatus as any } : o));
+    const findOrder = orders.find((o: Order) => o.id === orderId);
     if (findOrder && supabase) {
       await supabaseDb.upsertOrder({
         ...findOrder,
@@ -849,7 +763,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentUser(updatedUser);
     
     // Update user in lists
-    setUsers(prev => prev.map(u => u.id === currentUser.id ? { 
+    setUsers((prev: User[]) => prev.map((u: User) => u.id === currentUser.id ? { 
       ...u, 
       name: name.trim(), 
       email: email.trim(),
@@ -859,7 +773,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     
     // Sync to Supabase
     if (supabase && !currentUser.id.startsWith("guest-")) {
-      const matchInDb = users.find(u => u.id === currentUser.id) as DBUser;
+      const matchInDb = users.find((u: User) => u.id === currentUser.id) as DBUser;
       if (matchInDb) {
         await supabaseDb.upsertUser({
           ...matchInDb,
@@ -877,9 +791,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const dbOrders = await supabaseDb.fetchOrders();
       if (dbOrders) {
-        setOrders(prev => {
+        setOrders((prev: Order[]) => {
           const dbIds = new Set(dbOrders.map((o: any) => o.id));
-          const localOnly = prev.filter(o => !dbIds.has(o.id));
+          const localOnly = prev.filter((o: Order) => !dbIds.has(o.id));
           return [...localOnly, ...dbOrders];
         });
       }
