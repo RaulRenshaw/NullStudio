@@ -1,23 +1,25 @@
 import React, { useState, useEffect } from "react";
 import { useApp, parseAddress, formatAddressForDisplay, type StructuredAddress } from "../context";
-import { X, Lock, User, Mail, Phone, MapPin, Search, Loader2 } from "lucide-react";
+import { X, CheckCircle, Package, Truck, Check, Lock, User, Mail, Phone, MapPin, Search } from "lucide-react";
 
 export const CheckoutModal: React.FC = () => {
   const {
     showCheckoutModal,
     setShowCheckoutModal,
     cart,
+    clearCart,
+    setView,
+    addOrder,
     currentUser,
     login,
     register,
     signInWithGoogle,
     loginGuest,
-    updateProfile,
+    updateProfile
   } = useApp();
 
+  const [finished, setFinished] = useState(false);
   const [activeStep, setActiveStep] = useState<"auth" | "address" | "confirm">("auth");
-  const [stripeLoading, setStripeLoading] = useState(false);
-  const [stripeError, setStripeError] = useState("");
 
   // Auth inputs
   const [isRegister, setIsRegister] = useState(false);
@@ -47,40 +49,28 @@ export const CheckoutModal: React.FC = () => {
   // Set the initial step correctly whenever the modal is shown
   useEffect(() => {
     if (showCheckoutModal) {
-      // Resetar campos de auth ao abrir o modal
-      setAuthEmail("");
-      setAuthPassword("");
-      setAuthName("");
-      setGuestEmail("");
-      setGuestName("");
-      setAuthError("");
-      setIsRegister(false);
-      setIsGuestCheckout(false);
-      setAddressError("");
-
       if (!currentUser) {
         setActiveStep("auth");
       } else {
         const parsed = parseAddress(currentUser.address);
         setTelVal(currentUser.phone || "");
         setAddressObj(parsed);
-        // Se já tem endereço completo → vai direto para confirmar/editar
-        const hasAddress = !!(
-          currentUser.phone &&
-          parsed.cep &&
-          parsed.rua &&
-          parsed.numero &&
-          parsed.cidade &&
-          parsed.uf
-        );
-        setActiveStep(hasAddress ? "confirm" : "address");
+        if (!currentUser.phone || !parsed.cep || !parsed.rua || !parsed.numero) {
+          setActiveStep("address");
+        } else {
+          setActiveStep("confirm");
+        }
       }
     }
   }, [showCheckoutModal, currentUser]);
 
   if (!showCheckoutModal) return null;
 
-
+  const totalQty = cart.reduce((acc, item) => acc + item.quantity, 0);
+  const subtotal = cart.reduce((acc, item) => acc + (item.product.price * item.quantity), 0);
+  const taxes = subtotal * 0.0825;
+  const shipping = subtotal > 500 ? 0 : 25;
+  const grandTotal = subtotal + taxes + shipping;
 
   // Handles ViaCEP search API
   const handleCepSearch = async (cepVal: string) => {
@@ -167,12 +157,10 @@ export const CheckoutModal: React.FC = () => {
     loginGuest(guestName.trim() || "Convidado", guestEmail.trim());
   };
 
-  // Saves step 2 address, updates user profile e redireciona para Stripe
+  // Saves step 2 address and updates user profile
   const handleAddressSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAddressError("");
-    setStripeError("");
-
     if (!telVal.trim()) {
       setAddressError("O telefone de contato é obrigatório.");
       return;
@@ -183,92 +171,84 @@ export const CheckoutModal: React.FC = () => {
     }
 
     try {
-      // Salvar endereço no perfil
       const serializedAddress = JSON.stringify(addressObj);
       await updateProfile(currentUser?.name || "", currentUser?.email || "", telVal.trim(), serializedAddress);
-      // Ir para tela de confirmação
       setActiveStep("confirm");
     } catch (err) {
       setAddressError("Falha ao salvar especificações de entrega.");
     }
   };
 
-  // Chama Stripe a partir da tela de confirmação
-  const handleGoToStripe = async () => {
-    setStripeLoading(true);
-    setStripeError("");
-    try {
-      const successUrl = `${window.location.origin}/?payment=success`;
-      const cancelUrl  = `${window.location.origin}/?payment=cancel`;
+  const handleConclude = async () => {
+    // Generate and store dynamic Order for dashboard profile review
+    const orderItems = cart.map(item => ({
+      id: item.product.id,
+      name: item.product.name,
+      quantity: item.quantity,
+      price: item.product.price,
+      image: item.product.image
+    }));
 
-      // 1. Envia para o Stripe os dados do carrinho atual
-      const response = await fetch("/api/create-checkout-session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: cart, successUrl, cancelUrl }),
-      });
+    const newOrder = {
+      id: "PED-" + Math.floor(10000 + Math.random() * 90000),
+      date: new Date().toISOString().split("T")[0],
+      items: orderItems,
+      subtotal,
+      grandTotal,
+      status: "Confirmado" as const,
+      userId: currentUser?.id,
+      userEmail: currentUser?.email
+    };
 
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || "Falha ao criar sessão Stripe.");
-      }
+    await addOrder(newOrder); // ✅ aguarda o Supabase antes de qualquer outra coisa
 
-      const data = await response.json();
-      if (!data.url) throw new Error("URL de checkout inválida.");
-
-      // 2. Calcula os valores locais com precisão centesimal
-      const localSubtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
-      const shipping = localSubtotal > 500 ? 0 : 25;
-      const taxes = localSubtotal * 0.0825;
-      const localGrandTotal = Math.round((localSubtotal + shipping + taxes) * 100) / 100;
-
-      // 3. Achata a estrutura dos itens para que o App.tsx leia de forma direta e sem falhas de propriedades
-      const flattenedItems = cart.map(item => ({
-        id: item.product.id,
-        name: item.product.name,
-        quantity: item.quantity,
-        price: item.product.price,
-        image: item.product.image
-      }));
-
-      // 4. Salva o snapshot completo e limpo no localStorage
-      localStorage.setItem("stripe_pending_order", JSON.stringify({
-        items: flattenedItems, // Estrutura garantida sem aninhamentos complexos
-        subtotal: localSubtotal,
-        grandTotal: localGrandTotal,
-        userId: currentUser?.id || null,
-        userEmail: currentUser?.email || null,
-      }));
-
-      // Redireciona o usuário para o gateway seguro da Stripe
-      window.location.href = data.url;
-    } catch (err: any) {
-      console.error("Erro no redirecionamento Stripe:", err);
-      setStripeError(err.message || "Não foi possível iniciar o pagamento. Tente novamente.");
-      setStripeLoading(false);
-    }
+    setFinished(true);
+    setTimeout(() => {
+      clearCart();
+      setShowCheckoutModal(false);
+      setFinished(false);
+      setView("orders-history");
+    }, 2800);
   };
-
-  // handleConclude removido — pedido agora é criado via callback Stripe em App.tsx
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Dark blur viewport overlay */}
       <div 
-        onClick={() => { if (!stripeLoading) setShowCheckoutModal(false); }}
+        onClick={() => { if (!finished) setShowCheckoutModal(false); }}
         className="absolute inset-0 bg-black/85 backdrop-blur-sm transition-opacity"
       ></div>
 
+      {/* Main interactive modal box */}
       <div className="bg-surface border border-outline-variant rounded-xl max-w-lg w-full p-6 md:p-8 relative z-10 shadow-2xl overflow-y-auto max-h-[90vh] animate-fade-in space-y-5">
         
-        <button 
+        {/* Close trigger button */}
+        {!finished && (
+          <button 
             onClick={() => setShowCheckoutModal(false)}
             className="absolute top-4 right-4 p-1.5 hover:bg-surface-container-high rounded-lg text-outline hover:text-white cursor-pointer transition-all"
             title="Fechar"
           >
             <X className="w-4 h-4" />
           </button>
+        )}
 
-        <>
+        {finished ? (
+          <div className="text-center py-6 space-y-4 animate-fade-in">
+            <div className="w-16 h-16 bg-green-500/10 border border-green-500/30 text-green-400 rounded-full flex items-center justify-center mx-auto animate-pulse">
+              <Check className="w-8 h-8" />
+            </div>
+            <h3 className="text-xl font-bold font-mono tracking-tight text-white uppercase">Pedido Transmitido!</h3>
+            <p className="text-xs text-outline max-w-sm mx-auto leading-relaxed">
+              Os componentes de alta fidelidade foram designados para a fila de produção. Você será redirecionado para a página de histórico operacional.
+            </p>
+            <div className="w-12 h-1 bg-primary/20 rounded mx-auto overflow-hidden">
+              <div className="h-full bg-primary animate-[infinite-scroll_2s_ease-in-out_infinite] w-6 rounded"></div>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* STAGE HEADER METADATA */}
             <div className="text-center space-y-1">
               <span className="text-[9px] font-mono font-bold tracking-widest text-primary uppercase bg-primary/10 border border-primary/20 px-2 py-0.5 rounded">
                 Fluxo de Compra Seguro
@@ -276,14 +256,12 @@ export const CheckoutModal: React.FC = () => {
               <h2 className="text-xl font-black text-on-surface tracking-tight uppercase font-display pt-2">
                 {activeStep === "auth" && (isGuestCheckout ? "Identificação do Convidado" : "Autenticar Conta")}
                 {activeStep === "address" && "Dados de Entrega"}
-                {activeStep === "confirm" && "Confirmar Endereço"}
-
+                {activeStep === "confirm" && "Revisão Final do Blueprint"}
               </h2>
               <p className="text-[11px] text-outline max-w-xs mx-auto leading-tight">
                 {activeStep === "auth" && (isGuestCheckout ? "Preencha seus dados de contato para prosseguir sem registro." : "Faça login com seu perfil para salvar o blueprint de montagem.")}
                 {activeStep === "address" && "Informe seu telefone e CEP para calcular as coordenadas de transporte."}
-                {activeStep === "confirm" && "Revise o endereço antes de ir para o pagamento."}
-
+                {activeStep === "confirm" && "Confirme as especificações do hardware e feche a transação."}
               </p>
             </div>
 
@@ -451,7 +429,7 @@ export const CheckoutModal: React.FC = () => {
               </div>
             )}
 
-            {/* STEP 2: ADDRESS & TELEPHONE SPLIT FIELDS */}
+            {/* STEP 2: ADDRESS & TELEPHONE SPLIT FIELDS WITH VIA_CEP AUTO LOOKUP */}
             {activeStep === "address" && (
               <form onSubmit={handleAddressSubmit} className="space-y-4 animate-fade-in text-left">
                 {addressError && (
@@ -572,69 +550,103 @@ export const CheckoutModal: React.FC = () => {
                     />
                   </div>
                 </div>
-                
-                
-                {stripeError && (
-                  <p className="text-xs font-mono font-bold text-red-400 bg-red-500/10 border border-red-500/20 rounded p-2.5">{stripeError}</p>
-                )}
 
                 <div className="flex gap-2.5 pt-2">
+                  {currentUser && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveStep("confirm")}
+                      className="flex-1 py-3 bg-surface-container-high border border-outline-variant/60 font-mono text-xs font-bold text-outline hover:text-white rounded transition-colors"
+                    >
+                      PULAR & REVISAR
+                    </button>
+                  )}
                   <button
                     type="submit"
-                    className="w-full py-3 bg-primary text-on-primary font-mono text-xs font-bold rounded hover:opacity-95 transition-opacity uppercase tracking-wider text-center cursor-pointer"
+                    className="flex-1 py-3 bg-primary text-on-primary font-mono text-xs font-bold rounded hover:opacity-95 transition-opacity uppercase tracking-wider text-center cursor-pointer"
                   >
-                    SALVAR E CONTINUAR
+                    CONFIRMAR DE ENTREGA
                   </button>
                 </div>
               </form>
             )}
 
-            {/* STEP 3: CONFIRMAR ENDEREÇO E IR PARA PAGAMENTO */}
+            {/* STEP 3: CONFIRM RECEPT & FINALIZE COMPONENT BLUEPRINT */}
             {activeStep === "confirm" && (
               <div className="space-y-4 animate-fade-in text-left">
-                {/* Card com endereço salvo */}
-                <div className="bg-surface-container-low border border-outline-variant/60 p-4 rounded-lg space-y-2 relative">
-                  <div className="flex items-center gap-1.5 font-mono text-[10px] text-primary font-bold uppercase tracking-wider mb-1">
-                    <MapPin className="w-3.5 h-3.5" /> Endereço de Entrega
+                {/* Delivery location info banner */}
+                <div className="bg-surface-container-low border border-outline-variant/60 p-3.5 rounded-lg text-xs leading-relaxed space-y-1 relative">
+                  <div className="flex items-center gap-1.5 font-mono text-[10px] text-primary font-bold uppercase tracking-wider">
+                    <MapPin className="w-3.5 h-3.5" /> Endereço de Destino Definido
                   </div>
-                  <p className="text-white font-bold text-xs">{currentUser?.name}</p>
-                  <p className="text-outline text-xs leading-relaxed">
-                    {addressObj.rua}, {addressObj.numero}
-                    {addressObj.complemento ? ` - ${addressObj.complemento}` : ""}<br />
-                    {addressObj.bairro} · {addressObj.cidade}/{addressObj.uf}<br />
-                    CEP {addressObj.cep}
+                  <p className="text-white font-extrabold text-[12px]">{currentUser?.name}</p>
+                  <p className="text-outline text-[11px] leading-relaxed">
+                    📍 {formatAddressForDisplay(addressObj)}
                   </p>
-                  {telVal && <p className="text-primary text-xs font-mono">📱 {telVal}</p>}
+                  <p className="text-primary text-[11px] font-mono">📱 {telVal || currentUser?.phone}</p>
                   <button
                     onClick={() => setActiveStep("address")}
-                    className="absolute right-3 top-3 text-[10px] font-mono text-primary hover:underline uppercase cursor-pointer"
+                    className="absolute right-3.5 top-3.5 text-[10px] font-mono text-primary hover:underline hover:text-white uppercase"
                   >
                     Alterar
                   </button>
                 </div>
 
-                {stripeError && (
-                  <p className="text-xs font-mono font-bold text-red-400 bg-red-500/10 border border-red-500/20 rounded p-2.5">{stripeError}</p>
-                )}
+                {/* Processing items list */}
+                <div className="space-y-2.5">
+                  <span className="font-mono text-[10px] text-outline font-bold tracking-wider block flex items-center gap-1">
+                    <Package className="w-3.5 h-3.5 text-primary" /> CONJUNTO DE HARDWARE EM PROCESSAMENTO ({totalQty})
+                  </span>
+                  <div className="space-y-2 max-h-32 overflow-y-auto pr-1">
+                    {cart.map(item => (
+                      <div key={item.product.id} className="flex justify-between items-center text-xs bg-surface-container-low p-2 rounded border border-outline-variant/30">
+                        <span className="font-semibold text-outline truncate max-w-[280px]">
+                          {item.product.name} <span className="text-primary font-mono ml-1 font-bold">x{item.quantity}</span>
+                        </span>
+                        <span className="font-mono text-white">${(item.product.price * item.quantity).toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
 
-                <button
-                  onClick={handleGoToStripe}
-                  disabled={stripeLoading}
-                  className="w-full py-3 bg-primary text-on-primary font-mono text-xs font-bold rounded hover:opacity-95 transition-opacity uppercase tracking-wider text-center cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                {/* Recorrent and consumed budget receipt */}
+                <div className="space-y-2 bg-surface-container-lowest border border-outline-variant/50 p-4 rounded-lg text-xs leading-relaxed">
+                  <div className="flex justify-between">
+                    <span className="text-outline">Custo de Alocação (Subtotal)</span>
+                    <span className="font-mono">${subtotal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-outline">Impostos de Consumo (8.25%)</span>
+                    <span className="font-mono">${taxes.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-outline font-mono">Rota de Transporte (Frete)</span>
+                    <span className="font-mono">{shipping === 0 ? "GRÁTIS" : `$${shipping.toFixed(2)}`}</span>
+                  </div>
+                  <div className="border-t border-outline-variant/50 pt-2 flex justify-between font-bold text-sm text-primary">
+                    <span>TOTAL ESTIMADO DO BLUEPRINT</span>
+                    <span className="font-mono">${grandTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
+                  </div>
+                </div>
+
+                {/* Dispatch priority notification */}
+                <div className="flex items-center gap-2.5 bg-primary/10 border border-primary/20 p-3 rounded-lg text-xs font-mono text-on-surface leading-tight">
+                  <Truck className="w-4 h-4 text-primary shrink-0 animate-pulse" />
+                  <span>Pronto para despacho prioritário. Embalagem finalizada hoje.</span>
+                </div>
+
+                {/* Final Submit and Confirm checkout */}
+                <button 
+                  onClick={handleConclude}
+                  className="w-full py-3.5 bg-primary text-on-primary font-extrabold text-xs rounded-lg cursor-pointer hover:opacity-95 transition-all font-mono tracking-wider uppercase text-center"
                 >
-                  {stripeLoading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      REDIRECIONANDO PARA PAGAMENTO...
-                    </>
-                  ) : (
-                    "IR PARA PAGAMENTO"
-                  )}
+                  CONCLUIR MONTAGEM DO PEDIDO
                 </button>
               </div>
             )}
-
           </>
+        )}
+
       </div>
     </div>
   );

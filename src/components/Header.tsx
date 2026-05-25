@@ -152,11 +152,11 @@ export const Header: React.FC = () => {
               <Search className="text-on-surface-variant w-4 h-4 mr-2" />
               <input
                 type="text"
-                placeholder="Buscar Produtos..."
+                placeholder="Buscar hardware premium..."
                 value={inputVal}
                 onChange={(e) => setInputVal(e.target.value)}
                 onFocus={() => setShowDropdown(true)}
-                onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
+                onBlur={() => setTimeout(() => setShowDropdown(false), 2500)}
                 className="bg-transparent border-none focus:outline-none text-xs text-on-surface placeholder:text-outline w-full focus:ring-0"
               />
               {inputVal && (

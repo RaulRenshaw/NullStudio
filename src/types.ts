@@ -60,7 +60,7 @@ export interface OrderItem {
   image: string;
 }
 
-export type OrderStatus =
+export type OrderStatus = 
   | "PENDING"
   | "PAID"
   | "PROCESSING"
@@ -82,12 +82,9 @@ export interface Order {
   items: OrderItem[];
   subtotal: number;
   grandTotal: number;
-  grand_total: number;
   status: OrderStatus;
   userId?: string;
-  user_id?: string;
   userEmail?: string;
-  user_email?: string;
   stripeSessionId?: string;
   paymentIntentId?: string;
 }

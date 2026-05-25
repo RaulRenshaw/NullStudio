@@ -203,9 +203,7 @@ export const supabaseDb = {
           role: user.role,
           status: user.status,
           avatar: user.avatar || "",
-          password: user.password || "",
-          phone: user.phone || null,
-          address: user.address || null
+          password: user.password || "" // we save password field
         });
       if (error) throw error;
       return true;
