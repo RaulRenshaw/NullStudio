@@ -36,7 +36,19 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    const { items, successUrl, cancelUrl } = req.body;
+    const {
+      items,
+      successUrl,
+      cancelUrl,
+      userId,
+      cartId,
+      subtotal,
+      discountAmt,
+      estimatedTax,
+      estimatedShipping,
+      finalTotal,
+      promoCode
+    } = req.body;
     if (!items || !Array.isArray(items)) {
       return res.status(400).json({ error: "Carrinho de compras vazio ou inválido" });
     }
@@ -49,8 +61,9 @@ export default async function handler(req: any, res: any) {
     }
 
     const lineItems = items.map((item: any) => ({
+      
       price_data: {
-        currency: "usd",
+        currency: "brl",
         product_data: {
           name: item.product.name,
           images: item.product.image ? [item.product.image] : [],
@@ -62,12 +75,25 @@ export default async function handler(req: any, res: any) {
     }));
 
     const session = await stripe.checkout.sessions.create({
-      payment_method_types: ["card"],
-      line_items: lineItems,
-      mode: "payment",
-      success_url: successUrl || `${req.headers.origin}/?payment=success`,
-      cancel_url: cancelUrl || `${req.headers.origin}/?payment=cancel`,
-    });
+  payment_method_types: ["card"],
+  line_items: lineItems,
+  mode: "payment",
+
+  metadata: {
+    userId: String(userId ?? ""),
+    cartId: String(cartId ?? ""),
+    promoCode: String(promoCode ?? ""),
+    subtotal: String(subtotal ?? 0),
+    shipping: String(estimatedShipping ?? 0),
+  },
+  success_url:
+    successUrl ||
+    `${req.headers.origin}/checkout-success?session_id={CHECKOUT_SESSION_ID}`,
+
+  cancel_url:
+    cancelUrl ||
+    `${req.headers.origin}/?payment=cancel`,
+});
 
     return res.status(200).json({ id: session.id, url: session.url });
   } catch (err: any) {

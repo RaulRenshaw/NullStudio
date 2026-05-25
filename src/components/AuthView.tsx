@@ -70,10 +70,18 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
         if (res.success) {
           setSuccessMsg(res.message);
           setTimeout(() => {
-            if (currentUser?.role === "Administrador" || fallbackView === "admin") {
-              setView("admin");
-            } else {
-              setView("home");
+            try {
+              const cachedUser = localStorage.getItem("electro_current_user");
+              const freshUser = cachedUser ? JSON.parse(cachedUser) : null;
+              
+              if (freshUser?.role === "Administrador" || fallbackView === "admin") {
+                setView("admin");
+              } else {
+                setView("home");
+              }
+            } catch (e) {
+              // Fallback de segurança caso o parse falhe
+              setView((fallbackView as any) || "home");
             }
           }, 1500);
         } else {

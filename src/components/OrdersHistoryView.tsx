@@ -24,7 +24,8 @@ export const OrdersHistoryView: React.FC = () => {
 
   const userOrders = orders.filter(o => {
     if (!currentUser) return false;
-    return o.userId === currentUser.id || o.userEmail === currentUser.email;
+    // O pedido precisa bater tanto o ID quanto o E-mail do usuário atual
+    return o.userId === currentUser.id && o.userEmail === currentUser.email;
   });
 
   const handleBack = () => {
