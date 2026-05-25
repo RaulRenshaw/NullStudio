@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useApp } from "../context";
 import { Star, SlidersHorizontal, ShoppingCart, Tag, RotateCcw, X, Grid, List } from "lucide-react";
 
@@ -97,6 +97,34 @@ export const CatalogView: React.FC = () => {
   }, [filteredProducts, sortOption]);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [hoverImageMap, setHoverImageMap] = useState<Record<string, number>>({});
+  const hoverTimerRef = React.useRef<Record<string, ReturnType<typeof setInterval>>>({});
+
+  const startImageCycle = (productId: string, images: string[]) => {
+    if (images.length <= 1) return;
+    let idx = 0;
+    hoverTimerRef.current[productId] = setInterval(() => {
+      idx = (idx + 1) % images.length;
+      setHoverImageMap(prev => ({ ...prev, [productId]: idx }));
+    }, 700);
+  };
+
+  const stopImageCycle = (productId: string) => {
+    if (hoverTimerRef.current[productId]) {
+      clearInterval(hoverTimerRef.current[productId]);
+      delete hoverTimerRef.current[productId];
+    }
+    setHoverImageMap(prev => ({ ...prev, [productId]: 0 }));
+  };
+
+  const handleCardTapImage = (e: React.MouseEvent, productId: string, allImages: string[]) => {
+    if (allImages.length <= 1) return;
+    e.stopPropagation();
+    setHoverImageMap(prev => {
+      const cur = prev[productId] || 0;
+      return { ...prev, [productId]: (cur + 1) % allImages.length };
+    });
+  };
   const triggerAddedToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 2500);
@@ -240,7 +268,7 @@ export const CatalogView: React.FC = () => {
             <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <label className="text-xs font-mono text-outline uppercase tracking-wider block">PREÇO MÁXIMO</label>
-                <span className="font-mono text-xs font-bold text-primary">${priceRange.toFixed(2)}</span>
+                <span className="font-mono text-xs font-bold text-primary">${priceRange.toFixed(2).replace('.', ',')}</span>
               </div>
               <input 
                 type="range" 
@@ -344,7 +372,7 @@ export const CatalogView: React.FC = () => {
             <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <label className="text-xs font-mono text-outline uppercase tracking-wider block">PREÇO MÁXIMO</label>
-                <span className="font-mono text-xs font-bold text-primary">${priceRange.toFixed(2)}</span>
+                <span className="font-mono text-xs font-bold text-primary">${priceRange.toFixed(2).replace('.', ',')}</span>
               </div>
               <input 
                 type="range" 
@@ -356,8 +384,8 @@ export const CatalogView: React.FC = () => {
                 className="w-full accent-primary bg-background border border-outline-variant rounded-lg h-2 cursor-pointer"
               />
               <div className="flex justify-between text-[10px] font-mono text-outline">
-                <span>$50.00</span>
-                <span>$5,000.00</span>
+                <span>R$50,00</span>
+                <span>R$5.000,00</span>
               </div>
             </div>
 
@@ -400,51 +428,63 @@ export const CatalogView: React.FC = () => {
             </div>
           ) : viewMode === "grid" ? (
             <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
-              {sortedProducts.map(product => (
+              {sortedProducts.map(product => {
+                const allImages = [product.image, ...(product.gallery || [])].filter(Boolean);
+                const activeIdx = hoverImageMap[product.id] || 0;
+                return (
                 <div 
                   key={product.id}
                   onClick={() => selectProduct(product)}
-                  className="group relative flex flex-col justify-between bg-surface-container border border-outline-variant/60 rounded-[var(--radius-xl)] p-4 transition-all hover:border-outline hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] cursor-pointer"
+                  onMouseEnter={() => startImageCycle(product.id, allImages)}
+                  onMouseLeave={() => stopImageCycle(product.id)}
+                  className="group relative flex flex-col justify-between bg-surface-container border border-outline-variant/60 rounded-[var(--radius-xl)] overflow-hidden transition-all hover:border-outline hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] cursor-pointer"
                 >
                   <div>
                     {/* Imagem do Produto */}
-                    <div className="aspect-square bg-[#131212] rounded-lg p-4 overflow-hidden relative mb-4 flex items-center justify-center">
+                    <div 
+                      className="aspect-square overflow-hidden relative"
+                      onClick={(e) => handleCardTapImage(e, product.id, allImages)}
+                    >
                       <img 
                         alt={product.name} 
-                        className="max-w-full max-h-full object-contain group-hover:scale-105 transition-all duration-500" 
-                        src={product.image} 
+                        className="w-full h-full object-cover transition-all duration-300" 
+                        src={allImages[activeIdx] || product.image} 
                       />
                       {product.discount && (
                         <span className="absolute left-3 top-3 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full font-mono">
                           {product.discount}
                         </span>
                       )}
+                      {allImages.length > 1 && (
+                        <div className="absolute bottom-2 left-0 right-0 flex justify-center gap-1">
+                          {allImages.map((_, i) => (
+                            <span key={i} className={`w-1 h-1 rounded-full transition-all ${i === activeIdx ? 'bg-primary w-3' : 'bg-white/30'}`} />
+                          ))}
+                        </div>
+                      )}
                     </div>
 
-                    <div className="space-y-1">
+                    <div className="space-y-1 px-3 pt-3">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] font-mono font-bold text-primary uppercase tracking-wider block">
+                        <span className="text-[10px] font-mono font-bold text-primary uppercase tracking-wider">
                           {product.category}
                         </span>
                         {product.rating && (
-                          <span className="text-[9px] bg-primary/10 text-primary border border-primary/20 rounded font-mono font-bold px-1 py-0.2 select-none flex items-center gap-0.5"><Star className="w-2.5 h-2.5 fill-current" /> {product.rating}</span>
+                          <span className="text-[9px] bg-primary/10 text-primary border border-primary/20 rounded font-mono font-bold px-1 py-0.5 select-none flex items-center gap-0.5"><Star className="w-2.5 h-2.5 fill-current" /> {product.rating}</span>
                         )}
                       </div>
-                      <h3 className="font-bold text-xs sm:text-sm text-on-surface group-hover:text-primary transition-colors leading-tight line-clamp-1">
+                      <h3 className="font-bold text-sm text-on-surface group-hover:text-primary transition-colors leading-tight line-clamp-2 min-h-[2.5rem]">
                         {product.name}
                       </h3>
-                      <p className="text-[11px] text-on-surface-variant line-clamp-1 font-mono">
-                        {product.subtitle || "-"}
-                      </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-4 border-t border-outline-variant/30 mt-4">
+                  <div className="flex items-center justify-between px-3 pb-3 pt-2 mt-1 border-t border-outline-variant/20">
                     <div className="font-mono">
                       {product.originalPrice && (
-                        <span className="text-[10px] text-outline line-through block">${product.originalPrice.toFixed(2)}</span>
+                        <span className="text-[10px] text-outline line-through block">${product.originalPrice.toFixed(2).replace('.', ',')}</span>
                       )}
-                      <span className="font-bold text-sm sm:text-base text-white">${product.price.toFixed(2)}</span>
+                      <span className="font-bold text-base text-white">${product.price.toFixed(2).replace('.', ',')}</span>
                     </div>
 
                     <button 
@@ -453,14 +493,15 @@ export const CatalogView: React.FC = () => {
                         addToCart(product, 1);
                         triggerAddedToast(`🛒 ${product.name} adicionado ao carrinho!`);
                       }}
-                      className="p-2 bg-white hover:bg-white/90 text-black rounded-full cursor-pointer hover:scale-105 transition-all w-8 h-8 flex items-center justify-center"
+                      className="flex items-center gap-1.5 px-3 py-2 bg-primary text-on-primary rounded-xl cursor-pointer hover:bg-opacity-90 active:scale-95 transition-all text-[11px] font-bold font-mono"
                       title="Adicionar ao carrinho"
                     >
-                      <ShoppingCart className="w-3.5 h-3.5" />
+                      <ShoppingCart className="w-3.5 h-3.5" /> ADD
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div className="space-y-4">
@@ -498,9 +539,9 @@ export const CatalogView: React.FC = () => {
                   <div className="flex items-center justify-between sm:justify-end gap-6 pt-3 sm:pt-0 border-t sm:border-t-0 border-outline-variant/30">
                     <div className="text-right font-mono">
                       {product.originalPrice && (
-                        <span className="text-[10px] text-outline line-through block">${product.originalPrice.toFixed(2)}</span>
+                        <span className="text-[10px] text-outline line-through block">${product.originalPrice.toFixed(2).replace('.', ',')}</span>
                       )}
-                      <span className="font-bold text-base text-white">${product.price.toFixed(2)}</span>
+                      <span className="font-bold text-base text-white">${product.price.toFixed(2).replace('.', ',')}</span>
                     </div>
                     <button 
                       onClick={(e) => {
