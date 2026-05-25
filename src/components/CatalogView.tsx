@@ -23,7 +23,7 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast }:
     hoverTimerRef.current = setInterval(() => {
       idx = (idx + 1) % allImages.length;
       setActiveIdx(idx);
-    }, 700);
+    }, 3000);
   }, [allImages.length]);
 
   const stopCycle = useCallback(() => {
@@ -156,7 +156,7 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast }:
         </div>
         <button onClick={(e) => { e.stopPropagation(); onAddToCart(product); onToast(`🛒 ${product.name} adicionado ao carrinho!`); }}
           className="shrink-0 flex items-center gap-1 px-2.5 sm:px-3 py-2 bg-primary text-on-primary rounded-xl cursor-pointer hover:bg-opacity-90 active:scale-95 transition-all text-[10px] sm:text-[11px] font-bold font-mono">
-          <ShoppingCart className="w-3.5 h-3.5 shrink-0" /> ADD
+          <ShoppingCart className="w-3.5 h-3.5 shrink-0" /> ADICIONAR
         </button>
       </div>
     </div>

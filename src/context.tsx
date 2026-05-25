@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { ViewType, Product, CartItem, User, Category, Order } from "./types";
 import { PRODUCTS } from "./data";
 import { isSupabaseConfigured, supabase, supabaseDb, DBUser } from "./lib/supabase";
@@ -485,7 +485,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [cart, currentUser]);
 
   const selectProduct = useCallback((product: Product) => {
-    setSelectedProduct(product);
+    setSelectedProduct(product);  
     setView("details");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);

@@ -79,7 +79,7 @@ const FlashDealCard = memo(({ deal, idx, isFavorite, onSelect, onAddToCart, onTo
     timerRef.current = setInterval(() => {
       i = (i + 1) % images.length;
       setCurrentImage(i);
-    }, 700);
+    }, 3000);
   }, [images.length]);
 
   const stopCycle = useCallback(() => {

@@ -82,9 +82,12 @@ export interface Order {
   items: OrderItem[];
   subtotal: number;
   grandTotal: number;
+  grand_total: Number;
   status: OrderStatus;
   userId?: string;
+  user_id?: string;
   userEmail?: string;
+  user_email?: string;
   stripeSessionId?: string;
   paymentIntentId?: string;
 }
