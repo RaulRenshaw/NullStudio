@@ -102,6 +102,8 @@ export const HomeView: React.FC = () => {
       </div>
 
       {/* Toast popup */}
+
+      
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 bg-[#141414] border border-primary/40 text-primary rounded-lg px-5 py-3 shadow-[0_0_20px_rgba(217,119,6,0.15)] flex items-center gap-2.5 animate-slide-in font-mono text-xs max-w-sm">
           <ShieldCheck className="w-4 h-4 text-primary shrink-0 animate-bounce" />
