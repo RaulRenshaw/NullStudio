@@ -1,345 +1,231 @@
 import { createClient } from "@supabase/supabase-js";
 import { Product, Category, User, Order } from "../types";
 
-// Dynamic loading of Supabase keys from import.meta.env
 const supabaseUrl = (((import.meta as any).env?.VITE_SUPABASE_URL || "") as string).trim();
 const supabaseAnonKey = (((import.meta as any).env?.VITE_SUPABASE_ANON_KEY || "") as string).trim();
 
 export const isSupabaseConfigured = !!(supabaseUrl && supabaseAnonKey && supabaseUrl !== "YOUR_SUPABASE_URL");
+export const supabase = isSupabaseConfigured ? createClient(supabaseUrl, supabaseAnonKey) : null;
 
-export const supabase = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey)
-  : null;
-
-/**
- * Interface definition for database items containing authentication password
- */
 export interface DBUser extends User {
   password?: string;
 }
 
-/**
- * Supabase Data Layer Helper functions
- */
+async function selectWithUsersFallback(selectSql: string) {
+  if (!supabase) return { data: null as any, error: new Error("Supabase not configured") };
+  const primary = await supabase.from("profiles").select(selectSql);
+  if (!primary.error) return primary;
+  const legacy = await supabase.from("users").select("id, name, email, role, status");
+  if (legacy.error) return legacy as any;
+  return {
+    data: (legacy.data || []).map((u: any) => ({
+      ...u,
+      avatar: "",
+      phone: "",
+      address: "",
+    })),
+    error: null,
+  } as any;
+}
+
 export const supabaseDb = {
-  // --- CATEGORIES ---
   async fetchCategories(): Promise<Category[] | null> {
     if (!supabase) return null;
-    try {
-      const { data, error } = await supabase
-        .from("categories")
-        .select("id, name, slug")
-        .order("name", { ascending: true });
-      if (error) throw error;
-      return data as Category[];
-    } catch (err) {
-      console.warn("Supabase categories fetch failed:", err);
-      return null;
-    }
+    const { data, error } = await supabase.from("categories").select("id, name, slug").order("name", { ascending: true });
+    if (error) return null;
+    return data as Category[];
   },
 
   async upsertCategory(category: Category): Promise<boolean> {
     if (!supabase) return false;
-    try {
-      const { error } = await supabase
-        .from("categories")
-        .upsert({
-          id: category.id,
-          name: category.name,
-          slug: category.slug
-        });
-      if (error) throw error;
-      return true;
-    } catch (err) {
-      console.error("Supabase upsert category error:", err);
-      return false;
-    }
+    const { error } = await supabase.from("categories").upsert(category);
+    return !error;
   },
 
   async deleteCategory(id: string): Promise<boolean> {
     if (!supabase) return false;
-    try {
-      const { error } = await supabase
-        .from("categories")
-        .delete()
-        .eq("id", id);
-      if (error) throw error;
-      return true;
-    } catch (err) {
-      console.error("Supabase delete category error:", err);
-      return false;
-    }
+    const { error } = await supabase.from("categories").delete().eq("id", id);
+    return !error;
   },
 
-  // --- PRODUCTS ---
   async fetchProducts(): Promise<Product[] | null> {
     if (!supabase) return null;
-    try {
-      const { data, error } = await supabase
-        .from("products")
-        .select("id, name, category, price, original_price, discount, tag, description, subtitle, image, gallery, rating, specs")
-        .order("price", { ascending: false });
-      if (error) throw error;
-      return data.map(item => ({
-        ...item,
-        // Ensure specs and gallery are correctly parsed if stored as JSON/text
-        specs: typeof item.specs === "string" ? JSON.parse(item.specs) : item.specs,
-        gallery: typeof item.gallery === "string" ? JSON.parse(item.gallery) : item.gallery
-      })) as Product[];
-    } catch (err) {
-      console.warn("Supabase products fetch failed:", err);
-      return null;
-    }
+    const { data, error } = await supabase
+      .from("products")
+      .select("id, name, category, price, original_price, discount, tag, description, subtitle, image, gallery, rating, specs, reviews_count")
+      .order("price", { ascending: false });
+    if (error || !data) return null;
+    return data.map((item: any) => ({
+      ...item,
+      originalPrice: item.original_price ?? item.originalPrice,
+      reviewsCount: item.reviews_count ?? item.reviewsCount,
+      specs: typeof item.specs === "string" ? JSON.parse(item.specs) : item.specs,
+      gallery: typeof item.gallery === "string" ? JSON.parse(item.gallery) : item.gallery,
+    })) as Product[];
   },
 
   async upsertProduct(product: Product): Promise<boolean> {
     if (!supabase) return false;
-    try {
-      const dbPayload = {
-        id: product.id,
-        name: product.name,
-        category: product.category,
-        price: product.price,
-        original_price: product.originalPrice, // map to column original_price
-        discount: product.discount,
-        subtitle: product.subtitle,
-        tag: product.tag,
-        rating: product.rating,
-        reviews_count: product.reviewsCount, // map to column reviews_count
-        description: product.description,
-        image: product.image,
-        gallery: product.gallery ? JSON.stringify(product.gallery) : null,
-        specs: product.specs ? JSON.stringify(product.specs) : null
-      };
-
-      // Compatibility checks because standard column names in Postgres could be different
-      const { error } = await supabase
-        .from("products")
-        .upsert({
-          id: dbPayload.id,
-          name: dbPayload.name,
-          category: dbPayload.category,
-          price: dbPayload.price,
-          originalPrice: product.originalPrice,
-          discount: dbPayload.discount,
-          subtitle: dbPayload.subtitle,
-          tag: dbPayload.tag,
-          rating: dbPayload.rating,
-          reviewsCount: product.reviewsCount,
-          description: dbPayload.description,
-          image: dbPayload.image,
-          gallery: product.gallery,
-          specs: product.specs
-        });
-      if (error) {
-        // Fallback with exact column mappings for older tables
-        const { error: err2 } = await supabase
-          .from("products")
-          .upsert({
-            id: dbPayload.id,
-            name: dbPayload.name,
-            category: dbPayload.category,
-            price: dbPayload.price,
-            original_price: product.originalPrice,
-            discount: dbPayload.discount,
-            subtitle: dbPayload.subtitle,
-            tag: dbPayload.tag,
-            rating: dbPayload.rating,
-            reviews_count: product.reviewsCount,
-            description: dbPayload.description,
-            image: dbPayload.image,
-            gallery: product.gallery,
-            specs: product.specs
-          });
-        if (err2) throw err2;
-      }
-      return true;
-    } catch (err) {
-      console.error("Supabase upsert product error:", err);
-      return false;
-    }
+    const { error } = await supabase.from("products").upsert({
+      id: product.id,
+      name: product.name,
+      category: product.category,
+      price: product.price,
+      original_price: product.originalPrice,
+      discount: product.discount,
+      subtitle: product.subtitle,
+      tag: product.tag,
+      rating: product.rating,
+      reviews_count: product.reviewsCount,
+      description: product.description,
+      image: product.image,
+      gallery: product.gallery ?? null,
+      specs: product.specs ?? null,
+    });
+    return !error;
   },
 
   async deleteProduct(id: string): Promise<boolean> {
     if (!supabase) return false;
-    try {
-      const { error } = await supabase
-        .from("products")
-        .delete()
-        .eq("id", id);
-      if (error) throw error;
-      return true;
-    } catch (err) {
-      console.error("Supabase delete product error:", err);
-      return false;
-    }
+    const { error } = await supabase.from("products").delete().eq("id", id);
+    return !error;
   },
 
-  // --- USERS ---
   async fetchUsers(): Promise<DBUser[] | null> {
     if (!supabase) return null;
-    try {
-      // Nunca selecionar a coluna password — ela não deve trafegar para o cliente
-      const { data, error } = await supabase
-        .from("users")
-        .select("id, name, email, role, status, avatar, phone, address")
-        .order("role", { ascending: false });
-      if (error) throw error;
-      return data as DBUser[];
-    } catch (err) {
-      console.warn("Supabase users fetch failed:", err);
-      return null;
-    }
+    const { data, error } = await selectWithUsersFallback("id, name, email, role, status, avatar, phone, address");
+    if (error) return null;
+    return (data || []) as DBUser[];
   },
 
   async upsertUser(user: DBUser): Promise<boolean> {
     if (!supabase) return false;
-    try {
-      // Nunca persistir password em texto puro — autenticação é gerenciada pelo Supabase Auth
-      const { error } = await supabase
-        .from("users")
-        .upsert({
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          status: user.status,
-          avatar: user.avatar || "",
-          phone: user.phone || "",
-          address: user.address || "",
-        });
-      if (error) throw error;
-      return true;
-    } catch (err) {
-      console.error("Supabase upsert user error:", err);
-      return false;
-    }
+    const payload = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      status: user.status,
+      avatar: user.avatar || "",
+      phone: user.phone || "",
+      address: user.address || "",
+    };
+    const primary = await supabase.from("profiles").upsert(payload);
+    if (!primary.error) return true;
+    const fallback = await supabase.from("users").upsert(payload);
+    return !fallback.error;
   },
 
   async deleteUser(id: string): Promise<boolean> {
     if (!supabase) return false;
-    try {
-      const { error } = await supabase
-        .from("users")
-        .delete()
-        .eq("id", id);
-      if (error) throw error;
-      return true;
-    } catch (err) {
-      console.error("Supabase delete user error:", err);
-      return false;
-    }
+    const primary = await supabase.from("profiles").delete().eq("id", id);
+    if (!primary.error) return true;
+    const fallback = await supabase.from("users").delete().eq("id", id);
+    return !fallback.error;
   },
 
-  // --- ORDERS ---
   async fetchOrders(): Promise<Order[] | null> {
     if (!supabase) return null;
-    try {
-      const { data, error } = await supabase
-        .from("orders")
-        .select("id, display_id, date, items, subtotal, grand_total, status, user_id, user_email")
-        .order("date", { ascending: false });
-      if (error) throw error;
-      return data.map((item: any) => ({
-        id: item.id,
-        displayId: item.display_id || item.id, // fallback para pedidos antigos sem displayId
-        date: item.date,
-        items: typeof item.items === "string" ? JSON.parse(item.items) : (item.items || []),
-        subtotal: Number(item.subtotal),
-        grandTotal: Number(item.grand_total ?? item.subtotal),
-        grand_total: Number(item.grand_total ?? item.subtotal),
-        status: item.status,
-        userId: item.user_id || undefined,
-        user_id: item.user_id || undefined,
-        userEmail: item.user_email || undefined,
-        user_email: item.user_email || undefined,
-      })) as Order[];
-    } catch (err) {
-      console.warn("Supabase orders fetch failed (orders table may not exist yet, running locally):", err);
-      return null;
-    }
+    const primary = await supabase
+      .from("orders")
+      .select("id, display_id, created_at, date, items, subtotal, grand_total, status, user_id, user_email, stripe_session_id, payment_intent_id")
+      .order("created_at", { ascending: false });
+    const fallback = primary.error
+      ? await supabase
+          .from("orders")
+          .select("id, display_id, created_at, date, items, subtotal, grand_total, status, user_id, user_email")
+          .order("created_at", { ascending: false })
+      : null;
+    const data = (primary.error ? fallback?.data : primary.data) as any[] | null;
+    if (!data) return null;
+    return data.map((item: any) => ({
+      id: item.id,
+      displayId: item.display_id || item.id,
+      date: item.date || String(item.created_at || "").slice(0, 10),
+      items: typeof item.items === "string" ? JSON.parse(item.items) : (item.items || []),
+      subtotal: Number(item.subtotal || 0),
+      grandTotal: Number(item.grand_total || item.subtotal || 0),
+      grand_total: Number(item.grand_total || item.subtotal || 0),
+      status: item.status,
+      userId: item.user_id || undefined,
+      user_id: item.user_id || undefined,
+      userEmail: item.user_email || undefined,
+      user_email: item.user_email || undefined,
+      stripeSessionId: item.stripe_session_id || undefined,
+      paymentIntentId: item.payment_intent_id || undefined,
+    })) as Order[];
   },
 
   async upsertOrder(order: Order): Promise<boolean> {
     if (!supabase) return false;
-
-    // Attempt 1: snake_case com JSON items (schema real da tabela)
-    try {
-      const { error } = await supabase
-        .from("orders")
-        .upsert({
-          id: order.id,
-          display_id: order.displayId,
-          date: order.date,
-          items: order.items,
-          subtotal: order.subtotal,
-          grand_total: order.grandTotal ?? order.subtotal,
-          status: order.status,
-          user_id: order.userId || order.user_id || null,
-          user_email: order.userEmail || order.user_email || null,
-        });
-      if (!error) return true;
-      console.warn("Supabase upsert order Attempt 1 (snake_case) failed:", error);
-    } catch (e) {
-      console.warn("Supabase upsert order Attempt 1 crashed:", e);
-    }
-
-    // Attempt 2: snake_case com items serializado como texto
-    try {
-      const { error } = await supabase
-        .from("orders")
-        .upsert({
-          id: order.id,
-          display_id: order.displayId,
-          date: order.date,
-          items: JSON.stringify(order.items),
-          subtotal: order.subtotal,
-          grand_total: order.grandTotal ?? order.subtotal,
-          status: order.status,
-          user_id: order.userId || order.user_id || null,
-          user_email: order.userEmail || order.user_email || null,
-        });
-      if (!error) return true;
-      console.warn("Supabase upsert order Attempt 2 (snake_case text items) failed:", error);
-    } catch (e) {
-      console.warn("Supabase upsert order Attempt 2 crashed:", e);
-    }
-
-    console.error("========================================= SUPABASE SYNC ERROR =========================================");
-    console.error("DIAGNÓSTICO: O pedido não pôde ser salvo no seu Supabase. Isso geralmente ocorre por dois motivos:");
-    console.error("1. A tabela 'orders' ainda não foi criada. Por favor, execute as instruções SQL encontradas em '/supabase_migration.sql' no SQL Editor do seu painel Supabase (https://database.new).");
-    console.error("2. Foram alteradas restrições de permissões ou RLS estão ativas sem a devida liberação.");
-    console.error("O pedido continuará guardado localmente e funcionando normalmente em modo Sandbox/LocalStorage.");
-    console.error("=========================================================================================================");
-
-    return false;
+    const payload = {
+      id: order.id,
+      display_id: order.displayId,
+      date: order.date,
+      items: order.items,
+      subtotal: order.subtotal,
+      grand_total: order.grandTotal ?? order.subtotal,
+      status: order.status,
+      user_id: order.userId || order.user_id || null,
+      user_email: order.userEmail || order.user_email || null,
+      stripe_session_id: order.stripeSessionId || null,
+      payment_intent_id: order.paymentIntentId || null,
+    };
+    const primary = await supabase.from("orders").upsert(payload);
+    if (!primary.error) return true;
+    const fallbackPayload = {
+      id: order.id,
+      display_id: order.displayId,
+      date: order.date,
+      items: order.items,
+      subtotal: order.subtotal,
+      grand_total: order.grandTotal ?? order.subtotal,
+      status: order.status,
+      user_id: order.userId || order.user_id || null,
+      user_email: order.userEmail || order.user_email || null,
+    };
+    const fallback = await supabase.from("orders").upsert(fallbackPayload);
+    return !fallback.error;
   },
 
-  // --- STORAGE UPLOAD ---
   async uploadProductImage(file: File): Promise<string | null> {
     if (!supabase) return null;
-    try {
-      const fileExt = file.name.split('.').pop() || "png";
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 10)}.${fileExt}`;
-      const filePath = `products/${fileName}`;
+    const fileExt = file.name.split(".").pop() || "png";
+    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${fileExt}`;
+    const filePath = `products/${fileName}`;
+    const { error } = await supabase.storage.from("products").upload(filePath, file, { cacheControl: "3600", upsert: false });
+    if (error) return null;
+    const { data } = supabase.storage.from("products").getPublicUrl(filePath);
+    return data.publicUrl;
+  },
 
-      const { error } = await supabase.storage
-        .from("products")
-        .upload(filePath, file, {
-          cacheControl: "3600",
-          upsert: false
-        });
+  async fetchCartItems(userId: string): Promise<{ product_id: string; quantity: number }[] | null> {
+    if (!supabase) return null;
+    const { data, error } = await supabase
+      .from("cart_items")
+      .select("product_id, quantity")
+      .eq("user_id", userId);
+    if (error) return null;
+    return (data || []) as { product_id: string; quantity: number }[];
+  },
 
-      if (error) throw error;
-
-      const { data: publicUrlData } = supabase.storage
-        .from("products")
-        .getPublicUrl(filePath);
-
-      return publicUrlData.publicUrl;
-    } catch (err) {
-      console.error("Supabase storage upload error:", err);
-      return null;
+  async replaceCartItems(userId: string, items: { product_id: string; quantity: number }[]): Promise<boolean> {
+    if (!supabase) return false;
+    if (!items.length) {
+      const delAll = await supabase.from("cart_items").delete().eq("user_id", userId);
+      return !delAll.error;
     }
-  }
+
+    const payload = items.map((i) => ({ user_id: userId, product_id: i.product_id, quantity: i.quantity }));
+    const up = await supabase.from("cart_items").upsert(payload, { onConflict: "user_id,product_id" });
+    if (up.error) return false;
+
+    const keepIds = items.map((i) => i.product_id);
+    const delMissing = await supabase
+      .from("cart_items")
+      .delete()
+      .eq("user_id", userId)
+      .not("product_id", "in", `(${keepIds.map((id) => `"${id}"`).join(",")})`);
+    return !delMissing.error;
+  },
 };

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useApp, parseAddress } from "../context";
 import { Trash2, Plus, Minus, Tag, ShieldCheck, Ticket, Gift, ArrowLeft, Loader2, AlertCircle } from "lucide-react";
+import { supabase } from "../lib/supabase";
 
 export const CartView: React.FC = () => {
   const {
@@ -75,29 +76,38 @@ export const CartView: React.FC = () => {
 
     setCheckingOut(true);
     setApiError(null);
+    let redirected = false;
 
-    const successUrl = `${window.location.origin}/?payment=success`;
+    const successUrl = `${window.location.origin}/?payment=success&session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl = `${window.location.origin}/?payment=cancel`;
 
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
+      const { data: sessionData } = supabase ? await supabase.auth.getSession() : { data: { session: null as any } };
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) {
+        clearTimeout(timeoutId);
+        throw new Error("Sessao do Supabase nao encontrada. Faca login novamente.");
+      }
+
       const response = await fetch("/api/create-checkout-session", {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
+        signal: controller.signal,
         body: JSON.stringify({
-          items: cart.map(item => {
-            // Rateia o desconto proporcionalmente sobre cada item e envia o preco unitario com desconto
-            const itemSubtotal = item.product.price * item.quantity;
-            const ratio = subtotal > 0 ? itemSubtotal / subtotal : 1;
-            const itemDiscount = discountAmt * ratio;
-            const discountedUnitPrice = Math.max(0, (itemSubtotal - itemDiscount) / item.quantity);
-            return { ...item, discountedUnitPrice };
-          }),
+          accessToken,
+          items: cart.map(item => ({
+            productId: item.product.id,
+            quantity: item.quantity
+          })),
           successUrl,
           cancelUrl
         })
       });
+      clearTimeout(timeoutId);
 
       if (!response.ok) {
         const errorData = await response.json();
@@ -106,20 +116,9 @@ export const CartView: React.FC = () => {
 
       const data = await response.json();
 
-      // Save pending order info to localStorage so that it can be retrieved and finalized on successful redirect
-      const pendingOrder = {
-        items: cart,
-        subtotal: subtotal,
-        grandTotal: finalTotal,
-        userId: currentUser?.id,
-        user_id: currentUser?.id,
-        userEmail: currentUser?.email,
-        user_email: currentUser?.email
-      };
-      localStorage.setItem("stripe_pending_order", JSON.stringify(pendingOrder));
-
       // Redirect dynamically either to Stripe real checkout page or simulated portal url
       if (data.url) {
+        redirected = true;
         window.location.href = data.url;
       } else {
         throw new Error("Sessão Stripe retornou nula ou inválida.");
@@ -127,7 +126,7 @@ export const CartView: React.FC = () => {
     } catch (err: any) {
       console.error("Cart Checkout Error:", err);
       setApiError(err.message || "Não foi possível iniciar o Stripe Checkout. Por favor, tente novamente mais tarde.");
-      setCheckingOut(false);
+      if (!redirected) setCheckingOut(false);
     }
   };
 

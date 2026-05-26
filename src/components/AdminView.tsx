@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useApp } from "../context";
 import { Product, Category } from "../types";
 import { Plus, Edit2, Trash2, ArrowLeft, Settings, Database, FolderPlus, Package, CheckCircle2, AlertTriangle, PlusCircle, Trash, Upload, ShoppingBag, Sparkles } from "lucide-react";
-import { supabaseDb, isSupabaseConfigured } from "../lib/supabase";
+import { supabase, supabaseDb, isSupabaseConfigured } from "../lib/supabase";
 
 export const AdminView: React.FC = () => {
   const {
@@ -30,19 +30,25 @@ export const AdminView: React.FC = () => {
 
   // Load support email on mount
   React.useEffect(() => {
-    fetch("/api/send-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "get-support-email" }) })
-      .then(r => r.json()).then(d => { if (d.supportEmail) { setSupportEmail(d.supportEmail); setSupportEmailInput(d.supportEmail); } }).catch(() => {});
+    (async () => {
+      const { data } = supabase ? await supabase.auth.getSession() : { data: { session: null as any } };
+      const accessToken = data?.session?.access_token;
+      fetch("/api/send-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "get-support-email", accessToken }) })
+        .then(r => r.json()).then(d => { if (d.supportEmail) { setSupportEmail(d.supportEmail); setSupportEmailInput(d.supportEmail); } }).catch(() => {});
+    })();
   }, []);
 
   const handleSaveSupportEmail = async () => {
     if (!supportEmailInput.trim() || !supportEmailInput.includes("@")) { setSettingsMsg({ type: "error", text: "Insira um email valido." }); return; }
     setLoadingEmail(true); setSettingsMsg(null);
     try {
-      const res = await fetch("/api/send-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "set-support-email", email: supportEmailInput.trim() }) });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Falha.");
-      setSupportEmail(data.supportEmail);
-      setSettingsMsg({ type: "success", text: "Email atualizado: " + data.supportEmail });
+      const { data: sessionData } = supabase ? await supabase.auth.getSession() : { data: { session: null as any } };
+      const accessToken = sessionData?.session?.access_token;
+      const res = await fetch("/api/send-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "set-support-email", email: supportEmailInput.trim(), accessToken }) });
+      const responseData = await res.json();
+      if (!res.ok) throw new Error(responseData.error || "Falha.");
+      setSupportEmail(responseData.supportEmail);
+      setSettingsMsg({ type: "success", text: "Email atualizado: " + responseData.supportEmail });
     } catch (err: any) { setSettingsMsg({ type: "error", text: err.message || "Erro." }); }
     finally { setLoadingEmail(false); }
   };

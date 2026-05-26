@@ -1,28 +1,20 @@
 import Stripe from "stripe";
+import { createClient } from "@supabase/supabase-js";
 
-// Lazy-initialize stripe safely to prevent crash on startup if key is missing
 let stripeClient: Stripe | null = null;
 function getStripe() {
   const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) {
-    return null;
-  }
+  if (!key) return null;
   if (!stripeClient) {
-    stripeClient = new Stripe(key, {
-      apiVersion: "2025-01-27.acacia" as any,
-    });
+    stripeClient = new Stripe(key, { apiVersion: "2025-01-27.acacia" as any });
   }
   return stripeClient;
 }
 
-// Allowed origin for CORS — nunca usar "*" em endpoints com dados de pagamento
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "";
 
 export default async function handler(req: any, res: any) {
   const requestOrigin = req.headers.origin || "";
-
-  // CORS restrito: só permite a origem configurada em ALLOWED_ORIGIN (ex: https://meusite.vercel.app)
-  // Em desenvolvimento local, permite localhost sem HTTPS
   const isAllowed =
     !ALLOWED_ORIGIN ||
     requestOrigin === ALLOWED_ORIGIN ||
@@ -33,73 +25,94 @@ export default async function handler(req: any, res: any) {
   }
   res.setHeader("Access-Control-Allow-Credentials", "true");
   res.setHeader("Access-Control-Allow-Methods", "POST,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
 
-  // Preflight check
-  if (req.method === "OPTIONS") {
-    res.status(200).end();
-    return;
-  }
-
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "Only POST method is permitted at this endpoint." });
-  }
-
-  if (!isAllowed) {
-    return res.status(403).json({ error: "Origem não autorizada." });
-  }
+  if (req.method === "OPTIONS") return res.status(200).end();
+  if (req.method !== "POST") return res.status(405).json({ error: "Only POST method is permitted at this endpoint." });
+  if (!isAllowed) return res.status(403).json({ error: "Origem nao autorizada." });
 
   try {
-    const { items, successUrl, cancelUrl } = req.body;
+    const { items, successUrl, cancelUrl, accessToken } = req.body || {};
     if (!items || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: "Carrinho de compras vazio ou inválido" });
+      return res.status(400).json({ error: "Carrinho vazio ou invalido." });
+    }
+    if (!accessToken) return res.status(401).json({ error: "Sessao de autenticacao ausente." });
+
+    const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
+    const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
+    const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey) {
+      return res.status(500).json({ error: "Configuracao Supabase incompleta no servidor." });
     }
 
-    const stripe = getStripe();
-    if (!stripe) {
-      return res.status(401).json({
-        error: "Chave STRIPE_SECRET_KEY não encontrada no servidor. Certifique-se de preencher a variável de ambiente STRIPE_SECRET_KEY nas configurações da sua Vercel!"
-      });
+    const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);
+    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey);
+
+    const { data: userData, error: userError } = await supabaseAuth.auth.getUser(accessToken);
+    if (userError || !userData?.user?.id) {
+      return res.status(401).json({ error: "Token de autenticacao invalido." });
     }
 
-    // Validação básica de cada item para evitar manipulação de preço no cliente
-    const lineItems = items.map((item: any) => {
-      const originalPrice = Number(item.product?.price);
-      // Usa preço com desconto se enviado pelo frontend; caso contrário usa o preço original
-      const price = item.discountedUnitPrice != null
-        ? Number(item.discountedUnitPrice)
-        : originalPrice;
-      const quantity = Math.max(1, Math.floor(Number(item.quantity) || 1));
+    const sanitized = items
+      .map((item: any) => ({
+        productId: String(item.productId || item.product?.id || "").trim(),
+        quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)),
+      }))
+      .filter((it: any) => !!it.productId);
 
-      if (!item.product?.name || isNaN(price) || price <= 0) {
-        throw new Error(`Item inválido no carrinho: ${JSON.stringify(item.product?.name)}`);
-      }
+    if (!sanitized.length) return res.status(400).json({ error: "Nenhum item valido para checkout." });
+
+    const ids = [...new Set(sanitized.map((it: any) => it.productId))];
+    const { data: dbProducts, error: prodErr } = await supabaseAdmin
+      .from("products")
+      .select("id, name, description, image, price")
+      .in("id", ids);
+    if (prodErr) return res.status(500).json({ error: "Falha ao consultar produtos no banco." });
+
+    const map = new Map((dbProducts || []).map((p: any) => [String(p.id), p]));
+    const lineItems = sanitized.map((item: any) => {
+      const dbProduct = map.get(item.productId);
+      if (!dbProduct) throw new Error(`Produto nao encontrado: ${item.productId}`);
+
+      const price = Number(dbProduct.price);
+      if (!isFinite(price) || price <= 0) throw new Error(`Preco invalido para produto: ${dbProduct.id}`);
+      const safeName = String(dbProduct.name || `Produto ${dbProduct.id || item.productId}`).trim();
+      if (!safeName) throw new Error(`Nome invalido para produto: ${dbProduct.id || item.productId}`);
 
       return {
         price_data: {
           currency: "brl",
           product_data: {
-            name: String(item.product.name).slice(0, 250),
-            images: item.product.image ? [item.product.image] : [],
-            description: item.product.description ? String(item.product.description).slice(0, 500) : "",
+            name: safeName.slice(0, 250),
+            images: dbProduct.image ? [dbProduct.image] : [],
+            description: dbProduct.description ? String(dbProduct.description).slice(0, 500) : "",
           },
           unit_amount: Math.round(price * 100),
         },
-        quantity,
+        quantity: item.quantity,
       };
     });
+
+    const stripe = getStripe();
+    if (!stripe) {
+      return res.status(401).json({ error: "Chave STRIPE_SECRET_KEY nao encontrada no servidor." });
+    }
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ["card"],
       line_items: lineItems,
       mode: "payment",
-      success_url: successUrl || `${req.headers.origin}/?payment=success`,
+      metadata: {
+        user_id: userData.user.id,
+        cart_json: JSON.stringify(sanitized).slice(0, 500),
+      },
+      success_url: successUrl || `${req.headers.origin}/?payment=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: cancelUrl || `${req.headers.origin}/?payment=cancel`,
     });
 
     return res.status(200).json({ id: session.id, url: session.url });
   } catch (err: any) {
     console.error("Vercel Serverless Stripe Error:", err.message);
-    return res.status(500).json({ error: "Erro interno ao processar stripe checkout" });
+    return res.status(500).json({ error: err?.message || "Erro interno ao processar stripe checkout" });
   }
 }

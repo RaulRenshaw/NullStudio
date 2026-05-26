@@ -10,6 +10,9 @@
  */
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || "";
+const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || "";
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const FROM_EMAIL = process.env.FROM_EMAIL || "VOID Store <noreply@voidstore.com>";
 let supportEmail = process.env.SUPPORT_EMAIL || "admin@voidstore.com";
 
@@ -106,6 +109,20 @@ function supportEmailHtml(data: any): string {
 </div></body></html>`;
 }
 
+async function getProfileWithFallback(sbAdmin: any, userId: string) {
+  const p1 = await sbAdmin.from("profiles").select("name, email, address, phone, role").eq("id", userId).maybeSingle();
+  if (!p1.error && p1.data) return p1.data;
+  const p2 = await sbAdmin.from("users").select("name, email, role").eq("id", userId).maybeSingle();
+  if (!p2.error && p2.data) {
+    return {
+      ...p2.data,
+      address: "",
+      phone: "",
+    };
+  }
+  return null;
+}
+
 export default async function handler(req: any, res: any) {
   res.setHeader("Access-Control-Allow-Origin", req.headers.origin || "*");
   res.setHeader("Access-Control-Allow-Methods", "POST,OPTIONS");
@@ -114,8 +131,17 @@ export default async function handler(req: any, res: any) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
   const body = req.body;
+  const accessToken = body?.accessToken;
 
   if (body?.type === "set-support-email") {
+    if (!accessToken) return res.status(401).json({ error: "Sessao ausente." });
+    const { createClient } = await import("@supabase/supabase-js");
+    const sbAuth = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const sbAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const { data: authData, error: authError } = await sbAuth.auth.getUser(accessToken);
+    if (authError || !authData?.user?.id) return res.status(401).json({ error: "Token invalido." });
+    const profile = await getProfileWithFallback(sbAdmin, authData.user.id);
+    if (!profile || profile.role !== "Administrador") return res.status(403).json({ error: "Nao autorizado." });
     const email = (body.email || "").trim();
     if (!email || !email.includes("@")) return res.status(400).json({ error: "Email invalido." });
     supportEmail = email;
@@ -128,8 +154,49 @@ export default async function handler(req: any, res: any) {
 
   try {
     if (body?.type === "order") {
-      const { order, user } = body;
-      if (!order || !user?.email) return res.status(400).json({ error: "Dados invalidos." });
+      if (!accessToken) return res.status(401).json({ error: "Sessao ausente." });
+      const { createClient } = await import("@supabase/supabase-js");
+      const sbAuth = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      const sbAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+      const { data: authData, error: authError } = await sbAuth.auth.getUser(accessToken);
+      if (authError || !authData?.user?.id) return res.status(401).json({ error: "Token invalido." });
+
+      const orderId = String(body?.order?.id || "").trim();
+      if (!orderId) return res.status(400).json({ error: "Pedido invalido." });
+
+      const primaryOrder = await sbAdmin
+        .from("orders")
+        .select("id, display_id, payment_status, status, user_id, user_email, grand_total, items")
+        .eq("id", orderId)
+        .maybeSingle();
+      const legacyOrder = primaryOrder.error
+        ? await sbAdmin
+            .from("orders")
+            .select("id, display_id, status, user_id, user_email, grand_total, items")
+            .eq("id", orderId)
+            .maybeSingle()
+        : null;
+      const dbOrder = (primaryOrder.error ? legacyOrder?.data : primaryOrder.data) as any;
+      if (!dbOrder) return res.status(404).json({ error: "Pedido nao encontrado." });
+      if (dbOrder.user_id !== authData.user.id) return res.status(403).json({ error: "Pedido nao pertence ao usuario logado." });
+      if (dbOrder.payment_status && dbOrder.payment_status !== "paid" && dbOrder.status !== "PAID") {
+        return res.status(422).json({ error: "Pedido ainda nao foi pago." });
+      }
+
+      const profile = await getProfileWithFallback(sbAdmin, authData.user.id);
+      const user = {
+        name: profile?.name || authData.user.user_metadata?.full_name || "Cliente",
+        email: profile?.email || dbOrder.user_email || authData.user.email,
+        address: profile?.address || "",
+        phone: profile?.phone || "",
+      };
+      const order = {
+        id: dbOrder.display_id || dbOrder.id,
+        items: dbOrder.items || [],
+        grandTotal: Number(dbOrder.grand_total || 0),
+        date: new Date().toISOString().split("T")[0],
+      };
+      if (!user.email) return res.status(400).json({ error: "Email do usuario nao encontrado." });
       await sendViaResend(user.email, `Pedido ${order.id} confirmado - VOID Technology Store`, orderEmailHtml(order, user));
       return res.status(200).json({ success: true });
     }

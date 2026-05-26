@@ -375,6 +375,7 @@ export const ProductDetailsView: React.FC = () => {
               onClick={() => {
                 addToCart(product, qty);
                 triggerToast(`🚀 Indo para o checkout: ${product.name}!`);
+                setView("cart");
               }}
               className="w-full px-4 py-4 bg-red-500 text-white font-bold text-sm rounded-lg cursor-pointer hover:bg-rose-500 hover:shadow-[0_0_20px_rgba(225,29,72,0.6)] active:scale-[0.98] transition-all duration-300 font-mono uppercase tracking-wider flex items-center justify-center"
             >

@@ -3,91 +3,215 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
 import Stripe from "stripe";
+import { createClient } from "@supabase/supabase-js";
 
 dotenv.config();
 
-// Lazy-initialize stripe safely to prevent crash on startup if key is missing
 let stripeClient: Stripe | null = null;
+const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
+const FROM_EMAIL = process.env.FROM_EMAIL || "VOID Store <noreply@voidstore.com>";
+
 function getStripe() {
   const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) {
-    return null;
-  }
-  if (!stripeClient) {
-    stripeClient = new Stripe(key, {
-      apiVersion: "2025-01-27.acacia" as any,
-    });
-  }
+  if (!key) return null;
+  if (!stripeClient) stripeClient = new Stripe(key, { apiVersion: "2025-01-27.acacia" as any });
   return stripeClient;
+}
+
+async function sendViaResend(to: string, subject: string, html: string): Promise<void> {
+  if (!RESEND_API_KEY || !to) return;
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: FROM_EMAIL, to, subject, html }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body?.message || `Resend error: ${res.status}`);
+  }
+}
+
+function orderEmailHtml(order: any) {
+  const itemsHtml = (order.items || [])
+    .map((it: any) => `<li>${it.quantity}x ${it.name} - R$${Number(it.price).toFixed(2)}</li>`)
+    .join("");
+  return `
+    <div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;padding:16px;">
+      <h2>Pedido confirmado</h2>
+      <p>Seu pagamento foi confirmado com sucesso.</p>
+      <p><strong>Pedido:</strong> ${order.displayId || order.id}</p>
+      <p><strong>Total:</strong> R$${Number(order.grandTotal || 0).toFixed(2)}</p>
+      <ul>${itemsHtml}</ul>
+    </div>
+  `;
+}
+
+async function createOrderFromSession(sessionId: string) {
+  const stripe = getStripe();
+  const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
+  const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  if (!stripe) throw new Error("Stripe not configured");
+  if (!supabaseUrl || !serviceRole) throw new Error("Supabase server config missing");
+
+  const supabase = createClient(supabaseUrl, serviceRole);
+  const exists = await supabase.from("orders").select("id, display_id").eq("stripe_session_id", sessionId).maybeSingle();
+  if (!exists.error && exists.data?.id) return { orderId: exists.data.id, displayId: exists.data.display_id, created: false };
+
+  const session = await stripe.checkout.sessions.retrieve(sessionId);
+  if (session.payment_status !== "paid") throw new Error("Pagamento ainda nao confirmado.");
+
+  const userId = session.metadata?.user_id;
+  if (!userId) throw new Error("Sessao sem user_id em metadata.");
+
+  let cart: Array<{ productId: string; quantity: number }> = [];
+  try { cart = JSON.parse(session.metadata?.cart_json || "[]"); } catch {}
+
+  const ids = [...new Set(cart.map((it) => String(it.productId)).filter(Boolean))];
+  const { data: dbProducts } = ids.length
+    ? await supabase.from("products").select("id, name, image, price").in("id", ids)
+    : { data: [] as any[] };
+  const map = new Map((dbProducts || []).map((p: any) => [String(p.id), p]));
+  const items = cart.map((it) => {
+    const p = map.get(it.productId);
+    if (!p) return null;
+    return { id: String(p.id), name: String(p.name), quantity: Math.max(1, Number(it.quantity) || 1), price: Number(p.price) || 0, image: p.image || "" };
+  }).filter(Boolean) as any[];
+  const subtotal = items.reduce((acc, it) => acc + it.price * it.quantity, 0);
+
+  const inserted = await supabase.from("orders").insert({
+    user_id: userId,
+    user_email: session.customer_details?.email || null,
+    items,
+    subtotal,
+    grand_total: subtotal,
+    status: "PAID",
+    payment_status: "paid",
+    stripe_session_id: session.id,
+    payment_intent_id: typeof session.payment_intent === "string" ? session.payment_intent : null,
+    date: new Date().toISOString().slice(0, 10),
+  }).select("id, display_id").single();
+  if (inserted.error) throw inserted.error;
+
+  try {
+    await sendViaResend(
+      session.customer_details?.email || "",
+      `Pedido ${inserted.data?.display_id || inserted.data?.id} confirmado - VOID`,
+      orderEmailHtml({
+        id: inserted.data?.id,
+        displayId: inserted.data?.display_id,
+        items,
+        grandTotal: subtotal,
+      }),
+    );
+  } catch (emailErr: any) {
+    console.error("order email send error:", emailErr?.message || emailErr);
+  }
+
+  return { orderId: inserted.data?.id, displayId: inserted.data?.display_id, created: true };
 }
 
 async function startServer() {
   const app = express();
   const PORT = 3000;
 
+  app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), async (req, res) => {
+    try {
+      const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || "";
+      if (!webhookSecret) return res.status(500).send("Webhook secret missing");
+      const stripe = getStripe();
+      if (!stripe) return res.status(500).send("Stripe not configured");
+      const signature = req.headers["stripe-signature"] as string;
+      const event = stripe.webhooks.constructEvent(req.body, signature, webhookSecret);
+      if (event.type === "checkout.session.completed") {
+        const session = event.data.object as Stripe.Checkout.Session;
+        if (session.id) await createOrderFromSession(session.id);
+      }
+      return res.status(200).json({ received: true });
+    } catch (err: any) {
+      console.error("stripe-webhook error:", err.message);
+      return res.status(400).send(`Webhook Error: ${err.message}`);
+    }
+  });
+
   app.use(express.json());
 
-  // API endpoint FIRST to avoid being hijacked by the SPA fallback
-  app.post("/api/create-checkout-session", async (req: express.Request, res: express.Response) => {
+  app.post("/api/create-checkout-session", async (req, res) => {
     try {
-      const { items, successUrl, cancelUrl } = req.body;
-      if (!items || !Array.isArray(items)) {
-        return res.status(400).json({ error: "Carrinho de compras vazio ou inválido" });
-      }
+      const { items, successUrl, cancelUrl, accessToken } = req.body || {};
+      if (!items || !Array.isArray(items) || !items.length) return res.status(400).json({ error: "Carrinho vazio ou invalido." });
+      if (!accessToken) return res.status(401).json({ error: "Sessao de autenticacao ausente." });
+
+      const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
+      const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
+      const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+      if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey) return res.status(500).json({ error: "Configuracao Supabase incompleta no servidor." });
+
+      const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);
+      const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey);
+      const { data: userData, error: userError } = await supabaseAuth.auth.getUser(accessToken);
+      if (userError || !userData?.user?.id) return res.status(401).json({ error: "Token de autenticacao invalido." });
+
+      const sanitized = items.map((item: any) => ({ productId: String(item.productId || "").trim(), quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)) })).filter((it: any) => !!it.productId);
+      if (!sanitized.length) return res.status(400).json({ error: "Nenhum item valido para checkout." });
+
+      const ids = [...new Set(sanitized.map((it: any) => it.productId))];
+      const { data: dbProducts, error: prodErr } = await supabaseAdmin.from("products").select("id, name, description, image, price").in("id", ids);
+      if (prodErr) return res.status(500).json({ error: "Falha ao consultar produtos no banco." });
+
+      const map = new Map((dbProducts || []).map((p: any) => [String(p.id), p]));
+      const lineItems = sanitized.map((item: any) => {
+        const p = map.get(item.productId);
+        if (!p) throw new Error(`Produto nao encontrado: ${item.productId}`);
+        const price = Number(p.price);
+        if (!isFinite(price) || price <= 0) throw new Error(`Preco invalido para produto: ${p.id}`);
+        return {
+          price_data: {
+            currency: "brl",
+            product_data: { name: String(p.name || `Produto ${p.id}`).slice(0, 250), images: p.image ? [p.image] : [], description: p.description ? String(p.description).slice(0, 500) : "" },
+            unit_amount: Math.round(price * 100),
+          },
+          quantity: item.quantity,
+        };
+      });
 
       const stripe = getStripe();
-      if (!stripe) {
-        return res.status(401).json({ 
-          error: "Chave STRIPE_SECRET_KEY não encontrada no servidor. Para entrar na página de teste real da Stripe, configure sua 'STRIPE_SECRET_KEY' no painel de Configurações (Secrets) do AI Studio." 
-        });
-      }
-
-      const lineItems = items.map((item: any) => ({
-        price_data: {
-          currency: "usd",
-          product_data: {
-            name: item.product.name,
-            images: item.product.image ? [item.product.image] : [],
-            description: item.product.description || "",
-          },
-          unit_amount: Math.round(item.product.price * 100),
-        },
-        quantity: item.quantity,
-      }));
-
+      if (!stripe) return res.status(500).json({ error: "Chave STRIPE_SECRET_KEY nao encontrada no servidor." });
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ["card"],
         line_items: lineItems,
         mode: "payment",
-        success_url: successUrl || `${req.headers.origin}/?payment=success`,
+        metadata: { user_id: userData.user.id, cart_json: JSON.stringify(sanitized).slice(0, 500) },
+        success_url: successUrl || `${req.headers.origin}/?payment=success&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: cancelUrl || `${req.headers.origin}/?payment=cancel`,
       });
-
       return res.json({ id: session.id, url: session.url });
     } catch (err: any) {
       console.error("Stripe Session Creation Error:", err);
-      return res.status(500).json({ error: err.message || "Erro ao produzir a sessão Stripe" });
+      return res.status(500).json({ error: err?.message || "Erro ao produzir a sessao Stripe" });
     }
   });
 
-  // Vite development vs production asset handling
+  app.post("/api/confirm-checkout-session", async (req, res) => {
+    try {
+      const sessionId = String(req.body?.sessionId || "").trim();
+      if (!sessionId) return res.status(400).json({ error: "sessionId obrigatorio." });
+      const result = await createOrderFromSession(sessionId);
+      return res.json({ ok: true, ...result });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || "Falha ao confirmar checkout." });
+    }
+  });
+
   if (process.env.NODE_ENV !== "production") {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
-    });
+    const vite = await createViteServer({ server: { middlewareMode: true }, appType: "spa" });
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
     app.use(express.static(distPath));
-    app.get("*", (req: express.Request, res: express.Response) => {
-      res.sendFile(path.join(distPath, "index.html"));
-    });
+    app.get("*", (req, res) => res.sendFile(path.join(distPath, "index.html")));
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://0.0.0.0:${PORT}`);
-  });
+  app.listen(PORT, "0.0.0.0", () => console.log(`Server running on http://0.0.0.0:${PORT}`));
 }
 
 startServer();
