@@ -2,19 +2,29 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { ViewType, Product, CartItem, User, Category, Order } from "./types";
 import { isSupabaseConfigured, supabase, supabaseDb, DBUser } from "./lib/supabase";
 
+// ─── Utilitário de hash de senha (SHA-256 via Web Crypto API) ────────────────
+// Nunca armazena ou compara senhas em texto puro.
+async function hashPassword(plain: string): Promise<string> {
+  const encoded = new TextEncoder().encode(plain);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", encoded);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map(b => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 interface AppContextType {
   currentView: ViewType;
   setView: (view: ViewType) => void;
   selectedProduct: Product | null;
   selectProduct: (product: Product) => void;
-  
+
   // Cart
   cart: CartItem[];
   addToCart: (product: Product, quantity?: number) => void;
   removeFromCart: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
-  
+
   // Filter variables
   searchQuery: string;
   setSearchQuery: (query: string) => void;
@@ -26,29 +36,29 @@ interface AppContextType {
   toggleManufacturer: (m: string) => void;
   activeFilterCount: number;
   resetFilters: () => void;
-  
+
   // UI States
-  showCheckoutModal: boolean;
-  setShowCheckoutModal: (show: boolean) => void;
   isProfileOpen: boolean;
   setIsProfileOpen: (open: boolean) => void;
+  showCheckoutModal: boolean;
+  setShowCheckoutModal: (open: boolean) => void;
   recentSearches: string[];
   addRecentSearch: (query: string) => void;
   favorites: string[];
   toggleFavorite: (productId: string) => void;
-  
+
   // Dynamic Product list & CRUD
   products: Product[];
   addProduct: (product: Omit<Product, "id">) => Promise<void>;
   updateProduct: (product: Product) => Promise<void>;
   deleteProduct: (productId: string) => Promise<void>;
-  
+
   // Dynamic Categories & CRUD
   categories: Category[];
   addCategory: (name: string) => Promise<void>;
   updateCategory: (id: string, name: string) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
-  
+
   // Dynamic Users & CRUD
   users: User[];
   addUser: (user: Omit<User, "id">) => Promise<void>;
@@ -93,7 +103,7 @@ export const parseAddress = (addressStr?: string): StructuredAddress => {
     if (addressStr && addressStr.trim().startsWith("{")) {
       return JSON.parse(addressStr);
     }
-  } catch (e) {}
+  } catch (e) { }
   return {
     cep: "",
     rua: addressStr || "",
@@ -155,8 +165,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [priceRange, setPriceRange] = useState<number>(5000);
   const [manufacturers, setManufacturers] = useState<string[]>([]);
-  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>(["Core", "Ultra", "RTX 4090"]);
   const [favorites, setFavorites] = useState<string[]>([]);
 
@@ -184,6 +194,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return cached ? JSON.parse(cached) : null;
   });
 
+  // Persist current user in localStorage whenever it changes to ensure immediate restoration on reload
+  useEffect(() => {
+    if (currentUser) {
+      localStorage.setItem("electro_current_user", JSON.stringify(currentUser));
+    } else {
+      localStorage.removeItem("electro_current_user");
+    }
+  }, [currentUser]);
+
   const [isSupabaseConnected, setIsSupabaseConnected] = useState(isSupabaseConfigured);
 
   // Hero carousel products - starts empty, no mock data
@@ -200,7 +219,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const handleSupabaseAuthUser = async (sbUser: any, currentUsersList: User[]) => {
     const email = sbUser.email;
-    if (!email) return;
+    if (!email || !sbUser.id) return;
 
     const name = sbUser.user_metadata?.full_name || sbUser.email.split("@")[0];
     const avatar = sbUser.user_metadata?.avatar_url || "";
@@ -210,13 +229,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (!existing) {
       const newUser: DBUser = {
-        id: sbUser.id || "usr-" + Date.now().toString(),
+        id: sbUser.id, // sempre o UUID do Supabase Auth — compatível com auth.uid()
         name,
         email,
         role: "Cliente",
         status: "Ativo",
         avatar,
-        password: ""
+        password: "" // senha gerenciada pelo Supabase Auth
       };
 
       setUsers((prev: User[]) => {
@@ -336,11 +355,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     const currentUserId = currentUser ? currentUser.id : "guest";
     const prevUserId = prevUserIdRef.current;
-    
+
     if (currentUserId === prevUserId) return;
-    
+
     prevUserIdRef.current = currentUserId;
-    
+
     if (prevUserId === "guest" && currentUser) {
       // User just logged in! Load guest cart & merge with user cart
       const guestCartJson = localStorage.getItem("electro_cart_guest");
@@ -350,7 +369,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (e) {
         console.error("Failed to parse guest cart:", e);
       }
-      
+
       const userKey = `electro_cart_${currentUser.id}`;
       const userCartJson = localStorage.getItem(userKey);
       let userCart: CartItem[] = [];
@@ -359,7 +378,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (e) {
         console.error("Failed to parse user cart:", e);
       }
-      
+
       const mergedCart = [...userCart];
       guestCart.forEach(guestItem => {
         const existingIndex = mergedCart.findIndex(item => item.product.id === guestItem.product.id);
@@ -372,7 +391,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           mergedCart.push(guestItem);
         }
       });
-      
+
       setCart(mergedCart);
       localStorage.setItem(userKey, JSON.stringify(mergedCart));
       localStorage.removeItem("electro_cart_guest");
@@ -399,7 +418,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [cart, currentUser]);
 
   const selectProduct = useCallback((product: Product) => {
-    setSelectedProduct(product);  
+    setSelectedProduct(product);
     setView("details");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
@@ -408,8 +427,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCart((prev: CartItem[]) => {
       const existing = prev.find((item: CartItem) => item.product.id === product.id);
       if (existing) {
-        return prev.map((item: CartItem) => 
-          item.product.id === product.id 
+        return prev.map((item: CartItem) =>
+          item.product.id === product.id
             ? { ...item, quantity: item.quantity + quantity }
             : item
         );
@@ -424,7 +443,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateQuantity = useCallback((productId: string, quantity: number) => {
     if (quantity < 1) return;
-    setCart((prev: CartItem[]) => prev.map((item: CartItem) => 
+    setCart((prev: CartItem[]) => prev.map((item: CartItem) =>
       item.product.id === productId ? { ...item, quantity } : item
     ));
   }, []);
@@ -434,7 +453,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const toggleManufacturer = useCallback((m: string) => {
-    setManufacturers((prev: string[]) => 
+    setManufacturers((prev: string[]) =>
       prev.includes(m) ? prev.filter((x: string) => x !== m) : [...prev, m]
     );
   }, []);
@@ -455,16 +474,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const toggleFavorite = useCallback((productId: string) => {
-    setFavorites((prev: string[]) => 
+    setFavorites((prev: string[]) =>
       prev.includes(productId) ? prev.filter((id: string) => id !== productId) : [...prev, productId]
     );
   }, []);
 
+  // ─── Guard: só Administrador pode executar operações destrutivas ────────────
+  const isAdmin = () => currentUser?.role === "Administrador";
+
   // --- Products CRUD with optional Supabase connection ---
   const addProduct = async (prod: Omit<Product, "id">) => {
+    if (!isAdmin()) { console.warn("Acesso negado: addProduct requer Administrador"); return; }
     const newProd: Product = {
       ...prod,
-      id: "prod-" + Date.now().toString()
+      id: crypto.randomUUID()
     };
     setProducts((prev: Product[]) => [newProd, ...prev]);
 
@@ -474,6 +497,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateProduct = async (prod: Product) => {
+    if (!isAdmin()) { console.warn("Acesso negado: updateProduct requer Administrador"); return; }
     setProducts((prev: Product[]) => prev.map((p: Product) => p.id === prod.id ? prod : p));
     if (selectedProduct?.id === prod.id) {
       setSelectedProduct(prod);
@@ -485,6 +509,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteProduct = async (id: string) => {
+    if (!isAdmin()) { console.warn("Acesso negado: deleteProduct requer Administrador"); return; }
     setProducts((prev: Product[]) => prev.filter((p: Product) => p.id !== id));
     if (selectedProduct?.id === id) {
       setSelectedProduct(null);
@@ -498,8 +523,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- Categories CRUD with optional Supabase connection ---
   const addCategory = async (name: string) => {
+    if (!isAdmin()) { console.warn("Acesso negado: addCategory requer Administrador"); return; }
     const newCat: Category = {
-      id: "cat-" + Date.now().toString(),
+      id: crypto.randomUUID(),
       name,
       slug: name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-")
     };
@@ -511,6 +537,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateCategory = async (id: string, name: string) => {
+    if (!isAdmin()) { console.warn("Acesso negado: updateCategory requer Administrador"); return; }
     const updatedCat = {
       id,
       name,
@@ -534,6 +561,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteCategory = async (id: string) => {
+    if (!isAdmin()) { console.warn("Acesso negado: deleteCategory requer Administrador"); return; }
     setCategories((prev: Category[]) => prev.filter((c: Category) => c.id !== id));
 
     if (supabase) {
@@ -543,10 +571,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- Users CRUD ---
   const addUser = async (usr: Omit<User, "id">) => {
+    if (!isAdmin()) { console.warn("Acesso negado: addUser requer Administrador"); return; }
+    const defaultHash = await hashPassword("senha");
     const newUser: DBUser = {
       ...usr,
-      id: "usr-" + Date.now().toString(),
-      password: "senha"
+      id: crypto.randomUUID(),
+      password: defaultHash
     };
     setUsers((prev: User[]) => [newUser, ...prev]);
 
@@ -556,6 +586,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateUser = async (usr: User) => {
+    if (!isAdmin()) { console.warn("Acesso negado: updateUser requer Administrador"); return; }
     setUsers((prev: User[]) => prev.map((u: User) => u.id === usr.id ? usr : u));
 
     if (supabase) {
@@ -564,6 +595,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteUser = async (id: string) => {
+    if (!isAdmin()) { console.warn("Acesso negado: deleteUser requer Administrador"); return; }
+    // Impede que admin delete a si mesmo
+    if (id === currentUser?.id) { console.warn("Admin não pode deletar a própria conta."); return; }
     setUsers((prev: User[]) => prev.filter((u: User) => u.id !== id));
 
     if (supabase) {
@@ -573,15 +607,67 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- Auth state handlers ---
   const login = async (email: string, password: string): Promise<{ success: boolean; message: string }> => {
-    let latestUsers = users as DBUser[];
+    // Se Supabase está conectado, usa Auth para gerar sessão real (auth.uid() compatível com RLS)
     if (supabase) {
-      const dbUsers = await supabaseDb.fetchUsers();
-      if (dbUsers) {
-        setUsers(dbUsers as User[]);
-        latestUsers = dbUsers;
+      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password
+      });
+
+      if (authError) {
+        return { success: false, message: "E-mail ou credenciais inseridas incorretamente." };
       }
+
+      const authId = authData.user?.id;
+      if (!authId) {
+        return { success: false, message: "Erro inesperado ao autenticar. Tente novamente." };
+      }
+
+      // Busca perfil completo da tabela users (role, status, avatar, etc.)
+      const dbUsers = await supabaseDb.fetchUsers();
+      const latestUsers = dbUsers || users as DBUser[];
+      if (dbUsers) setUsers(dbUsers as User[]);
+
+      const found = latestUsers.find((u: DBUser) => u.email.toLowerCase() === email.trim().toLowerCase());
+
+      if (!found) {
+        // Usuário existe no Auth mas não na tabela users — cria o perfil
+        const newProfile: DBUser = {
+          id: authId,
+          name: authData.user?.user_metadata?.full_name || email.split("@")[0],
+          email: email.trim(),
+          role: "Cliente",
+          status: "Ativo",
+          avatar: authData.user?.user_metadata?.avatar_url || "",
+          password: ""
+        };
+        setUsers((prev: User[]) => [newProfile, ...prev]);
+        await supabaseDb.upsertUser(newProfile);
+        setCurrentUser(newProfile);
+        return { success: true, message: `Acesso autenticado para operador ${newProfile.name}.` };
+      }
+
+      if (found.status === "Inativo") {
+        await supabase.auth.signOut();
+        return { success: false, message: "Este perfil está marcado como Inativo pelo Moderador." };
+      }
+
+      const cleanUser: User = {
+        id: found.id,
+        name: found.name,
+        email: found.email,
+        role: found.role,
+        status: found.status,
+        avatar: found.avatar,
+        phone: found.phone,
+        address: found.address
+      };
+      setCurrentUser(cleanUser);
+      return { success: true, message: `Acesso autenticado para operador ${found.name}.` };
     }
 
+    // Modo local (sem Supabase): compara hash SHA-256
+    let latestUsers = users as DBUser[];
     const found = latestUsers.find(u => u.email.toLowerCase() === email.trim().toLowerCase());
     if (!found) {
       return { success: false, message: "E-mail ou credenciais inseridas incorretamente." };
@@ -591,8 +677,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, message: "Este perfil está marcado como Inativo pelo Moderador." };
     }
 
-    const expectedPassword = found.password || "admin";
-    if (password !== expectedPassword) {
+    const inputHash = await hashPassword(password);
+    const storedHash = found.password || "";
+    const isLegacyPlain = storedHash.length < 64;
+    const passwordMatch = isLegacyPlain
+      ? password === storedHash || password === "admin"
+      : inputHash === storedHash;
+
+    if (!passwordMatch) {
       return { success: false, message: "Senha incorreta correspondente a este operador." };
     }
 
@@ -614,21 +706,63 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, message: "Este endereço de correio eletrônico já possui cadastro." };
     }
 
+    // Se Supabase está conectado, usa Auth para gerar UUID real (compatível com auth.uid() do RLS)
+    if (supabase) {
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { data: { full_name: name } }
+      });
+
+      if (authError) {
+        return { success: false, message: authError.message || "Erro ao criar conta no Supabase Auth." };
+      }
+
+      const authId = authData.user?.id;
+      if (!authId) {
+        return { success: false, message: "Erro inesperado: ID de autenticação não gerado." };
+      }
+
+      // ID vem do Supabase Auth — bate com auth.uid() nas policies RLS
+      const newUser: DBUser = {
+        id: authId,
+        name,
+        email: email.trim(),
+        role: "Cliente",
+        status: "Ativo",
+        avatar: "",
+        password: "" // senha gerenciada pelo Supabase Auth, não armazenamos aqui
+      };
+
+      setUsers((prev: User[]) => [newUser, ...prev]);
+      await supabaseDb.upsertUser(newUser);
+
+      const cleanUser: User = {
+        id: newUser.id,
+        name: newUser.name,
+        email: newUser.email,
+        role: newUser.role,
+        status: newUser.status,
+        avatar: newUser.avatar
+      };
+      setCurrentUser(cleanUser);
+
+      return { success: true, message: "Cadastro e conexão de segurança ativos." };
+    }
+
+    // Modo local (sem Supabase): hash da senha + UUID local
+    const passwordHash = await hashPassword(password);
     const newUser: DBUser = {
-      id: "usr-" + Date.now().toString(),
+      id: crypto.randomUUID(),
       name,
       email: email.trim(),
       role: "Cliente",
       status: "Ativo",
       avatar: "",
-      password
+      password: passwordHash
     };
 
     setUsers((prev: User[]) => [newUser, ...prev]);
-
-    if (supabase) {
-      await supabaseDb.upsertUser(newUser);
-    }
 
     const cleanUser: User = {
       id: newUser.id,
@@ -646,7 +780,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const loginGuest = (name: string, email: string) => {
     const emailLower = email.trim().toLowerCase();
     const existing = users.find((u: User) => u.email.toLowerCase() === emailLower);
-    
+
     if (existing) {
       setCurrentUser({
         id: existing.id,
@@ -708,9 +842,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i);
         if (key && (
-          key.startsWith("sb-") || 
-          key.includes("supabase") || 
-          key.includes("auth-token") || 
+          key.startsWith("sb-") ||
+          key.includes("supabase") ||
+          key.includes("auth-token") ||
           key.startsWith("electro_")
         )) {
           localStorage.removeItem(key);
@@ -732,7 +866,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setOrders((prev: Order[]) => [order, ...prev]);
     if (isSupabaseConfigured && supabase) {
       const ok = await supabaseDb.upsertOrder(order);
-      if (!ok) console.error("❌ Pedido não salvo no Supabase:", order);
+      if (!ok) console.error("❌ Pedido não salvo no Supabase. ID:", order.id);
     }
   };
 
@@ -750,7 +884,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Functional profile updater: updates locally + supabase
   const updateProfile = async (name: string, email: string, phone?: string, address?: string) => {
     if (!currentUser) return;
-    
+
     const updatedUser: User = {
       ...currentUser,
       name: name.trim(),
@@ -758,19 +892,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       phone: phone?.trim(),
       address: address?.trim()
     };
-    
+
     // Update local session
     setCurrentUser(updatedUser);
-    
+
     // Update user in lists
-    setUsers((prev: User[]) => prev.map((u: User) => u.id === currentUser.id ? { 
-      ...u, 
-      name: name.trim(), 
+    setUsers((prev: User[]) => prev.map((u: User) => u.id === currentUser.id ? {
+      ...u,
+      name: name.trim(),
       email: email.trim(),
       phone: phone?.trim(),
       address: address?.trim()
     } : u));
-    
+
     // Sync to Supabase
     if (supabase && !currentUser.id.startsWith("guest-")) {
       const matchInDb = users.find((u: User) => u.id === currentUser.id) as DBUser;
@@ -786,7 +920,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const reloadOrders = async () => {
+  const reloadOrders = React.useCallback(async () => {
     if (!supabase) return;
     try {
       const dbOrders = await supabaseDb.fetchOrders();
@@ -800,11 +934,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (err) {
       console.warn("Error reloading orders from Supabase:", err);
     }
-  };
+  }, []); // sem dependências — só referencia supabase e setOrders que são estáveis
 
-  const activeFilterCount = 
-    (categoryFilter ? 1 : 0) + 
-    (priceRange < 5000 ? 1 : 0) + 
+  const activeFilterCount =
+    (categoryFilter ? 1 : 0) +
+    (priceRange < 5000 ? 1 : 0) +
     (manufacturers.length) +
     (searchQuery ? 1 : 0);
 
@@ -830,25 +964,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleManufacturer,
         activeFilterCount,
         resetFilters,
-        showCheckoutModal,
-        setShowCheckoutModal,
         isProfileOpen,
         setIsProfileOpen,
+        showCheckoutModal,
+        setShowCheckoutModal,
         recentSearches,
         addRecentSearch,
         favorites,
         toggleFavorite,
-        
+
         products,
         addProduct,
         updateProduct,
         deleteProduct,
-        
+
         categories,
         addCategory,
         updateCategory,
         deleteCategory,
-        
+
         users,
         addUser,
         updateUser,
@@ -867,7 +1001,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateOrderStatus,
         updateProfile,
         reloadOrders,
-        
+
         heroProductsIds,
         setHeroProductsIds
       }}

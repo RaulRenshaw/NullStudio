@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useCallback } from "react";
 import { useApp } from "../context";
 import { 
   X, 
@@ -13,7 +13,10 @@ import {
   User, 
   CheckCircle2, 
   ArrowRight,
-  Package
+  Package,
+  Loader,
+  AlertCircle,
+  Send
 } from "lucide-react";
 import { Order } from "../types";
 
@@ -29,6 +32,31 @@ export const OrderConfirmationEmailModal: React.FC<OrderConfirmationEmailModalPr
   onClose 
 }) => {
   const { currentUser } = useApp();
+  const [sending, setSending] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
+
+  const handleSendEmail = useCallback(async () => {
+    if (!order || !currentUser?.email) return;
+    setSending(true);
+    setEmailError(null);
+    try {
+      const res = await fetch("/api/send-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "order", order, user: currentUser }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Falha ao enviar email.");
+      }
+      setEmailSent(true);
+    } catch (err: any) {
+      setEmailError(err.message || "Erro ao enviar.");
+    } finally {
+      setSending(false);
+    }
+  }, [order, currentUser]);
 
   if (!isOpen || !order) return null;
 
@@ -213,7 +241,7 @@ export const OrderConfirmationEmailModal: React.FC<OrderConfirmationEmailModalPr
                         )}
                         <div>
                           <p className="font-bold text-slate-900 leading-tight">{it.name}</p>
-                          <p className="text-slate-500 font-mono text-[11px] mt-0.5">Qtd: {it.quantity} • ${it.price.toFixed(2)} cada</p>
+                          <p className="text-slate-500 font-mono text-[11px] mt-0.5">Qtd: {it.quantity} • R${it.price.toFixed(2)} cada</p>
                         </div>
                       </div>
                       <span className="font-mono font-bold text-slate-800 shrink-0">
@@ -228,19 +256,15 @@ export const OrderConfirmationEmailModal: React.FC<OrderConfirmationEmailModalPr
               <div className="bg-slate-50 rounded-lg p-4 border border-slate-200/80 space-y-2.5 text-xs text-slate-600">
                 <div className="flex justify-between">
                   <span>Subtotal da Compra</span>
-                  <span className="font-mono font-bold text-slate-800">${order.subtotal.toFixed(2)}</span>
+                  <span className="font-mono font-bold text-slate-800">R${order.subtotal.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Impostos Estaduais (8.25%)</span>
-                  <span className="font-mono font-bold text-slate-800">${(order.subtotal * 0.0825).toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Custos de Envio</span>
+                  <span>Frete</span>
                   <span className="text-green-600 font-bold uppercase font-mono">GRÁTIS</span>
                 </div>
                 <div className="border-t border-slate-200 pt-2.5 flex justify-between text-slate-900 font-extrabold text-sm">
-                  <span>VALOR TOTAL PAGO</span>
-                  <span className="font-mono text-lg text-primary font-black">${order.grandTotal.toFixed(2)}</span>
+                  <span>TOTAL PAGO</span>
+                  <span className="font-mono text-lg text-primary font-black">R${order.grandTotal.toFixed(2)}</span>
                 </div>
               </div>
 
@@ -271,15 +295,30 @@ export const OrderConfirmationEmailModal: React.FC<OrderConfirmationEmailModalPr
 
         {/* Modal Client Footer buttons */}
         <div className="bg-[#111111] p-4 border-t border-outline-variant/60 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-          <span className="text-outline text-[11px] font-mono text-center sm:text-left flex items-center gap-1">
-            <Inbox className="w-3.5 h-3.5 text-primary" /> Visualizando cópia do e-mail oficial enviado via SMTP.
-          </span>
-          <button 
-            onClick={onClose}
-            className="w-full sm:w-auto px-5 py-2 bg-primary text-on-primary font-bold font-mono text-xs rounded-lg hover:opacity-90 active:scale-97 transition-all cursor-pointer text-center uppercase tracking-wider"
-          >
-            Ok, Fechar Visualização
-          </button>
+          <div className="flex flex-col gap-1">
+            <span className="text-outline text-[11px] font-mono flex items-center gap-1">
+              <Inbox className="w-3.5 h-3.5 text-primary" /> Pré-visualização do email de confirmação.
+            </span>
+            {emailSent && <span className="text-[11px] font-mono text-green-400 flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Email enviado!</span>}
+            {emailError && <span className="text-[11px] font-mono text-red-400 flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" /> {emailError}</span>}
+          </div>
+          <div className="flex gap-2 w-full sm:w-auto">
+            {!emailSent && currentUser?.email && (
+              <button
+                onClick={handleSendEmail}
+                disabled={sending}
+                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2 bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white font-bold font-mono text-xs rounded-lg active:scale-95 transition-all cursor-pointer uppercase tracking-wider"
+              >
+                {sending ? <><Loader className="w-3.5 h-3.5 animate-spin" /> Enviando...</> : <><Send className="w-3.5 h-3.5" /> Enviar Email</>}
+              </button>
+            )}
+            <button 
+              onClick={onClose}
+              className="flex-1 sm:flex-none px-5 py-2 bg-primary text-on-primary font-bold font-mono text-xs rounded-lg hover:opacity-90 active:scale-97 transition-all cursor-pointer text-center uppercase tracking-wider"
+            >
+              Fechar
+            </button>
+          </div>
         </div>
 
       </div>

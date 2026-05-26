@@ -34,7 +34,7 @@ export default defineConfig(() => {
         },
       },
       // Minificação agressiva para produção
-      minify: 'esbuild',
+      minify: 'esbuild' as const,
       // Source maps apenas em dev
       sourcemap: process.env.NODE_ENV === 'development',
       // Target moderno para mobile Chrome/Safari

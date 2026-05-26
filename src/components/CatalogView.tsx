@@ -10,9 +10,10 @@ interface ProductCardProps {
   onSelect: (p: any) => void;
   onAddToCart: (p: any) => void;
   onToast: (msg: string) => void;
+  onCheckout: () => void;
 }
 
-const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast }: ProductCardProps) => {
+const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, onCheckout }: ProductCardProps) => {
   const [activeIdx, setActiveIdx] = useState(0);
   const hoverTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const allImages = useMemo(() => [product.image, ...(product.gallery || [])].filter(Boolean), [product.image, product.gallery]);
@@ -34,10 +35,15 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast }:
   useEffect(() => () => { if (hoverTimerRef.current) clearInterval(hoverTimerRef.current); }, []);
 
   const handleTapImage = useCallback((e: React.MouseEvent) => {
-    if (allImages.length <= 1) return;
     e.stopPropagation();
-    setActiveIdx(prev => (prev + 1) % allImages.length);
-  }, [allImages.length]);
+    // Em mobile (tela pequena), cicla imagens; em desktop, vai para detalhes
+    if (window.innerWidth < 768) {
+      if (allImages.length <= 1) return;
+      setActiveIdx(prev => (prev + 1) % allImages.length);
+    } else {
+      onSelect(product);
+    }
+  }, [allImages.length, product, onSelect]);
 
   if (viewMode === "list") {
     return (
@@ -125,7 +131,7 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast }:
           {/* Overlay de ações — só desktop */}
           <div className="hidden sm:flex absolute inset-x-0 bottom-0 flex-col gap-1.5 p-2.5 opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-300 z-20 bg-gradient-to-t from-black/80 via-black/40 to-transparent pt-8">
             <button
-              onClick={(e) => { e.stopPropagation(); onAddToCart(product); onToast(`🛒 ${product.name} adicionado ao carrinho!`); }}
+              onClick={(e) => { e.stopPropagation(); onAddToCart(product); onCheckout(); onToast(`🛒 ${product.name} adicionado! Redirecionando para checkout...`); }}
               className="w-full py-2 bg-primary text-on-primary rounded-lg text-[10px] font-black font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95 transition-all shadow-lg"
             >
               <ShoppingCart className="w-3.5 h-3.5 shrink-0" /> Compre Agora
@@ -172,7 +178,8 @@ export const CatalogView: React.FC = () => {
     searchQuery, setSearchQuery,
     priceRange, setPriceRange,
     manufacturers, toggleManufacturer,
-    resetFilters, activeFilterCount
+    resetFilters, activeFilterCount,
+    setView
   } = useApp();
 
   const [sortOption, setSortOption] = useState("Featured");
@@ -221,6 +228,7 @@ export const CatalogView: React.FC = () => {
   }, []);
 
   const handleAddToCart = useCallback((p: any) => addToCart(p, 1), [addToCart]);
+  const handleCheckout = useCallback(() => setView("cart"), [setView]);
 
   // Contagens por categoria memoizadas
   const categoryCounts = useMemo(() =>
@@ -402,6 +410,7 @@ export const CatalogView: React.FC = () => {
                   onSelect={selectProduct}
                   onAddToCart={handleAddToCart}
                   onToast={triggerAddedToast}
+                  onCheckout={handleCheckout}
                 />
               ))}
             </div>
@@ -415,6 +424,7 @@ export const CatalogView: React.FC = () => {
                   onSelect={selectProduct}
                   onAddToCart={handleAddToCart}
                   onToast={triggerAddedToast}
+                  onCheckout={handleCheckout}
                 />
               ))}
             </div>

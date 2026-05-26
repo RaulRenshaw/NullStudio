@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useApp, parseAddress } from "../context";
-import { Trash2, Plus, Minus, Tag, ShieldCheck, Ticket, Gift, ArrowLeft, Loader2 } from "lucide-react";
+import { Trash2, Plus, Minus, Tag, ShieldCheck, Ticket, Gift, ArrowLeft, Loader2, AlertCircle } from "lucide-react";
 
 export const CartView: React.FC = () => {
   const {
@@ -10,16 +10,18 @@ export const CartView: React.FC = () => {
     setView,
     setCategoryFilter,
     currentUser,
+    setIsProfileOpen,
     setShowCheckoutModal
   } = useApp();
 
   const [promoInput, setPromoInput] = useState("");
   const [activePromo, setActivePromo] = useState<string | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
-  
+
   // Stripe integration loading state
   const [checkingOut, setCheckingOut] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   // Subtotal calculations
   const subtotal = cart.reduce((acc, item) => acc + (item.product.price * item.quantity), 0);
@@ -34,9 +36,8 @@ export const CartView: React.FC = () => {
   const baseDiscount = activePromo ? (PROMO_CODES[activePromo] || 0) : 0;
   const discountAmt = activePromo === "PRO10" ? (subtotal * 0.1) : baseDiscount;
 
-  const estimatedTax = (subtotal - discountAmt) * 0.0825; // Imposto estadual (8.25%)
-  const estimatedShipping = subtotal > 500 ? 0 : 25.00; // Frete grátis para compras > $500
-  const finalTotal = Math.max(0, subtotal - discountAmt + estimatedTax + estimatedShipping);
+  const estimatedShipping = subtotal > 500 ? 0 : 25.00; // Frete grátis para compras > R$500
+  const finalTotal = Math.max(0, subtotal - discountAmt + estimatedShipping);
 
   const handleApplyPromo = (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,14 +59,17 @@ export const CartView: React.FC = () => {
 
   // Stripe Checkout Action handler
   const handleStripeCheckout = async () => {
+    setValidationError(null);
+
     if (!currentUser) {
-      setShowCheckoutModal(true);
+      setValidationError("Você precisa estar logado para fazer a compra. Faça login ou cadastre-se.");
       return;
     }
 
     const parsed = parseAddress(currentUser.address);
     if (!currentUser.phone || !parsed.cep || !parsed.rua || !parsed.numero) {
-      setShowCheckoutModal(true);
+      setValidationError("Seus dados de entrega estão incompletos. Abra seu perfil para completar as informações necessárias.");
+      setIsProfileOpen(true);
       return;
     }
 
@@ -82,7 +86,14 @@ export const CartView: React.FC = () => {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          items: cart,
+          items: cart.map(item => {
+            // Rateia o desconto proporcionalmente sobre cada item e envia o preco unitario com desconto
+            const itemSubtotal = item.product.price * item.quantity;
+            const ratio = subtotal > 0 ? itemSubtotal / subtotal : 1;
+            const itemDiscount = discountAmt * ratio;
+            const discountedUnitPrice = Math.max(0, (itemSubtotal - itemDiscount) / item.quantity);
+            return { ...item, discountedUnitPrice };
+          }),
           successUrl,
           cancelUrl
         })
@@ -94,7 +105,19 @@ export const CartView: React.FC = () => {
       }
 
       const data = await response.json();
-      
+
+      // Save pending order info to localStorage so that it can be retrieved and finalized on successful redirect
+      const pendingOrder = {
+        items: cart,
+        subtotal: subtotal,
+        grandTotal: finalTotal,
+        userId: currentUser?.id,
+        user_id: currentUser?.id,
+        userEmail: currentUser?.email,
+        user_email: currentUser?.email
+      };
+      localStorage.setItem("stripe_pending_order", JSON.stringify(pendingOrder));
+
       // Redirect dynamically either to Stripe real checkout page or simulated portal url
       if (data.url) {
         window.location.href = data.url;
@@ -110,9 +133,9 @@ export const CartView: React.FC = () => {
 
   return (
     <div className="bg-background text-on-surface select-none py-10 max-w-7xl mx-auto px-4 md:px-8 leading-relaxed">
-      
+
       <div className="flex items-center gap-2 mb-8">
-        <button 
+        <button
           onClick={() => setView("home")}
           className="p-1 px-3 hover:bg-surface-container-high rounded-lg text-outline hover:text-primary border border-outline-variant font-mono text-xs flex items-center gap-1 cursor-pointer transition-colors"
         >
@@ -129,7 +152,7 @@ export const CartView: React.FC = () => {
           <p className="font-body-md text-sm text-on-surface-variant max-w-sm mx-auto">
             A revisão de componentes de alta fidelidade começará assim que você adicionar ótimos hardwares a sua montagem.
           </p>
-          <button 
+          <button
             onClick={() => { setCategoryFilter(null); setView("catalog"); }}
             className="px-6 py-3 bg-primary text-on-primary border border-transparent font-bold text-xs rounded-lg hover:bg-opacity-95 font-mono uppercase tracking-wider transition-all cursor-pointer"
           >
@@ -138,20 +161,20 @@ export const CartView: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          
+
           {/* List do carrinho */}
           <div className="lg:col-span-2 space-y-4">
             {cart.map(item => (
-              <div 
+              <div
                 key={item.product.id}
                 className="bg-surface-container border border-outline-variant p-5 rounded-lg flex flex-col sm:flex-row items-start sm:items-center gap-5 justify-between transition-colors hover:border-outline"
               >
                 {/* Meta e Foto */}
                 <div className="flex gap-4 items-center">
                   <div className="w-20 h-20 bg-[#131212] rounded-lg overflow-hidden shrink-0 border border-outline-variant/30 flex items-center justify-center p-1">
-                    <img 
-                      alt={item.product.name} 
-                      className="max-w-full max-h-full object-contain" 
+                    <img
+                      alt={item.product.name}
+                      className="max-w-full max-h-full object-contain"
                       src={item.product.image}
                     />
                   </div>
@@ -168,14 +191,14 @@ export const CartView: React.FC = () => {
                 {/* Controles de Quantidade */}
                 <div className="flex items-center justify-between w-full sm:w-auto gap-8 border-t sm:border-t-0 border-outline-variant pt-3 sm:pt-0">
                   <div className="flex items-center gap-3">
-                    <button 
+                    <button
                       onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
                       className="p-1.5 rounded bg-surface-container-high border border-outline-variant hover:border-primary text-on-surface transition-all cursor-pointer"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
                     <span className="font-mono text-sm font-bold min-w-[20px] text-center">{item.quantity}</span>
-                    <button 
+                    <button
                       onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
                       className="p-1.5 rounded bg-surface-container-high border border-outline-variant hover:border-primary text-on-surface transition-all cursor-pointer"
                     >
@@ -188,7 +211,7 @@ export const CartView: React.FC = () => {
                     <span className="font-bold text-base font-mono text-primary">R${(item.product.price * item.quantity).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
                   </div>
 
-                  <button 
+                  <button
                     onClick={() => removeFromCart(item.product.id)}
                     className="p-2 text-outline hover:text-error transition-colors cursor-pointer rounded-lg hover:bg-error-container/10"
                     title="Excluir item"
@@ -217,7 +240,7 @@ export const CartView: React.FC = () => {
                         Cupom <span className="font-bold text-primary">{activePromo}</span> ativo
                       </div>
                     </div>
-                    <button 
+                    <button
                       onClick={handleRemovePromo}
                       className="text-[10px] font-mono text-error font-bold hover:underline cursor-pointer"
                     >
@@ -226,14 +249,14 @@ export const CartView: React.FC = () => {
                   </div>
                 ) : (
                   <form onSubmit={handleApplyPromo} className="flex gap-2">
-                    <input 
+                    <input
                       type="text"
                       placeholder="Ex: ELECTRO, PRO10"
                       value={promoInput}
                       onChange={(e) => setPromoInput(e.target.value)}
                       className="bg-surface border border-outline-variant text-[13px] text-on-surface uppercase rounded-lg px-3 py-1.5 font-mono focus:outline-none focus:border-primary w-full placeholder:text-outline"
                     />
-                    <button 
+                    <button
                       type="submit"
                       className="px-4 py-2 bg-primary text-on-primary font-mono text-xs font-bold rounded-lg hover:opacity-90 transition-all cursor-pointer"
                     >
@@ -282,10 +305,7 @@ export const CartView: React.FC = () => {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-on-surface-variant font-medium">Impostos Governamentais (8.25%)</span>
-                  <span className="font-mono">R${estimatedTax.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
-                </div>
+
 
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-on-surface-variant font-medium">Envio Express / Sedex</span>
@@ -305,6 +325,12 @@ export const CartView: React.FC = () => {
               </div>
 
               {/* Feedbacks de redirecionamento ou API */}
+              {validationError && (
+                <div className="bg-yellow-500/10 border border-yellow-500/30 p-3 rounded-lg text-xs font-mono text-yellow-400 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{validationError}</span>
+                </div>
+              )}
               {apiError && (
                 <div className="bg-red-500/10 border border-red-500/30 p-3 rounded-lg text-xs font-mono text-red-400">
                   {apiError}
@@ -312,7 +338,7 @@ export const CartView: React.FC = () => {
               )}
 
               {/* Trigger principal para o checkout do Stripe */}
-              <button 
+              <button
                 onClick={handleStripeCheckout}
                 disabled={checkingOut}
                 className="w-full py-3.5 bg-primary disabled:opacity-70 text-on-primary font-bold rounded-lg cursor-pointer hover:opacity-90 active:scale-95 transition-all text-xs font-mono tracking-wider uppercase text-center flex items-center justify-center gap-2 font-black shadow-lg shadow-primary/20"
@@ -325,6 +351,14 @@ export const CartView: React.FC = () => {
                 ) : (
                   "FINALIZAR COMPRA NO STRIPE"
                 )}
+              </button>
+
+              <button 
+                type="button"
+                onClick={() => setShowCheckoutModal(true)}
+                className="w-full py-2.5 bg-white/5 border border-outline-variant hover:bg-white/10 text-xs font-mono font-bold text-white uppercase rounded-lg transition-all text-center cursor-pointer flex items-center justify-center gap-2"
+              >
+                ⚙️ REALIZAR CHECKOUT LOCAL (SEM RELOAD)
               </button>
 
               <div className="flex items-center gap-2 bg-surface p-3 rounded-lg border border-outline-variant text-[11px] text-outline leading-tight font-mono">

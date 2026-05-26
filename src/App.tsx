@@ -28,7 +28,6 @@ const ProductDetailsView = lazy(() => import("./components/ProductDetailsView").
 const AdminView = lazy(() => import("./components/AdminView").then(m => ({ default: m.AdminView })));
 const AuthView = lazy(() => import("./components/AuthView").then(m => ({ default: m.AuthView })));
 const OrdersHistoryView = lazy(() => import("./components/OrdersHistoryView").then(m => ({ default: m.OrdersHistoryView })));
-const CheckoutModal = lazy(() => import("./components/CheckoutModal").then(m => ({ default: m.CheckoutModal })));
 const OrderConfirmationEmailModal = lazy(() => import("./components/OrderConfirmationEmailModal").then(m => ({ default: m.OrderConfirmationEmailModal })));
 
 // ─── Skeleton de loading para transições de rota ──────────────────────────────
@@ -50,11 +49,10 @@ interface ToastProps {
 const Toast = memo(({ message, onClose }: ToastProps) => {
   if (!message) return null;
   return (
-    <div className={`fixed top-4 right-4 z-[200] max-w-md p-4 rounded-xl border shadow-2xl animate-shake flex items-start gap-3 backdrop-blur-md ${
-      message.type === "success"
+    <div className={`fixed top-4 right-4 z-[200] max-w-md p-4 rounded-xl border shadow-2xl animate-shake flex items-start gap-3 backdrop-blur-md ${message.type === "success"
         ? "bg-green-950/90 border-green-500/30 text-green-200"
         : "bg-surface-container border-outline-variant/55 text-on-surface"
-    }`}>
+      }`}>
       {message.type === "success" ? (
         <CheckCircle2 className="w-5 h-5 text-green-400 shrink-0 mt-0.5" />
       ) : (
@@ -122,11 +120,11 @@ const Footer = memo(() => (
     <div className="max-w-7xl mx-auto px-6 md:px-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-center text-outline">
       <span>© 2026 VOID Technology Store. Todos os direitos de blueprint intelectual reservados.</span>
       <div className="flex gap-4 font-sans text-xs">
-        <a href="#privacy" className="hover:text-primary transition-colors">Normas de Privacidade</a>
+        <button onClick={() => window.dispatchEvent(new CustomEvent("voidnav", { detail: "privacy" }))} className="hover:text-primary transition-colors cursor-pointer bg-transparent border-none p-0 font-sans text-xs text-outline">Normas de Privacidade</button>
         <span>•</span>
-        <a href="#terms" className="hover:text-primary transition-colors">Termos de Uso</a>
+        <button onClick={() => window.dispatchEvent(new CustomEvent("voidnav", { detail: "terms" }))} className="hover:text-primary transition-colors cursor-pointer bg-transparent border-none p-0 font-sans text-xs text-outline">Termos de Uso</button>
         <span>•</span>
-        <a href="#support" className="hover:text-primary transition-colors">Suporte Técnico</a>
+        <button onClick={() => window.dispatchEvent(new CustomEvent("voidnav", { detail: "support-page" }))} className="hover:text-primary transition-colors cursor-pointer bg-transparent border-none p-0 font-sans text-xs text-outline">Suporte Técnico</button>
       </div>
     </div>
   </footer>
@@ -145,12 +143,12 @@ const AppContent: React.FC = () => {
     isProfileOpen,
     setIsProfileOpen,
     isSupabaseConnected,
-    showCheckoutModal,
   } = useApp();
 
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "info"; text: string } | null>(null);
   const [emailModalOrder, setEmailModalOrder] = useState<Order | null>(null);
   const stripeOrderCreated = useRef(false);
+  const paymentSuccess = useRef(false);
 
   // Toast close handler memoizado
   const handleToastClose = useCallback(() => setToastMessage(null), []);
@@ -162,24 +160,45 @@ const AppContent: React.FC = () => {
     const status = params.get("payment");
     if (!status) return;
     window.history.replaceState({}, document.title, window.location.pathname);
-    if (status === "cancel") {
+    if (status === "success") {
+      paymentSuccess.current = true;
+    } else if (status === "cancel") {
       setToastMessage({ type: "info", text: "Checkout cancelado. Seus itens continuam no carrinho." });
       localStorage.removeItem("stripe_pending_order");
     }
   }, []);
 
-  // Passo 2: Processa pedido pendente após Supabase estar pronto
+  // Passo 2: Processa pedido pendente após Supabase estar pronto E usuário disponível
   useEffect(() => {
-    if (stripeOrderCreated.current) return;
-    const raw = localStorage.getItem("stripe_pending_order");
-    if (!raw || !isSupabaseConnected) return;
+    if (!paymentSuccess.current || stripeOrderCreated.current) return;
+    if (!isSupabaseConnected) return;
 
-    let pending: any;
-    try { pending = JSON.parse(raw); } catch (e) {
-      console.error("Erro ao parsear pedido pendente:", e);
+    const raw = localStorage.getItem("stripe_pending_order");
+    if (!raw) return;
+
+    // Recupera o usuário: prioriza estado do React, cai no localStorage como fallback
+    const activeUser = currentUser ?? (() => {
+      try {
+        const cached = localStorage.getItem("electro_current_user");
+        return cached ? JSON.parse(cached) : null;
+      } catch { return null; }
+    })();
+
+    // Se não tiver usuário ainda, aguarda o próximo render (currentUser vai popular)
+    // mas limita a espera: se pending tiver userId salvo, usa ele sem esperar
+    const pending = (() => {
+      try { return JSON.parse(raw); } catch { return null; }
+    })();
+    if (!pending) {
       localStorage.removeItem("stripe_pending_order");
       return;
     }
+
+    const resolvedUserId = activeUser?.id || pending.userId || pending.user_id;
+    const resolvedEmail = activeUser?.email || pending.userEmail || pending.user_email;
+
+    // Aguarda até ter algum identificador válido (máx 1 ciclo de retry via currentUser)
+    if (!resolvedUserId && !resolvedEmail) return;
 
     try {
       stripeOrderCreated.current = true;
@@ -202,10 +221,10 @@ const AppContent: React.FC = () => {
         grandTotal: Number(grandTotal) || 0,
         grand_total: Number(grandTotal) || 0,
         status: "Confirmado",
-        userId: currentUser?.id || pending.userId || undefined,
-        user_id: currentUser?.id || pending.userId || undefined,
-        userEmail: currentUser?.email || pending.userEmail || undefined,
-        user_email: currentUser?.email || pending.userEmail || undefined,
+        userId: resolvedUserId || undefined,
+        user_id: resolvedUserId || undefined,
+        userEmail: resolvedEmail || undefined,
+        user_email: resolvedEmail || undefined,
       };
 
       addOrder(newOrder);
@@ -225,6 +244,17 @@ const AppContent: React.FC = () => {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   }, [isSupabaseConnected, currentUser, addOrder, clearCart, setView]);
+
+  // Listen to footer navigation events (Footer is memoized outside context)
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const view = (e as CustomEvent).detail;
+      setView(view);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    window.addEventListener("voidnav", handler);
+    return () => window.removeEventListener("voidnav", handler);
+  }, [setView]);
 
   // Auto-clear toast
   useEffect(() => {
@@ -255,10 +285,10 @@ const AppContent: React.FC = () => {
       <div>
         <Toast message={toastMessage} onClose={handleToastClose} />
         <Header />
-        
+
         {/* Responsive Slide Out Profile Drawer rendered at root level to bypass header CSS backdrop stacking context */}
         <ProfileDrawer isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
-        
+
         {/* Tela de exibição principal */}
         <main className="relative">
           {/* Suspense para transições de rota suaves */}
@@ -271,9 +301,6 @@ const AppContent: React.FC = () => {
       <Footer />
 
       {/* Modais carregados lazy — apenas quando necessários */}
-      <Suspense fallback={null}>
-        {showCheckoutModal && <CheckoutModal />}
-      </Suspense>
       <Suspense fallback={null}>
         {emailModalOrder !== null && (
           <OrderConfirmationEmailModal

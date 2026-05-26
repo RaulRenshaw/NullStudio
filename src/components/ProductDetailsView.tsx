@@ -1,6 +1,84 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useApp } from "../context";
-import { Star, ShoppingCart, ShieldCheck, Heart, ArrowLeft, Layers, ChevronDown, ChevronUp, ZoomIn } from "lucide-react";
+import { Star, ShoppingCart, ShieldCheck, Heart, ArrowLeft, Layers, ChevronDown, ChevronUp, ZoomIn, ArrowRight } from "lucide-react";
+
+// ─── RelatedProductCard com carousel automático ────────────────────────────────
+interface RelatedProductCardProps {
+  product: any;
+  idx: number;
+  onSelect: (p: any) => void;
+}
+
+const RelatedProductCard: React.FC<RelatedProductCardProps> = ({ product, idx, onSelect }) => {
+  const images = [product.image, ...(product.gallery || [])].filter(Boolean);
+  const [activeImg, setActiveImg] = useState(0);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const startCycle = useCallback(() => {
+    if (images.length <= 1) return;
+    let i = 0;
+    timerRef.current = setInterval(() => {
+      i = (i + 1) % images.length;
+      setActiveImg(i);
+    }, 3000);
+  }, [images.length]);
+
+  const stopCycle = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    setActiveImg(0);
+  }, []);
+
+  useEffect(() => () => { if (timerRef.current) clearInterval(timerRef.current); }, []);
+
+  const prevImg = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (timerRef.current) clearInterval(timerRef.current);
+    setActiveImg(prev => (prev - 1 + images.length) % images.length);
+  };
+
+  const nextImg = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (timerRef.current) clearInterval(timerRef.current);
+    setActiveImg(prev => (prev + 1) % images.length);
+  };
+
+  return (
+    <div
+      onClick={() => onSelect(product)}
+      onMouseEnter={startCycle}
+      onMouseLeave={stopCycle}
+      className="bg-surface border border-outline-variant/60 rounded-xl overflow-hidden cursor-pointer group hover:border-primary transition-all flex flex-col justify-between"
+    >
+      <div className="aspect-square bg-surface-container p-4 rounded-lg overflow-hidden relative flex items-center justify-center bg-[#131212]">
+        <img src={images[activeImg] || product.image} alt={product.name} className="max-w-full max-h-full object-contain group-hover:scale-103 transition-transform duration-300" />
+        
+        {/* Setas — sempre visíveis no mobile, hover no desktop */}
+        {images.length > 1 && (
+          <>
+            <button
+              onClick={prevImg}
+              className="absolute left-1 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-black/75 border border-white/10 text-white text-sm flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 hover:bg-black transition-all duration-200 z-20"
+            >‹</button>
+            <button
+              onClick={nextImg}
+              className="absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-black/75 border border-white/10 text-white text-sm flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 hover:bg-black transition-all duration-200 z-20"
+            >›</button>
+          </>
+        )}
+      </div>
+      <div className="p-4 space-y-2">
+        <h4 className="font-bold text-sm text-on-surface group-hover:text-primary transition-colors line-clamp-2 leading-tight">{product.name}</h4>
+        <p className="text-xs text-primary font-mono font-bold">R${product.price.toFixed(2).replace(".", ",")}</p>
+        <button
+          onClick={(e) => { e.stopPropagation(); onSelect(product); }}
+          className="w-full px-3 py-2 bg-primary/20 text-primary border border-primary/50 text-[10px] font-bold font-mono rounded-lg hover:bg-primary/30 transition-all flex items-center justify-center gap-1"
+        >
+          <ArrowRight className="w-3 h-3" /> VER PRODUTO
+        </button>
+      </div>
+    </div>
+  );
+};
 
 export const ProductDetailsView: React.FC = () => {
   const {
@@ -336,27 +414,15 @@ export const ProductDetailsView: React.FC = () => {
           </section>
         )}"
 
-      {/* === Related products === */}
+      {/* === Related products with carousel === */}
       {relatedProducts.length > 0 && (
         <section className="border-t border-outline-variant pt-12">
           <span className="font-mono text-xs text-outline block mb-1 uppercase tracking-widest">Acompanhamentos recomendados</span>
           <h2 className="font-headline text-xl font-bold mb-8 uppercase text-white tracking-tight">Outros Modelos Relevantes</h2>
 
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-4">
-            {relatedProducts.map(rel => (
-              <div
-                key={rel.id}
-                onClick={() => selectProduct(rel)}
-                className="bg-surface border border-outline-variant/60 rounded-xl p-4 cursor-pointer group hover:border-primary transition-all flex flex-col justify-between"
-              >
-                <div className="aspect-square bg-surface-container p-4 rounded-lg overflow-hidden mb-3 relative flex items-center justify-center bg-[#131212]">
-                  <img src={rel.image} alt={rel.name} className="max-w-full max-h-full object-contain group-hover:scale-103 transition-transform duration-300" />
-                </div>
-                <div className="space-y-1">
-                  <h4 className="font-bold text-sm text-on-surface group-hover:text-primary transition-colors line-clamp-2 leading-tight">{rel.name}</h4>
-                  <p className="text-xs text-primary font-mono font-bold">R${rel.price.toFixed(2).replace(".", ",")}</p>
-                </div>
-              </div>
+            {relatedProducts.map((rel, idx) => (
+              <RelatedProductCard key={rel.id} product={rel} idx={idx} onSelect={selectProduct} />
             ))}
           </div>
         </section>

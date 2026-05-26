@@ -22,7 +22,30 @@ export const AdminView: React.FC = () => {
     isSupabaseConnected
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<"products" | "categories" | "orders" | "carousel">("products");
+  const [activeTab, setActiveTab] = useState<"products" | "categories" | "orders" | "carousel" | "settings">("products");
+  const [supportEmail, setSupportEmail] = React.useState("");
+  const [supportEmailInput, setSupportEmailInput] = React.useState("");
+  const [settingsMsg, setSettingsMsg] = React.useState<{type:"success"|"error";text:string}|null>(null);
+  const [loadingEmail, setLoadingEmail] = React.useState(false);
+
+  // Load support email on mount
+  React.useEffect(() => {
+    fetch("/api/send-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "get-support-email" }) })
+      .then(r => r.json()).then(d => { if (d.supportEmail) { setSupportEmail(d.supportEmail); setSupportEmailInput(d.supportEmail); } }).catch(() => {});
+  }, []);
+
+  const handleSaveSupportEmail = async () => {
+    if (!supportEmailInput.trim() || !supportEmailInput.includes("@")) { setSettingsMsg({ type: "error", text: "Insira um email valido." }); return; }
+    setLoadingEmail(true); setSettingsMsg(null);
+    try {
+      const res = await fetch("/api/send-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "set-support-email", email: supportEmailInput.trim() }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Falha.");
+      setSupportEmail(data.supportEmail);
+      setSettingsMsg({ type: "success", text: "Email atualizado: " + data.supportEmail });
+    } catch (err: any) { setSettingsMsg({ type: "error", text: err.message || "Erro." }); }
+    finally { setLoadingEmail(false); }
+  };
 
   // Hero Carousel State
   const [slide1, setSlide1] = useState(heroProductsIds[0] || "");
@@ -354,6 +377,14 @@ export const AdminView: React.FC = () => {
         >
           <Sparkles className="w-4 h-4" /> HERÓIS CARROSSEL (3)
         </button>
+          <button
+          onClick={() => { setActiveTab("settings"); }}
+            className={
+            "border-b-2 px-4 py-3 text-xs font-mono font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 " +
+            (activeTab === "settings" ? "text-primary border-primary bg-primary/5" : "text-outline border-transparent hover:text-on-surface")
+          }>
+          <Settings className="w-4 h-4" /> CONFIGURACOES
+          </button>
       </div>
 
       {/* PRODUCT SUB-CONSOLE (CRUD) */}
@@ -893,6 +924,52 @@ export const AdminView: React.FC = () => {
         </div>
       )}
 
+
+      {/* CONFIGURACOES */}
+      {activeTab === "settings" && (
+        <div className="space-y-6 max-w-xl mx-auto leading-relaxed">
+          <div className="border border-outline-variant bg-surface-container rounded-xl overflow-hidden shadow-2xl">
+            <div className="p-5 bg-surface-container-high border-b border-outline-variant flex flex-col gap-1 text-left">
+              <h3 className="font-mono text-xs text-primary font-bold uppercase tracking-wider flex items-center gap-1.5">
+                <Mail className="w-4 h-4 text-primary" /> Email de Destino do Suporte
+              </h3>
+              <p className="text-[11px] text-outline font-mono">
+                Mensagens enviadas pelo formulario de suporte chegam neste email.
+              </p>
+            </div>
+            <div className="p-5 sm:p-6 space-y-4 text-left">
+              <div className="p-3 bg-surface-container-low border border-outline-variant/30 rounded-lg">
+                <p className="text-[11px] font-mono text-outline">Email atual: <strong className="text-white">{supportEmail || "nao configurado"}</strong></p>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-mono text-outline block font-bold uppercase tracking-wide">Novo email *</label>
+                <input
+                  type="email"
+                  value={supportEmailInput}
+                  onChange={e => setSupportEmailInput(e.target.value)}
+                  placeholder="admin@voidstore.com"
+                  className="w-full bg-surface-container-low border border-outline-variant/85 rounded-lg p-3 text-sm text-white font-mono focus:outline-none focus:border-primary transition-colors placeholder:text-outline/40"
+                />
+              </div>
+              {settingsMsg && (
+                <div className={"flex items-center gap-2 p-3 rounded-lg border text-xs font-mono " + (settingsMsg.type === "success" ? "bg-green-500/10 border-green-500/20 text-green-400" : "bg-red-500/10 border-red-500/20 text-red-400")}>
+                  {settingsMsg.type === "success" ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
+                  {settingsMsg.text}
+                </div>
+              )}
+              <div className="pt-3 border-t border-outline-variant/40 flex justify-end">
+                <button
+                  onClick={handleSaveSupportEmail}
+                  disabled={loadingEmail}
+                  className="px-6 py-3 bg-primary text-on-primary font-mono text-xs font-bold rounded-lg cursor-pointer hover:opacity-95 disabled:opacity-50 transition-all uppercase tracking-wide flex items-center gap-2"
+                >
+                  <Save className="w-4 h-4" /> {loadingEmail ? "Salvando..." : "SALVAR EMAIL"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

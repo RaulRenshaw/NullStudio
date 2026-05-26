@@ -179,9 +179,10 @@ export const supabaseDb = {
   async fetchUsers(): Promise<DBUser[] | null> {
     if (!supabase) return null;
     try {
+      // Nunca selecionar a coluna password — ela não deve trafegar para o cliente
       const { data, error } = await supabase
         .from("users")
-        .select("id, name, email, role, status, avatar, phone, address, password")
+        .select("id, name, email, role, status, avatar, phone, address")
         .order("role", { ascending: false });
       if (error) throw error;
       return data as DBUser[];
@@ -194,6 +195,7 @@ export const supabaseDb = {
   async upsertUser(user: DBUser): Promise<boolean> {
     if (!supabase) return false;
     try {
+      // Nunca persistir password em texto puro — autenticação é gerenciada pelo Supabase Auth
       const { error } = await supabase
         .from("users")
         .upsert({
@@ -203,7 +205,8 @@ export const supabaseDb = {
           role: user.role,
           status: user.status,
           avatar: user.avatar || "",
-          password: user.password || "" // we save password field
+          phone: user.phone || "",
+          address: user.address || "",
         });
       if (error) throw error;
       return true;
@@ -234,20 +237,22 @@ export const supabaseDb = {
     try {
       const { data, error } = await supabase
         .from("orders")
-        .select("id, date, items, subtotal, grand_total, status, user_id, user_email")
+        .select("id, display_id, date, items, subtotal, grand_total, status, user_id, user_email")
         .order("date", { ascending: false });
       if (error) throw error;
       return data.map((item: any) => ({
         id: item.id,
+        displayId: item.display_id || item.id, // fallback para pedidos antigos sem displayId
         date: item.date,
         items: typeof item.items === "string" ? JSON.parse(item.items) : (item.items || []),
         subtotal: Number(item.subtotal),
-        grandTotal: Number(item.grandTotal !== undefined ? item.grandTotal : (item.grand_total || item.subtotal)),
+        grandTotal: Number(item.grand_total ?? item.subtotal),
+        grand_total: Number(item.grand_total ?? item.subtotal),
         status: item.status,
-        userId: item.userId !== undefined ? item.userId : (item.user_id || undefined),
-        userEmail: item.userEmail !== undefined ? item.userEmail : (item.user_email || undefined),
-        stripeSessionId: item.stripeSessionId !== undefined ? item.stripeSessionId : (item.stripe_session_id || undefined),
-        paymentIntentId: item.paymentIntentId !== undefined ? item.paymentIntentId : (item.payment_intent_id || undefined),
+        userId: item.user_id || undefined,
+        user_id: item.user_id || undefined,
+        userEmail: item.user_email || undefined,
+        user_email: item.user_email || undefined,
       })) as Order[];
     } catch (err) {
       console.warn("Supabase orders fetch failed (orders table may not exist yet, running locally):", err);
@@ -257,110 +262,47 @@ export const supabaseDb = {
 
   async upsertOrder(order: Order): Promise<boolean> {
     if (!supabase) return false;
-    
-    // Attempt 1: Modern/Full camelCase with raw JSON items
+
+    // Attempt 1: snake_case com JSON items (schema real da tabela)
     try {
       const { error } = await supabase
         .from("orders")
         .upsert({
           id: order.id,
+          display_id: order.displayId,
           date: order.date,
           items: order.items,
           subtotal: order.subtotal,
-          grandTotal: order.grandTotal,
+          grand_total: order.grandTotal ?? order.subtotal,
           status: order.status,
-          userId: order.userId || null,
-          userEmail: order.userEmail || null,
-          stripeSessionId: order.stripeSessionId || null,
-          paymentIntentId: order.paymentIntentId || null,
+          user_id: order.userId || order.user_id || null,
+          user_email: order.userEmail || order.user_email || null,
         });
       if (!error) return true;
-      console.warn("Supabase upsert order Attempt 1 (camelCase raw) failed:", error);
+      console.warn("Supabase upsert order Attempt 1 (snake_case) failed:", error);
     } catch (e) {
       console.warn("Supabase upsert order Attempt 1 crashed:", e);
     }
 
-    // Attempt 2: Standard snake_case with raw JSON items
+    // Attempt 2: snake_case com items serializado como texto
     try {
       const { error } = await supabase
         .from("orders")
         .upsert({
           id: order.id,
+          display_id: order.displayId,
           date: order.date,
-          items: order.items,
+          items: JSON.stringify(order.items),
           subtotal: order.subtotal,
-          grand_total: order.grandTotal,
+          grand_total: order.grandTotal ?? order.subtotal,
           status: order.status,
-          user_id: order.userId || null,
-          user_email: order.userEmail || null,
-          stripe_session_id: order.stripeSessionId || null,
-          payment_intent_id: order.paymentIntentId || null,
+          user_id: order.userId || order.user_id || null,
+          user_email: order.userEmail || order.user_email || null,
         });
       if (!error) return true;
-      console.warn("Supabase upsert order Attempt 2 (snake_case raw) failed:", error);
+      console.warn("Supabase upsert order Attempt 2 (snake_case text items) failed:", error);
     } catch (e) {
       console.warn("Supabase upsert order Attempt 2 crashed:", e);
-    }
-
-    // Attempt 3: camelCase with serialized text items
-    try {
-      const { error } = await supabase
-        .from("orders")
-        .upsert({
-          id: order.id,
-          date: order.date,
-          items: JSON.stringify(order.items),
-          subtotal: order.subtotal,
-          grandTotal: order.grandTotal,
-          status: order.status,
-          userId: order.userId || null,
-          userEmail: order.userEmail || null,
-          stripeSessionId: order.stripeSessionId || null,
-          paymentIntentId: order.paymentIntentId || null,
-        });
-      if (!error) return true;
-      console.warn("Supabase upsert order Attempt 3 (camelCase text items) failed:", error);
-    } catch (e) {
-      console.warn("Supabase upsert order Attempt 3 crashed:", e);
-    }
-
-    // Attempt 4: snake_case with serialized text items
-    try {
-      const { error } = await supabase
-        .from("orders")
-        .upsert({
-          id: order.id,
-          date: order.date,
-          items: JSON.stringify(order.items),
-          subtotal: order.subtotal,
-          grand_total: order.grandTotal,
-          status: order.status,
-          user_id: order.userId || null,
-          user_email: order.userEmail || null,
-          stripe_session_id: order.stripeSessionId || null,
-          payment_intent_id: order.paymentIntentId || null,
-        });
-      if (!error) return true;
-      console.warn("Supabase upsert order Attempt 4 (snake_case text items) failed:", error);
-    } catch (e) {
-      console.warn("Supabase upsert order Attempt 4 crashed:", e);
-    }
-
-    // Attempt 5: Minimal payload to avoid schema dependency altogether
-    try {
-      const { error } = await supabase
-        .from("orders")
-        .upsert({
-          id: order.id,
-          date: order.date,
-          items: order.items,
-          subtotal: order.subtotal,
-          status: order.status,
-        });
-      if (!error) return true;
-      console.warn("Supabase upsert order Attempt 5 (minimal raw items) failed:", error);
-    } catch (e) {
-      console.warn("Supabase upsert order Attempt 5 crashed:", e);
     }
 
     console.error("========================================= SUPABASE SYNC ERROR =========================================");

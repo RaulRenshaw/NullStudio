@@ -8,19 +8,29 @@ export const OrdersHistoryView: React.FC = () => {
   const [selectedEmailOrder, setSelectedEmailOrder] = React.useState<any | null>(null);
   const [isSyncing, setIsSyncing] = React.useState(false);
 
+  const hasSynced = React.useRef(false);
+
   React.useEffect(() => {
-    const sync = async () => {
+    if (hasSynced.current) return;
+    hasSynced.current = true;
+
+    const syncWithRetry = async (attemptsLeft = 3) => {
       setIsSyncing(true);
       try {
         await reloadOrders();
       } catch (err) {
-        console.warn("Failed to sync orders:", err);
+        console.warn(`Falha ao sincronizar pedidos (tentativas restantes: ${attemptsLeft - 1}):`, err);
+        if (attemptsLeft > 1) {
+          setTimeout(() => syncWithRetry(attemptsLeft - 1), 2000);
+          return;
+        }
       } finally {
         setIsSyncing(false);
       }
     };
-    sync();
-  }, [reloadOrders]);
+
+    syncWithRetry();
+  }, []); // roda uma única vez na montagem
 
   const userOrders = orders.filter(o => {
     if (!currentUser) return false;
@@ -135,7 +145,7 @@ export const OrdersHistoryView: React.FC = () => {
                   <div className="p-4 sm:p-5 bg-surface-container-high border-b border-outline-variant/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                       <span className="font-mono text-xs text-primary font-bold">
-                        IDENTIFICADOR: {order.id}
+                        IDENTIFICADOR: {order.displayId || order.id}
                       </span>
                       <span className="text-outline-variant font-mono text-xs hidden sm:inline">|</span>
                       <span className="flex items-center gap-1.5 text-xs text-outline font-mono">

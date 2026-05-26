@@ -77,7 +77,8 @@ export type OrderStatus =
   | "Despachado";
 
 export interface Order {
-  id: string;
+  id: string;         // UUID — compatível com auth.uid() do RLS no Supabase
+  displayId: string;  // Identificador legível ex: "PED-12345" (só para exibição)
   date: string;
   items: OrderItem[];
   subtotal: number;
