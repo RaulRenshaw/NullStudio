@@ -4,6 +4,7 @@ import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
+import compression from "compression";
 
 dotenv.config();
 
@@ -113,6 +114,7 @@ async function createOrderFromSession(sessionId: string) {
 async function startServer() {
   const app = express();
   const PORT = 3000;
+  app.use(compression());
 
   app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), async (req, res) => {
     try {
