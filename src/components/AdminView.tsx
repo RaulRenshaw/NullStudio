@@ -67,6 +67,7 @@ export const AdminView: React.FC = () => {
   // Form Fields - Products
   const [prodName, setProdName] = useState("");
   const [prodPrice, setProdPrice] = useState(0);
+  const [prodStock, setProdStock] = useState(0);
   const [prodOrigPrice, setProdOrigPrice] = useState(0);
   const [prodCategory, setProdCategory] = useState("");
   const [prodTag, setProdTag] = useState("");
@@ -145,6 +146,7 @@ export const AdminView: React.FC = () => {
       setEditingProduct(product);
       setProdName(product.name);
       setProdPrice(product.price);
+      setProdStock(Math.max(0, Math.floor(Number(product.stock) || 0)));
       setProdOrigPrice(product.originalPrice || 0);
       setProdCategory(product.category);
       setProdTag(product.tag || "");
@@ -166,6 +168,7 @@ export const AdminView: React.FC = () => {
       setEditingProduct(null);
       setProdName("");
       setProdPrice(0);
+      setProdStock(0);
       setProdOrigPrice(0);
       setProdCategory(categories[0]?.name || "Computadores");
       setProdTag("NOVO");
@@ -218,6 +221,7 @@ export const AdminView: React.FC = () => {
     const payload = {
       name: prodName,
       price: Number(prodPrice),
+      stock: Math.max(0, Math.floor(Number(prodStock) || 0)),
       originalPrice: prodOrigPrice > 0 ? Number(prodOrigPrice) : undefined,
       discount: prodOrigPrice > prodPrice ? `-${Math.round((1 - (prodPrice / prodOrigPrice)) * 100)}%` : undefined,
       category: prodCategory,
@@ -443,6 +447,19 @@ export const AdminView: React.FC = () => {
                     step="0.01" 
                     value={prodOrigPrice} 
                     onChange={(e) => setProdOrigPrice(Number(e.target.value))}
+                    className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-mono text-outline block font-bold">ESTOQUE *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    required
+                    value={prodStock}
+                    onChange={(e) => setProdStock(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
                     className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono"
                   />
                 </div>
@@ -979,3 +996,8 @@ export const AdminView: React.FC = () => {
     </div>
   );
 };
+
+
+
+
+

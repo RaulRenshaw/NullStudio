@@ -184,6 +184,7 @@ export const CartView: React.FC = () => {
                       <p className="font-mono text-[11px] text-outline leading-none">{item.product.subtitle}</p>
                     )}
                     <p className="text-xs text-outline font-mono">R${item.product.price.toFixed(2).replace('.', ',')} por unidade</p>
+                    <p className="text-[11px] font-mono text-outline">Estoque: {Math.max(0, Number(item.product.stock) || 0)}</p>
                   </div>
                 </div>
 
@@ -199,6 +200,7 @@ export const CartView: React.FC = () => {
                     <span className="font-mono text-sm font-bold min-w-[20px] text-center">{item.quantity}</span>
                     <button
                       onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                      disabled={item.quantity >= Math.max(0, Number(item.product.stock) || 0)}
                       className="p-1.5 rounded bg-surface-container-high border border-outline-variant hover:border-primary text-on-surface transition-all cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />

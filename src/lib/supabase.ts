@@ -52,11 +52,12 @@ export const supabaseDb = {
     if (!supabase) return null;
     const { data, error } = await supabase
       .from("products")
-      .select("id, name, category, price, original_price, discount, tag, description, subtitle, image, gallery, rating, specs, reviews_count")
+      .select("id, name, category, price, stock, original_price, discount, tag, description, subtitle, image, gallery, rating, specs, reviews_count")
       .order("price", { ascending: false });
     if (error || !data) return null;
     return data.map((item: any) => ({
       ...item,
+      stock: Math.max(0, Number(item.stock) || 0),
       originalPrice: item.original_price ?? item.originalPrice,
       reviewsCount: item.reviews_count ?? item.reviewsCount,
       specs: typeof item.specs === "string" ? JSON.parse(item.specs) : item.specs,
@@ -71,6 +72,7 @@ export const supabaseDb = {
       name: product.name,
       category: product.category,
       price: product.price,
+      stock: Math.max(0, Math.floor(Number(product.stock) || 0)),
       original_price: product.originalPrice,
       discount: product.discount,
       subtitle: product.subtitle,

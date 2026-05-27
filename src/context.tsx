@@ -439,8 +439,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addToCart = useCallback((product: Product, quantity = 1) => {
     setCart(prev => {
       const existing = prev.find(item => item.product.id === product.id);
-      if (existing) return prev.map(item => item.product.id === product.id ? { ...item, quantity: item.quantity + quantity } : item);
-      return [...prev, { product, quantity }];
+      const maxStock = Math.max(0, Number(product.stock) || 0);
+      if (maxStock < 1) return prev;
+      if (existing) return prev.map(item => item.product.id === product.id ? { ...item, quantity: Math.min(maxStock, item.quantity + quantity) } : item);
+      return [...prev, { product, quantity: Math.min(maxStock, Math.max(1, quantity)) }];
     });
   }, []);
 
@@ -450,7 +452,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateQuantity = useCallback((productId: string, quantity: number) => {
     if (quantity < 1) return;
-    setCart(prev => prev.map(item => item.product.id === productId ? { ...item, quantity } : item));
+    setCart(prev => prev.map(item => {
+      if (item.product.id !== productId) return item;
+      const maxStock = Math.max(1, Number(item.product.stock) || 1);
+      return { ...item, quantity: Math.min(maxStock, quantity) };
+    }));
   }, []);
 
   const clearCart = useCallback(() => { setCart([]); }, []);
@@ -471,16 +477,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ── Products CRUD ────────────────────────────────────────────────────────
   const addProduct = async (prod: Omit<Product, "id">) => {
     if (!isAdmin()) return;
-    const newProd: Product = { ...prod, id: crypto.randomUUID() };
+    const newProd: Product = { ...prod, stock: Math.max(0, Math.floor(Number(prod.stock) || 0)), id: crypto.randomUUID() };
     setProducts(prev => [newProd, ...prev]);
     if (supabase) await supabaseDb.upsertProduct(newProd);
   };
 
   const updateProduct = async (prod: Product) => {
     if (!isAdmin()) return;
-    setProducts(prev => prev.map(p => p.id === prod.id ? prod : p));
-    if (selectedProduct?.id === prod.id) setSelectedProduct(prod);
-    if (supabase) await supabaseDb.upsertProduct(prod);
+    const normalized = { ...prod, stock: Math.max(0, Math.floor(Number(prod.stock) || 0)) };
+    setProducts(prev => prev.map(p => p.id === prod.id ? normalized : p));
+    if (selectedProduct?.id === prod.id) setSelectedProduct(normalized);
+    if (supabase) await supabaseDb.upsertProduct(normalized);
   };
 
   const deleteProduct = async (id: string) => {
@@ -622,7 +629,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const signInWithGoogle = async (): Promise<{ success: boolean; message: string }> => {
     if (!supabase) return { success: false, message: "O banco de dados do Supabase não foi configurado de forma completa nestas credenciais do projeto." };
     try {
-      const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin, queryParams: { prompt: "select_account" } } });
+      const configuredPublicUrl = String((import.meta as any).env?.VITE_PUBLIC_SITE_URL || "").trim();
+      const redirectTo = configuredPublicUrl || window.location.origin;
+      const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo, queryParams: { prompt: "select_account" } } });
       if (error) throw error;
       return { success: true, message: "Redirecionando para autenticação oficial do Google..." };
     } catch (err: any) {
@@ -749,3 +758,5 @@ export const useApp = () => {
   if (!context) throw new Error("useApp must be used within an AppProvider");
   return context;
 };
+
+

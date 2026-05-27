@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS public.products (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     category TEXT NOT NULL,
-    price NUMERIC NOT NULL,
+    price NUMERIC NOT NULL,`r`n    stock INT NOT NULL DEFAULT 0,
     original_price NUMERIC,
     "originalPrice" NUMERIC,
     discount TEXT,
@@ -160,3 +160,4 @@ CREATE INDEX IF NOT EXISTS idx_categories_slug ON public.categories(slug);
 -- Adicionar colunas de profile faltantes na tabela users (se não existirem)
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS phone TEXT;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS address TEXT;
+

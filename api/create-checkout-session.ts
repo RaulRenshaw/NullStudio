@@ -63,16 +63,30 @@ export default async function handler(req: any, res: any) {
     if (!sanitized.length) return res.status(400).json({ error: "Nenhum item valido para checkout." });
 
     const ids = [...new Set(sanitized.map((it: any) => it.productId))];
-    const { data: dbProducts, error: prodErr } = await supabaseAdmin
+    let dbProducts: any[] | null = null;
+    let prodErr: any = null;
+    const withStock = await supabaseAdmin
       .from("products")
-      .select("id, name, description, image, price")
+      .select("id, name, description, image, price, stock")
       .in("id", ids);
+    if (!withStock.error) {
+      dbProducts = withStock.data;
+    } else {
+      const noStock = await supabaseAdmin
+        .from("products")
+        .select("id, name, description, image, price")
+        .in("id", ids);
+      dbProducts = (noStock.data || []).map((p: any) => ({ ...p, stock: Number.MAX_SAFE_INTEGER }));
+      prodErr = noStock.error;
+    }
     if (prodErr) return res.status(500).json({ error: "Falha ao consultar produtos no banco." });
 
     const map = new Map((dbProducts || []).map((p: any) => [String(p.id), p]));
     const lineItems = sanitized.map((item: any) => {
       const dbProduct = map.get(item.productId);
       if (!dbProduct) throw new Error(`Produto nao encontrado: ${item.productId}`);
+      const stock = Math.max(0, Number(dbProduct.stock) || 0);
+      if (item.quantity > stock) throw new Error(`Estoque insuficiente para produto: ${dbProduct.id}. Disponivel: ${stock}`);
 
       const price = Number(dbProduct.price);
       if (!isFinite(price) || price <= 0) throw new Error(`Preco invalido para produto: ${dbProduct.id}`);

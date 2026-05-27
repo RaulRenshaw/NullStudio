@@ -16,6 +16,7 @@ export interface Product {
   name: string;
   category: string;
   price: number;
+  stock?: number;
   originalPrice?: number;
   discount?: string;
   subtitle?: string; // Spec identifier for catalog

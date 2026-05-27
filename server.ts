@@ -68,9 +68,15 @@ async function createOrderFromSession(sessionId: string) {
   try { cart = JSON.parse(session.metadata?.cart_json || "[]"); } catch {}
 
   const ids = [...new Set(cart.map((it) => String(it.productId)).filter(Boolean))];
-  const { data: dbProducts } = ids.length
-    ? await supabase.from("products").select("id, name, image, price").in("id", ids)
-    : { data: [] as any[] };
+  let dbProducts: any[] = [];
+  if (ids.length) {
+    const withStock = await supabase.from("products").select("id, name, image, price, stock").in("id", ids);
+    if (!withStock.error) dbProducts = withStock.data || [];
+    else {
+      const noStock = await supabase.from("products").select("id, name, image, price").in("id", ids);
+      dbProducts = (noStock.data || []).map((p: any) => ({ ...p, stock: Number.MAX_SAFE_INTEGER }));
+    }
+  }
   const map = new Map((dbProducts || []).map((p: any) => [String(p.id), p]));
   const items = cart.map((it) => {
     const p = map.get(it.productId);
@@ -78,6 +84,11 @@ async function createOrderFromSession(sessionId: string) {
     return { id: String(p.id), name: String(p.name), quantity: Math.max(1, Number(it.quantity) || 1), price: Number(p.price) || 0, image: p.image || "" };
   }).filter(Boolean) as any[];
   const subtotal = items.reduce((acc, it) => acc + it.price * it.quantity, 0);
+  for (const it of items) {
+    const current = map.get(it.id);
+    const available = Math.max(0, Number(current?.stock) || 0);
+    if (it.quantity > available) throw new Error(`Estoque insuficiente para ${it.name}. Disponivel: ${available}.`);
+  }
 
   const inserted = await supabase.from("orders").insert({
     user_id: userId,
@@ -92,6 +103,12 @@ async function createOrderFromSession(sessionId: string) {
     date: new Date().toISOString().slice(0, 10),
   }).select("id, display_id").single();
   if (inserted.error) throw inserted.error;
+  for (const it of items) {
+    const current = map.get(it.id);
+    const available = Math.max(0, Number(current?.stock) || 0);
+    if (!Number.isFinite(available) || available === Number.MAX_SAFE_INTEGER) continue;
+    await supabase.from("products").update({ stock: Math.max(0, available - it.quantity) }).eq("id", it.id);
+  }
 
   try {
     await sendViaResend(
@@ -157,13 +174,24 @@ async function startServer() {
       if (!sanitized.length) return res.status(400).json({ error: "Nenhum item valido para checkout." });
 
       const ids = [...new Set(sanitized.map((it: any) => it.productId))];
-      const { data: dbProducts, error: prodErr } = await supabaseAdmin.from("products").select("id, name, description, image, price").in("id", ids);
+      let dbProducts: any[] | null = null;
+      let prodErr: any = null;
+      const withStock = await supabaseAdmin.from("products").select("id, name, description, image, price, stock").in("id", ids);
+      if (!withStock.error) {
+        dbProducts = withStock.data;
+      } else {
+        const noStock = await supabaseAdmin.from("products").select("id, name, description, image, price").in("id", ids);
+        dbProducts = (noStock.data || []).map((p: any) => ({ ...p, stock: Number.MAX_SAFE_INTEGER }));
+        prodErr = noStock.error;
+      }
       if (prodErr) return res.status(500).json({ error: "Falha ao consultar produtos no banco." });
 
       const map = new Map((dbProducts || []).map((p: any) => [String(p.id), p]));
       const lineItems = sanitized.map((item: any) => {
         const p = map.get(item.productId);
         if (!p) throw new Error(`Produto nao encontrado: ${item.productId}`);
+        const stock = Math.max(0, Number(p.stock) || 0);
+        if (item.quantity > stock) throw new Error(`Estoque insuficiente para produto: ${p.id}. Disponivel: ${stock}`);
         const price = Number(p.price);
         if (!isFinite(price) || price <= 0) throw new Error(`Preco invalido para produto: ${p.id}`);
         return {
