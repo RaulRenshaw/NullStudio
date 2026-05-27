@@ -19,6 +19,7 @@ interface OptimizedImageProps {
   onClick?: () => void;
   style?: React.CSSProperties;
   skeletonClassName?: string;
+  sizes?: string;
 }
 
 export const OptimizedImage: React.FC<OptimizedImageProps> = memo(({
@@ -32,6 +33,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = memo(({
   onClick,
   style,
   skeletonClassName = "",
+  sizes,
 }) => {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
@@ -73,9 +75,10 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = memo(({
           width={width}
           height={height}
           loading={priority ? "eager" : "lazy"}
-          decoding={priority ? "sync" : "async"}
+          decoding="async"
           // fetchpriority para LCP hero image
-          {...(priority ? { fetchPriority: "high" } : {})}
+          fetchPriority={priority ? "high" : "low"}
+          sizes={sizes}
           onLoad={handleLoad}
           onError={handleError}
           onClick={onClick}

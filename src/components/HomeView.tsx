@@ -254,6 +254,10 @@ BestSellerRow.displayName = "BestSellerRow";
 // ─── HomeView Principal ───────────────────────────────────────────────────────
 export const HomeView: React.FC = () => {
   const { products, setView, setCategoryFilter, selectProduct, addToCart, favorites, toggleFavorite, heroProductsIds } = useApp();
+  const [isMobileHero, setIsMobileHero] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.matchMedia("(max-width: 767px)").matches;
+  });
 
   // Countdown timer
   const [timeLeft, setTimeLeft] = useState({ hours: 4, minutes: 28, seconds: 43 });
@@ -321,6 +325,14 @@ export const HomeView: React.FC = () => {
   const handleAddToCart = useCallback((p: any) => addToCart(p, 1), [addToCart]);
   const [isExpanded, setIsExpanded] = useState(false);
 
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobileHero(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
   return (
     <div className="bg-background text-on-surface select-none pb-12 leading-relaxed relative overflow-hidden">
       {/* Background glows */}
@@ -355,7 +367,8 @@ export const HomeView: React.FC = () => {
             return (
               <div key={slide.id} className="w-full">
                 {/* DESKTOP HERO */}
-                <div className="hidden md:grid grid-cols-[1.1fr_1fr] items-center gap-10 text-white w-full min-h-[380px]">
+                {!isMobileHero && (
+                <div className="md:grid grid-cols-[1.1fr_1fr] items-center gap-10 text-white w-full min-h-[380px]">
                   <motion.div 
                     initial={{ opacity: 0, x: -30 }} 
                     animate={{ opacity: 1, x: 0 }} 
@@ -442,6 +455,7 @@ export const HomeView: React.FC = () => {
                       src={slide.image}
                       alt={slide.name}
                       priority={true}
+                      sizes="(max-width: 1024px) 45vw, 500px"
                       // Aumentei o max-width e a altura para dar mais destaque
                       className="relative z-10 w-full max-w-[350px] lg:max-w-[500px] h-[400px] lg:h-[450px] rounded-3xl border-2 border-white/10 shadow-3xl drop-shadow-[0_20px_40px_rgba(0,0,0,0.85)] hover:scale-102 transition-transform duration-500 cursor-pointer animate-phone-float"
                       objectFit="cover"
@@ -450,9 +464,11 @@ export const HomeView: React.FC = () => {
                     />
                   </motion.div>
                 </div>
+                )}
 
                 {/* MOBILE HERO */}
-                <div className="block md:hidden text-white w-full space-y-6">
+                {isMobileHero && (
+                <div className="text-white w-full space-y-6">
                   <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="text-center space-y-2.5">
                     <div className="inline-block px-2.5 py-0.5 bg-white/5 border border-primary/25 rounded-full">
                       <span className="font-mono text-[8px] uppercase font-bold text-primary tracking-widest flex items-center gap-1 justify-center">
@@ -476,6 +492,7 @@ export const HomeView: React.FC = () => {
                       src={slide.image}
                       alt={slide.name}
                       priority={true}
+                      sizes="(max-width: 480px) 92vw, 320px"
                       className="relative z-10 w-full max-w-[320px] h-[280px] rounded-3xl border-2 border-white/10 shadow-3xl drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] cursor-pointer"
                       objectFit="cover"
                       onClick={() => selectProduct(slide)}
@@ -511,6 +528,7 @@ export const HomeView: React.FC = () => {
                     </div>
                   </motion.div>
                 </div>
+                )}
               </div>
             );
           })()}
