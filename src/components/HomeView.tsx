@@ -3,6 +3,7 @@ import { useApp } from "../context";
 import { Timer, ArrowRight, Star, ShoppingCart, ShieldCheck, Mail, Flame, Sparkles, Truck, Heart, Lock, HelpCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { motion } from "motion/react";
 import { OptimizedImage } from "./OptimizedImage";
+import { optimizeImageUrl } from "../lib/image";
 
 // ─── Sub-componentes memoizados para evitar re-renders ────────────────────────
 
@@ -333,6 +334,21 @@ export const HomeView: React.FC = () => {
     return () => media.removeEventListener("change", update);
   }, []);
 
+  useEffect(() => {
+    const firstSlideImage = activeSlides[0]?.image;
+    if (!firstSlideImage) return;
+    const preloadUrl = optimizeImageUrl(firstSlideImage, isMobileHero ? 900 : 1400, 72);
+    const existing = document.querySelector(`link[data-lcp-preload="true"]`) as HTMLLinkElement | null;
+    if (existing?.href === preloadUrl) return;
+    if (existing) existing.remove();
+    const link = document.createElement("link");
+    link.rel = "preload";
+    link.as = "image";
+    link.href = preloadUrl;
+    link.setAttribute("data-lcp-preload", "true");
+    document.head.appendChild(link);
+  }, [activeSlides, isMobileHero]);
+
   return (
     <div className="bg-background text-on-surface select-none pb-12 leading-relaxed relative overflow-hidden">
       {/* Background glows */}
@@ -455,6 +471,8 @@ export const HomeView: React.FC = () => {
                       src={slide.image}
                       alt={slide.name}
                       priority={true}
+                      width={500}
+                      height={450}
                       sizes="(max-width: 1024px) 45vw, 500px"
                       // Aumentei o max-width e a altura para dar mais destaque
                       className="relative z-10 w-full max-w-[350px] lg:max-w-[500px] h-[400px] lg:h-[450px] rounded-3xl border-2 border-white/10 shadow-3xl drop-shadow-[0_20px_40px_rgba(0,0,0,0.85)] hover:scale-102 transition-transform duration-500 cursor-pointer animate-phone-float"
@@ -492,6 +510,8 @@ export const HomeView: React.FC = () => {
                       src={slide.image}
                       alt={slide.name}
                       priority={true}
+                      width={320}
+                      height={280}
                       sizes="(max-width: 480px) 92vw, 320px"
                       className="relative z-10 w-full max-w-[320px] h-[280px] rounded-3xl border-2 border-white/10 shadow-3xl drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] cursor-pointer"
                       objectFit="cover"

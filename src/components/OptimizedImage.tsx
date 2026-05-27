@@ -7,6 +7,7 @@
  * - Fallback em caso de erro
  */
 import React, { useState, useCallback, memo } from "react";
+import { optimizeImageUrl } from "../lib/image";
 
 interface OptimizedImageProps {
   src: string;
@@ -37,6 +38,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = memo(({
 }) => {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
+  const optimizedSrc = optimizeImageUrl(src, priority ? 1400 : 900, priority ? 72 : 68);
 
   const handleLoad = useCallback(() => {
     setLoaded(true);
@@ -70,7 +72,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = memo(({
         </div>
       ) : (
         <img
-          src={src}
+          src={optimizedSrc}
           alt={alt}
           width={width}
           height={height}
