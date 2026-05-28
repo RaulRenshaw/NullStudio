@@ -16,6 +16,11 @@ const ProductDetailsView = lazy(() => import("./components/ProductDetailsView").
 const AdminView = lazy(() => import("./components/AdminView").then((m) => ({ default: m.AdminView })));
 const AuthView = lazy(() => import("./components/AuthView").then((m) => ({ default: m.AuthView })));
 const OrdersHistoryView = lazy(() => import("./components/OrdersHistoryView").then((m) => ({ default: m.OrdersHistoryView })));
+const TermsView = lazy(() => import("./components/TermsView").then((m) => ({ default: m.TermsView })));
+const SecurityDataView = lazy(() => import("./components/SecurityDataView").then((m) => ({ default: m.SecurityDataView })));
+const AboutView = lazy(() => import("./components/AboutView").then((m) => ({ default: m.AboutView })));
+const ShippingPolicyView = lazy(() => import("./components/ShippingPolicyView").then((m) => ({ default: m.ShippingPolicyView })));
+const RefundPolicyView = lazy(() => import("./components/RefundPolicyView").then((m) => ({ default: m.RefundPolicyView })));
 
 const ViewSkeleton = memo(() => (
   <div className="min-h-[60vh] flex items-center justify-center">
@@ -48,36 +53,70 @@ const Toast = memo(({ message, onClose }: ToastProps) => {
 });
 Toast.displayName = "Toast";
 
-const Footer = memo(() => (
-  <footer className="bg-surface-container-low border-t border-outline-variant py-12 text-xs text-outline font-mono mt-auto cv-auto">
-    <div className="max-w-7xl mx-auto px-6 md:px-8 grid grid-cols-1 md:grid-cols-4 gap-8">
-      <div className="space-y-4">
-        <h4 className="text-white font-bold text-sm tracking-wider">VOID</h4>
-        <p className="text-on-surface-variant font-sans leading-relaxed text-xs">Marca de eletronicos premium.</p>
-        <div className="flex items-center gap-2 pt-1 text-primary">
-          <ShieldCheck className="w-4 h-4" />
-          <span className="text-[10px] uppercase font-bold tracking-wider">SELO DE CONFIANCA</span>
+const Footer = memo(({ onNavigate }: { onNavigate: (view: string) => void }) => (
+  <footer className="bg-background border-t border-outline-variant/40 mt-auto cv-auto">
+    <div className="max-w-7xl mx-auto px-6 md:px-8 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
+      <div className="space-y-5">
+        <img src="/branding/voidx-logo-cropped.svg" alt="VoidX" className="w-12 h-12 object-contain" />
+        <p className="text-on-surface-variant text-sm leading-relaxed max-w-xs">
+          Elevando o padrão do hardware enthusiast no Brasil através de curadoria técnica e engenharia de excelência.
+        </p>
+        <div className="flex items-center gap-3">
+          <button className="w-10 h-10 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant flex items-center justify-center hover:border-primary hover:text-primary transition-colors">
+            <ShieldCheck className="w-4 h-4" />
+          </button>
+          <button className="w-10 h-10 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant flex items-center justify-center hover:border-primary hover:text-primary transition-colors">
+            <Calendar className="w-4 h-4" />
+          </button>
         </div>
       </div>
-      <div className="space-y-3">
-        <h4 className="text-white font-bold text-xs uppercase tracking-wider">DIVISAO</h4>
-        <ul className="space-y-1.5 font-sans">
-          <li><a href="#laptops" className="hover:text-primary transition-colors text-xs">Computadores</a></li>
-          <li><a href="#phones" className="hover:text-primary transition-colors text-xs">Celulares</a></li>
-          <li><a href="#audio" className="hover:text-primary transition-colors text-xs">Audio</a></li>
-          <li><a href="#gaming" className="hover:text-primary transition-colors text-xs">Gaming</a></li>
-        </ul>
+
+      <div className="space-y-4">
+        <h4 className="text-white font-black text-xs tracking-[0.16em] uppercase">Navegação</h4>
+        <div className="space-y-3 text-on-surface text-sm">
+          <button onClick={() => onNavigate("catalog")} className="block hover:text-primary transition-colors text-left">Catálogo Completo</button>
+          <button onClick={() => onNavigate("catalog")} className="block hover:text-primary transition-colors text-left">Lançamentos</button>
+          <button onClick={() => onNavigate("auth")} className="block hover:text-primary transition-colors text-left">Meu Perfil</button>
+          <button onClick={() => onNavigate("orders-history")} className="block hover:text-primary transition-colors text-left">Rastreio</button>
+        </div>
       </div>
-      <div className="space-y-3">
-        <h4 className="text-white font-bold text-xs uppercase tracking-wider">INFRA</h4>
-        <p className="text-on-surface-variant font-sans leading-relaxed text-xs">Pipeline com Supabase e Stripe.</p>
+
+      <div className="space-y-4">
+        <h4 className="text-white font-black text-xs tracking-[0.16em] uppercase">Institucional</h4>
+        <div className="space-y-3 text-on-surface text-sm">
+          <button onClick={() => onNavigate("about")} className="block hover:text-primary transition-colors text-left">Sobre a VoidX</button>
+          <button onClick={() => onNavigate("shipping-policy")} className="block hover:text-primary transition-colors text-left">Políticas de Envio</button>
+          <button onClick={() => onNavigate("security-data")} className="block hover:text-primary transition-colors text-left">Segurança & Dados</button>
+          <button onClick={() => onNavigate("terms")} className="block hover:text-primary transition-colors text-left">Termos de Uso</button>
+          <button onClick={() => onNavigate("refund-policy")} className="block hover:text-primary transition-colors text-left">Estorno e Reembolso</button>
+        </div>
       </div>
-      <div className="space-y-3">
-        <h4 className="text-white font-bold text-xs uppercase tracking-wider">STATUS</h4>
-        <div className="space-y-1">
-          <div className="flex items-center gap-1.5 p-1 bg-surface-container rounded font-mono text-[10px] text-primary w-fit border border-outline-variant/30">
-            <Calendar className="w-3.5 h-3.5" /> <span>SNC: VOID ONLINE</span>
-          </div>
+
+      <div className="space-y-4">
+        <h4 className="text-white font-black text-xs tracking-[0.16em] uppercase">Newsletter</h4>
+        <p className="text-on-surface text-sm leading-relaxed">
+          Receba drops exclusivos e descontos técnicos direto no seu e-mail.
+        </p>
+        <div className="space-y-2">
+          <input
+            type="email"
+            placeholder="seu@email.com"
+            className="w-full h-11 rounded bg-surface-container-low border border-outline-variant px-4 text-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary"
+          />
+          <button className="w-full h-10 rounded bg-primary text-on-primary font-bold text-sm hover:bg-primary/90 transition-colors">
+            Inscrever-se
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div className="border-t border-outline-variant/40">
+      <div className="max-w-7xl mx-auto px-6 md:px-8 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <p className="text-on-surface-variant text-xs sm:text-sm">© 2024 VoidX. Engineering Excellence. All rights reserved.</p>
+        <div className="flex items-center gap-5 text-outline">
+          <span>◉</span>
+          <span>◎</span>
+          <span>▭</span>
         </div>
       </div>
     </div>
@@ -153,6 +192,11 @@ const AppContent: React.FC = () => {
       case "details": return <ProductDetailsView />;
       case "auth": return <AuthView />;
       case "orders-history": return <OrdersHistoryView />;
+      case "terms": return <TermsView />;
+      case "security-data": return <SecurityDataView />;
+      case "about": return <AboutView />;
+      case "shipping-policy": return <ShippingPolicyView />;
+      case "refund-policy": return <RefundPolicyView />;
       case "admin": return currentUser?.role === "Administrador" ? <AdminView /> : <AuthView fallbackView="admin" />;
       default: return <HomeView />;
     }
@@ -170,7 +214,7 @@ const AppContent: React.FC = () => {
           </Suspense>
         </main>
       </div>
-      <Footer />
+      <Footer onNavigate={(view) => setView(view as any)} />
     </div>
   );
 };

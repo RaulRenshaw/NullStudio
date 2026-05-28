@@ -197,7 +197,7 @@ export const AdminView: React.FC = () => {
     setSpecPairs(prev => prev.map(s => s.id === id ? { ...s, value: newVal } : s));
   };
 
-  const handleSaveProduct = (e: React.FormEvent) => {
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!prodName || !prodPrice || !prodCategory || !prodDesc || !prodImage) {
       triggerAlert("Por favor, preencha todos os campos obrigatórios.", "error");
@@ -225,14 +225,18 @@ export const AdminView: React.FC = () => {
       specs: finalSpecs
     };
 
-    if (editingProduct) {
-      updateProduct({ ...payload, id: editingProduct.id });
-      triggerAlert(`Produto "${prodName}" atualizado com sucesso!`);
-      setEditingProduct(null);
-    } else {
-      addProduct(payload);
-      triggerAlert(`Produto "${prodName}" adicionado com sucesso!`);
-      setIsAddingProduct(false);
+    try {
+      if (editingProduct) {
+        await updateProduct({ ...payload, id: editingProduct.id });
+        triggerAlert(`Produto "${prodName}" atualizado com sucesso!`);
+        setEditingProduct(null);
+      } else {
+        await addProduct(payload);
+        triggerAlert(`Produto "${prodName}" adicionado com sucesso!`);
+        setIsAddingProduct(false);
+      }
+    } catch (err: any) {
+      triggerAlert(err?.message || "Falha ao salvar produto.", "error");
     }
   };
 

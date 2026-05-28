@@ -51,7 +51,7 @@ export interface CartItem {
   quantity: number;
 }
 
-export type ViewType = "home" | "catalog" | "cart" | "details" | "admin" | "auth" | "orders-history";
+export type ViewType = "home" | "catalog" | "cart" | "details" | "admin" | "auth" | "orders-history" | "terms" | "security-data" | "about" | "shipping-policy" | "refund-policy";
 
 export interface OrderItem {
   id: string;

@@ -57,7 +57,7 @@ export const supabaseDb = {
     if (error || !data) return null;
     return data.map((item: any) => ({
       ...item,
-      stock: Math.max(0, Number(item.stock) || 0),
+      stock: Number.isFinite(Number(item.stock)) ? Math.max(0, Math.floor(Number(item.stock))) : undefined,
       originalPrice: item.original_price ?? item.originalPrice,
       reviewsCount: item.reviews_count ?? item.reviewsCount,
       specs: typeof item.specs === "string" ? JSON.parse(item.specs) : item.specs,
@@ -68,6 +68,52 @@ export const supabaseDb = {
   async upsertProduct(product: Product): Promise<boolean> {
     if (!supabase) return false;
     const { error } = await supabase.from("products").upsert({
+      id: product.id,
+      name: product.name,
+      category: product.category,
+      price: product.price,
+      stock: Math.max(0, Math.floor(Number(product.stock) || 0)),
+      original_price: product.originalPrice,
+      discount: product.discount,
+      subtitle: product.subtitle,
+      tag: product.tag,
+      rating: product.rating,
+      reviews_count: product.reviewsCount,
+      description: product.description,
+      image: product.image,
+      gallery: product.gallery ?? null,
+      specs: product.specs ?? null,
+    });
+    return !error;
+  },
+
+  async updateProduct(product: Product): Promise<boolean> {
+    if (!supabase) return false;
+    const { error } = await supabase
+      .from("products")
+      .update({
+        name: product.name,
+        category: product.category,
+        price: product.price,
+        stock: Math.max(0, Math.floor(Number(product.stock) || 0)),
+        original_price: product.originalPrice,
+        discount: product.discount,
+        subtitle: product.subtitle,
+        tag: product.tag,
+        rating: product.rating,
+        reviews_count: product.reviewsCount,
+        description: product.description,
+        image: product.image,
+        gallery: product.gallery ?? null,
+        specs: product.specs ?? null,
+      })
+      .eq("id", product.id);
+    return !error;
+  },
+
+  async insertProduct(product: Product): Promise<boolean> {
+    if (!supabase) return false;
+    const { error } = await supabase.from("products").insert({
       id: product.id,
       name: product.name,
       category: product.category,

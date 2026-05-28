@@ -436,10 +436,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
+  const resolveStockLimit = (stock: unknown) => {
+    const parsed = Number(stock);
+    if (Number.isFinite(parsed) && parsed >= 0) return Math.floor(parsed);
+    return Number.POSITIVE_INFINITY;
+  };
+
   const addToCart = useCallback((product: Product, quantity = 1) => {
     setCart(prev => {
       const existing = prev.find(item => item.product.id === product.id);
-      const maxStock = Math.max(0, Number(product.stock) || 0);
+      const maxStock = resolveStockLimit(product.stock);
       if (maxStock < 1) return prev;
       if (existing) return prev.map(item => item.product.id === product.id ? { ...item, quantity: Math.min(maxStock, item.quantity + quantity) } : item);
       return [...prev, { product, quantity: Math.min(maxStock, Math.max(1, quantity)) }];
@@ -454,7 +460,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (quantity < 1) return;
     setCart(prev => prev.map(item => {
       if (item.product.id !== productId) return item;
-      const maxStock = Math.max(1, Number(item.product.stock) || 1);
+      const maxStock = Math.max(1, resolveStockLimit(item.product.stock));
       return { ...item, quantity: Math.min(maxStock, quantity) };
     }));
   }, []);
@@ -479,7 +485,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!isAdmin()) return;
     const newProd: Product = { ...prod, stock: Math.max(0, Math.floor(Number(prod.stock) || 0)), id: crypto.randomUUID() };
     setProducts(prev => [newProd, ...prev]);
-    if (supabase) await supabaseDb.upsertProduct(newProd);
+    if (supabase) {
+      const ok = await supabaseDb.insertProduct(newProd);
+      if (!ok) throw new Error("Falha ao salvar produto no Supabase.");
+    }
   };
 
   const updateProduct = async (prod: Product) => {
@@ -487,7 +496,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const normalized = { ...prod, stock: Math.max(0, Math.floor(Number(prod.stock) || 0)) };
     setProducts(prev => prev.map(p => p.id === prod.id ? normalized : p));
     if (selectedProduct?.id === prod.id) setSelectedProduct(normalized);
-    if (supabase) await supabaseDb.upsertProduct(normalized);
+    if (supabase) {
+      const ok = await supabaseDb.updateProduct(normalized);
+      if (!ok) throw new Error("Falha ao atualizar produto no Supabase.");
+    }
   };
 
   const deleteProduct = async (id: string) => {
@@ -691,9 +703,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateOrderStatus = async (orderId: string, newStatus: string) => {
+    const before = orders.find(o => o.id === orderId);
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus as any } : o));
-    const findOrder = orders.find(o => o.id === orderId);
-    if (findOrder && supabase) await supabaseDb.upsertOrder({ ...findOrder, status: newStatus as any });
+    if (before && supabase) await supabaseDb.upsertOrder({ ...before, status: newStatus as any });
+
+    const fulfilledStatuses = new Set([
+      "Confirmado", "Preparando", "A caminho", "Entregue",
+      "PAID", "PROCESSING", "SHIPPED", "DELIVERED"
+    ]);
+    const wasFulfilled = before ? fulfilledStatuses.has(before.status) : false;
+    const nowFulfilled = fulfilledStatuses.has(newStatus);
+    if (!before || wasFulfilled || !nowFulfilled) return;
+
+    const decremented: Product[] = [];
+    setProducts(prev => prev.map((product) => {
+      const orderItem = before.items.find((item) => item.id === product.id);
+      if (!orderItem) return product;
+      const currentStock = Math.max(0, Math.floor(Number(product.stock) || 0));
+      const nextStock = Math.max(0, currentStock - Math.max(1, Number(orderItem.quantity) || 1));
+      const updated = { ...product, stock: nextStock };
+      decremented.push(updated);
+      return updated;
+    }));
+
+    if (supabase) {
+      for (const product of decremented) {
+        await supabaseDb.upsertProduct(product);
+      }
+    }
   };
 
   const updateProfile = async (name: string, email: string, phone?: string, address?: string) => {

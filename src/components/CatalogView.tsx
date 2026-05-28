@@ -49,7 +49,15 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
     return (
       <div
         onClick={() => onSelect(product)}
+        onMouseMove={(e) => {
+          const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          (e.currentTarget as HTMLDivElement).style.setProperty("--mx", `${x}px`);
+          (e.currentTarget as HTMLDivElement).style.setProperty("--my", `${y}px`);
+        }}
         className="group bg-surface-container border border-outline-variant/60 rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-5 transition-all hover:border-outline cursor-pointer min-w-0"
+        style={{ ["--mx" as any]: "50%", ["--my" as any]: "50%" }}
       >
         <div className="flex gap-3 items-center min-w-0">
           <div className="w-16 h-16 sm:w-20 sm:h-20 bg-surface-low rounded-lg p-1.5 sm:p-2 overflow-hidden shrink-0 flex items-center justify-center relative">
@@ -90,7 +98,15 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
       onClick={() => onSelect(product)}
       onMouseEnter={startCycle}
       onMouseLeave={stopCycle}
-      className="group relative flex flex-col min-w-0 bg-surface-container border border-outline-variant/60 rounded-xl overflow-hidden transition-all hover:border-outline hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] cursor-pointer"
+      onMouseMove={(e) => {
+        const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        (e.currentTarget as HTMLDivElement).style.setProperty("--mx", `${x}px`);
+        (e.currentTarget as HTMLDivElement).style.setProperty("--my", `${y}px`);
+      }}
+      className="product-card-premium group relative flex flex-col min-w-0 bg-surface-container border border-outline-variant/60 rounded-xl overflow-hidden transition-all hover:border-outline cursor-pointer"
+      style={{ ["--mx" as any]: "50%", ["--my" as any]: "50%" }}
     >
       <div className="flex flex-col min-w-0">
         <div className="aspect-square overflow-hidden relative" onClick={handleTapImage}>

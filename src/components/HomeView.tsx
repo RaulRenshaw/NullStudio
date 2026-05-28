@@ -257,7 +257,7 @@ BestSellerRow.displayName = "BestSellerRow";
 // ─── HomeView Principal ───────────────────────────────────────────────────────
 export const HomeView: React.FC = () => {
   const { products, setView, setCategoryFilter, selectProduct, addToCart, favorites, toggleFavorite, heroProductsIds } = useApp();
-  const { config: heroConfig } = useHeroConfig();
+  const { config: heroConfig, loading: heroLoading } = useHeroConfig();
   const [isMobileHero, setIsMobileHero] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return window.matchMedia("(max-width: 767px)").matches;
@@ -370,31 +370,35 @@ export const HomeView: React.FC = () => {
         </p>
       </div>
 
-      <HeroBanner
-        bgType={heroConfig.bg_type}
-        bgValue={heroConfig.bg_value}
-        productImageUrl={heroConfig.product_image_url || heroLinkedProduct?.image || null}
-        productUrl={heroConfig.product_url}
-        headline={heroConfig.headline}
-        subtext={heroConfig.subtext}
-        ctaLabel={heroConfig.cta_label}
-        ctaSecondaryLabel={heroConfig.cta_secondary_label}
-        textColor={heroConfig.text_color}
-        ctaBgColor={heroConfig.cta_bg_color}
-        ctaTextColor={heroConfig.cta_text_color}
-        ctaSecondaryBgColor={heroConfig.cta_secondary_bg_color}
-        ctaSecondaryTextColor={heroConfig.cta_secondary_text_color}
-        currentPrice={heroLinkedProduct?.price ?? null}
-        originalPrice={heroLinkedProduct?.originalPrice ?? null}
-        onCtaClick={() => {
-          if (heroLinkedProduct) selectProduct(heroLinkedProduct);
-          setView(heroLinkedProduct ? "details" : "catalog");
-        }}
-        onSecondaryCtaClick={() => {
-          if (heroLinkedProduct) selectProduct(heroLinkedProduct);
-          setView(heroLinkedProduct ? "details" : "catalog");
-        }}
-      />
+      {heroLoading ? (
+        <section className="relative w-full min-h-[78svh] md:min-h-[75svh] bg-[#0b0e14]" />
+      ) : (
+        <HeroBanner
+          bgType={heroConfig.bg_type}
+          bgValue={heroConfig.bg_value}
+          productImageUrl={heroConfig.product_image_url || heroLinkedProduct?.image || null}
+          productUrl={heroConfig.product_url}
+          headline={heroConfig.headline}
+          subtext={heroConfig.subtext}
+          ctaLabel={heroConfig.cta_label}
+          ctaSecondaryLabel={heroConfig.cta_secondary_label}
+          textColor={heroConfig.text_color}
+          ctaBgColor={heroConfig.cta_bg_color}
+          ctaTextColor={heroConfig.cta_text_color}
+          ctaSecondaryBgColor={heroConfig.cta_secondary_bg_color}
+          ctaSecondaryTextColor={heroConfig.cta_secondary_text_color}
+          currentPrice={heroLinkedProduct?.price ?? null}
+          originalPrice={heroLinkedProduct?.originalPrice ?? null}
+          onCtaClick={() => {
+            if (heroLinkedProduct) selectProduct(heroLinkedProduct);
+            setView(heroLinkedProduct ? "details" : "catalog");
+          }}
+          onSecondaryCtaClick={() => {
+            if (heroLinkedProduct) selectProduct(heroLinkedProduct);
+            setView(heroLinkedProduct ? "details" : "catalog");
+          }}
+        />
+      )}
 
       {/* Toast */}
       {toastMessage && (

@@ -102,7 +102,26 @@ async function createOrderFromSession(sessionId: string) {
     payment_intent_id: typeof session.payment_intent === "string" ? session.payment_intent : null,
     date: new Date().toISOString().slice(0, 10),
   }).select("id, display_id").single();
-  if (inserted.error) throw inserted.error;
+  if (inserted.error) {
+    const isDuplicateSession =
+      inserted.error.code === "23505" &&
+      String(inserted.error.message || "").includes("orders_stripe_session_id_key");
+    if (isDuplicateSession) {
+      const existingAfterConflict = await supabase
+        .from("orders")
+        .select("id, display_id")
+        .eq("stripe_session_id", session.id)
+        .maybeSingle();
+      if (!existingAfterConflict.error && existingAfterConflict.data?.id) {
+        return {
+          orderId: existingAfterConflict.data.id,
+          displayId: existingAfterConflict.data.display_id,
+          created: false,
+        };
+      }
+    }
+    throw inserted.error;
+  }
   for (const it of items) {
     const current = map.get(it.id);
     const available = Math.max(0, Number(current?.stock) || 0);

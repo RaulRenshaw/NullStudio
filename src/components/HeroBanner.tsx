@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 
 interface HeroBannerProps {
@@ -40,6 +40,20 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   onCtaClick,
   onSecondaryCtaClick,
 }) => {
+  const isMobile = useMemo(() => {
+    if (typeof window === "undefined") return false;
+    return window.matchMedia("(max-width: 767px)").matches;
+  }, []);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const [parallax, setParallax] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    if (isMobile) {
+      setTilt({ x: 0, y: 0 });
+      setParallax({ x: 0, y: 0 });
+    }
+  }, [isMobile]);
+
   const backgroundStyle = bgType === "image"
     ? { backgroundImage: `url(${bgValue})`, backgroundSize: "cover", backgroundPosition: "center" as const }
     : { backgroundColor: bgValue || "#2d32f0" };
@@ -49,21 +63,53 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
 
   const hasPromotion = typeof currentPrice === "number" && typeof originalPrice === "number" && originalPrice > currentPrice;
   const discountPercent = hasPromotion ? Math.round(((originalPrice - currentPrice) / originalPrice) * 100) : 0;
+  const imageTransform = isMobile
+    ? "translate3d(0,0,0)"
+    : `translate3d(${parallax.x}px, ${parallax.y}px, 0) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`;
 
   return (
     <section className="relative w-full overflow-hidden min-h-[78svh] md:min-h-[75svh]" style={backgroundStyle}>
       <div className={overlayClass} />
+      <div className="hero-tech-grid" aria-hidden />
+      {!isMobile && (
+        <div className="hero-particles" aria-hidden>
+          <span />
+          <span />
+          <span />
+          <span />
+          <span />
+          <span />
+        </div>
+      )}
       <div className="relative z-10 min-h-[78svh] md:min-h-[75svh] max-w-7xl mx-auto px-6 md:px-10 grid md:grid-cols-2 items-center gap-5 md:gap-8 py-5 md:py-0">
         <div className="order-1 md:order-2 flex justify-center md:justify-end items-end">
-          {productImageUrl ? (
-            <img
-              src={productImageUrl}
-              alt={headline}
-              className="w-full max-w-[320px] max-h-[34svh] md:max-h-none md:max-w-[520px] object-contain drop-shadow-[0_28px_35px_rgba(0,0,0,0.5)]"
-            />
-          ) : (
-            <div className="w-[240px] h-[240px] bg-transparent" />
-          )}
+          <div
+            className="hero-product-wrap"
+            onMouseMove={(event) => {
+              if (isMobile) return;
+              const rect = (event.currentTarget as HTMLDivElement).getBoundingClientRect();
+              const nx = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+              const ny = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+              setTilt({ x: ny * -3, y: nx * 4 });
+              setParallax({ x: nx * 8, y: ny * 6 });
+            }}
+            onMouseLeave={() => {
+              setTilt({ x: 0, y: 0 });
+              setParallax({ x: 0, y: 0 });
+            }}
+          >
+            {productImageUrl ? (
+              <img
+                src={productImageUrl}
+                alt={headline}
+                className="hero-product-image w-full max-w-[320px] max-h-[34svh] md:max-h-none md:max-w-[520px] object-contain drop-shadow-[0_28px_35px_rgba(0,0,0,0.5)]"
+                style={{ transform: imageTransform }}
+              />
+            ) : (
+              <div className="w-[240px] h-[240px] bg-transparent" />
+            )}
+            {!isMobile && <div className="hero-product-reflection" />}
+          </div>
         </div>
         <div className="order-2 md:order-1 space-y-3 md:space-y-5" style={{ color: textColor || "#ffffff" }}>
           <h1 className="text-3xl md:text-6xl font-black leading-[0.95] uppercase tracking-tight">{headline}</h1>
@@ -83,7 +129,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             <button
               type="button"
               onClick={() => onSecondaryCtaClick?.(productUrl)}
-              className="order-1 inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-extrabold text-xs uppercase tracking-wide border"
+              className="order-1 cta-btn cta-btn-secondary inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-extrabold text-xs uppercase tracking-wide border"
               style={{ backgroundColor: ctaSecondaryBgColor || "transparent", color: ctaSecondaryTextColor || "#ffffff", borderColor: ctaSecondaryTextColor || "#ffffff" }}
             >
               {ctaSecondaryLabel || "Learn more"}
@@ -91,13 +137,20 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             <button
               type="button"
               onClick={() => onCtaClick?.(productUrl)}
-              className="order-2 inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-extrabold text-xs uppercase tracking-wide transition-colors"
+              className="order-2 cta-btn cta-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-extrabold text-xs uppercase tracking-wide transition-colors"
               style={{ backgroundColor: ctaBgColor || "#ffffff", color: ctaTextColor || "#000000" }}
             >
               {ctaLabel || "Shop now"}
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => onSecondaryCtaClick?.(productUrl)}
+            className="hero-inline-link text-left text-xs md:text-sm font-semibold tracking-wide"
+          >
+            Explorar coleção
+          </button>
           </div>
       </div>
     </section>
