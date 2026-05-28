@@ -79,33 +79,13 @@ export const Header: React.FC = () => {
             className="flex items-center gap-2.5 text-left cursor-pointer hover:opacity-90 transition-opacity shrink-0 group"
             id="header-logo"
           >
-            <svg className="w-8 h-8 md:w-9 md:h-9 shrink-0 transition-transform group-hover:scale-105" viewBox="0 0 160 120" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#00d2ff" />
-                  <stop offset="100%" stopColor="#0066ff" />
-                </linearGradient>
-                <linearGradient id="darkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#3a3a3a" />
-                  <stop offset="100%" stopColor="#121212" />
-                </linearGradient>
-                <linearGradient id="lightGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#00f0ff" />
-                  <stop offset="100%" stopColor="#00a3ff" />
-                </linearGradient>
-              </defs>
-              <path d="M10,25 L85,45 L45,75 Z" fill="url(#darkGrad)" stroke="#1a1a1a" strokeWidth="1" />
-              <path d="M10,25 L45,75 L20,50 Z" fill="#202020" stroke="#1a1a1a" strokeWidth="1" />
-              <path d="M45,30 L110,35 L75,65 Z" fill="url(#cyanGrad)" opacity="0.9" />
-              <path d="M150,27 L85,73 L90,105 Z" fill="url(#lightGrad)" />
-              <path d="M150,27 L105,42 L85,73 Z" fill="url(#cyanGrad)" />
-              <path d="M30,48 L55,75 L45,110 Z" fill="url(#lightGrad)" />
-              <path d="M30,48 L45,110 L28,70 Z" fill="url(#cyanGrad)" />
-              <path d="M85,55 L115,58 L95,90 Z" fill="url(#darkGrad)" />
-              <path d="M115,58 L122,80 L95,90 Z" fill="#151515" />
-            </svg>
+            <img
+              src="/branding/voidx-logo-cropped.svg"
+              alt="VoidX Logo"
+              className="w-9 h-9 md:w-10 md:h-10 object-contain shrink-0 transition-transform group-hover:scale-105"
+            />
             <div className="flex flex-col text-left leading-none uppercase">
-              <span className="font-sans text-base md:text-xl font-black tracking-tight text-white font-extrabold group-hover:text-primary transition-colors">
+              <span className="font-sans text-lg md:text-2xl font-black tracking-tight text-[#0a84ff] font-extrabold group-hover:text-[#3aa0ff] transition-colors">
                 VOID
               </span>
               <span className="font-sans text-[7px] md:text-[8px] font-bold tracking-[0.18em] text-gray-400 font-semibold mt-0.5">

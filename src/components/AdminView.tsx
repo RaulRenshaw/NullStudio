@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { useApp } from "../context";
 import { Product, Category } from "../types";
-import { Plus, Edit2, Trash2, ArrowLeft, Settings, Database, FolderPlus, Package, CheckCircle2, AlertTriangle, PlusCircle, Trash, Upload, ShoppingBag, Sparkles } from "lucide-react";
+import { Plus, Edit2, Trash2, ArrowLeft, Settings, Database, FolderPlus, Package, CheckCircle2, AlertTriangle, PlusCircle, Trash, Upload, ShoppingBag, Sparkles, Save, Mail } from "lucide-react";
 import { supabase, supabaseDb, isSupabaseConfigured } from "../lib/supabase";
+import { HeroEditor } from "./admin/HeroEditor";
 
 export const AdminView: React.FC = () => {
   const {
@@ -16,13 +17,11 @@ export const AdminView: React.FC = () => {
     deleteCategory,
     orders,
     updateOrderStatus,
-    heroProductsIds,
-    setHeroProductsIds,
     setView,
     isSupabaseConnected
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<"products" | "categories" | "orders" | "carousel" | "settings">("products");
+  const [activeTab, setActiveTab] = useState<"products" | "categories" | "orders" | "hero" | "settings">("products");
   const [supportEmail, setSupportEmail] = React.useState("");
   const [supportEmailInput, setSupportEmailInput] = React.useState("");
   const [settingsMsg, setSettingsMsg] = React.useState<{type:"success"|"error";text:string}|null>(null);
@@ -52,11 +51,6 @@ export const AdminView: React.FC = () => {
     } catch (err: any) { setSettingsMsg({ type: "error", text: err.message || "Erro." }); }
     finally { setLoadingEmail(false); }
   };
-
-  // Hero Carousel State
-  const [slide1, setSlide1] = useState(heroProductsIds[0] || "");
-  const [slide2, setSlide2] = useState(heroProductsIds[1] || "");
-  const [slide3, setSlide3] = useState(heroProductsIds[2] || "");
 
   // Edit Forms state
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -380,12 +374,12 @@ export const AdminView: React.FC = () => {
           <ShoppingBag className="w-4 h-4" /> PEDIDOS ({orders.length})
         </button>
         <button 
-          onClick={() => { setActiveTab("carousel"); }}
+          onClick={() => { setActiveTab("hero"); }}
           className={`px-5 py-3 font-mono text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === "carousel" ? "text-primary border-primary bg-primary/5" : "text-outline border-transparent hover:text-on-surface"
+            activeTab === "hero" ? "text-primary border-primary bg-primary/5" : "text-outline border-transparent hover:text-on-surface"
           }`}
         >
-          <Sparkles className="w-4 h-4" /> HERÓIS CARROSSEL (3)
+          <Sparkles className="w-4 h-4" /> HERO BANNER
         </button>
           <button
           onClick={() => { setActiveTab("settings"); }}
@@ -855,99 +849,7 @@ export const AdminView: React.FC = () => {
         </div>
       )}
 
-      {/* HERO CAROUSEL SUB-CONSOLE */}
-      {activeTab === "carousel" && (
-        <div className="space-y-6 max-w-xl mx-auto leading-relaxed">
-          <div className="border border-outline-variant bg-surface-container rounded-xl overflow-hidden shadow-2xl">
-            <div className="p-5 bg-surface-container-high border-b border-outline-variant flex flex-col gap-1 text-left">
-              <h3 className="font-mono text-xs text-primary font-bold uppercase tracking-wider flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 animate-pulse text-primary" /> Curadoria do Carrossel (Hero)
-              </h3>
-              <p className="text-[11px] text-outline font-mono">
-                Selecione os 3 produtos que aparecerão na página inicial operacional do site.
-              </p>
-            </div>
-
-            <form 
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!slide1 || !slide2 || !slide3) {
-                  triggerAlert("Selecione os 3 slides para prosseguir.", "error");
-                  return;
-                }
-                setHeroProductsIds([slide1, slide2, slide3]);
-                triggerAlert("Carrossel atualizado com sucesso na página inicial!");
-              }}
-              className="p-5 sm:p-6 space-y-5 text-left"
-            >
-              {/* Slide 1 */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-mono text-outline block font-bold uppercase tracking-wide">
-                  Slide de Destaque 1 *
-                </label>
-                <select
-                  required
-                  value={slide1}
-                  onChange={(e) => setSlide1(e.target.value)}
-                  className="w-full bg-surface-container-low border border-outline-variant/85 rounded-lg p-3 text-sm text-white font-mono focus:outline-none focus:border-primary cursor-pointer transition-colors"
-                >
-                  <option value="">-- Escolha o Primeiro Produto --</option>
-                  {products.map(p => (
-                    <option key={p.id} value={p.id}>[{p.category}] - {p.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Slide 2 */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-mono text-outline block font-bold uppercase tracking-wide">
-                  Slide de Destaque 2 *
-                </label>
-                <select
-                  required
-                  value={slide2}
-                  onChange={(e) => setSlide2(e.target.value)}
-                  className="w-full bg-surface-container-low border border-outline-variant/85 rounded-lg p-3 text-sm text-white font-mono focus:outline-none focus:border-primary cursor-pointer transition-colors"
-                >
-                  <option value="">-- Escolha o Segundo Produto --</option>
-                  {products.map(p => (
-                    <option key={p.id} value={p.id}>[{p.category}] - {p.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Slide 3 */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-mono text-outline block font-bold uppercase tracking-wide">
-                  Slide de Destaque 3 *
-                </label>
-                <select
-                  required
-                  value={slide3}
-                  onChange={(e) => setSlide3(e.target.value)}
-                  className="w-full bg-surface-container-low border border-outline-variant/85 rounded-lg p-3 text-sm text-white font-mono focus:outline-none focus:border-primary cursor-pointer transition-colors"
-                >
-                  <option value="">-- Escolha o Terceiro Produto --</option>
-                  {products.map(p => (
-                    <option key={p.id} value={p.id}>[{p.category}] - {p.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="pt-3 border-t border-outline-variant/40 flex justify-end">
-                <button
-                  type="submit"
-                  className="px-6 py-3 bg-primary text-on-primary font-mono text-xs font-bold rounded-lg cursor-pointer hover:opacity-95 transition-all text-center uppercase tracking-wide flex items-center gap-2"
-                >
-                  <CheckCircle2 className="w-4 h-4" /> SALVAR CARROSSEL
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-
+      {activeTab === "hero" && <HeroEditor />}
       {/* CONFIGURACOES */}
       {activeTab === "settings" && (
         <div className="space-y-6 max-w-xl mx-auto leading-relaxed">
@@ -996,6 +898,9 @@ export const AdminView: React.FC = () => {
     </div>
   );
 };
+
+
+
 
 
 

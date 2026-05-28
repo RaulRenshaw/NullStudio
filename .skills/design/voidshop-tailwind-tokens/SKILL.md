@@ -1,6 +1,10 @@
 ---
 name: voidshop-tailwind-tokens
-description: Disciplina de tokens no Tailwind v4 (@theme): cores, tipografia e regras para evitar valores arbitrarios.
+description: >
+  Disciplina de tokens no Tailwind v4 do VoidShop: cores, tipografia e regras para eliminar valores
+  arbitrários do CSS. Use sempre que o usuário pedir para corrigir ou revisar uso de cores hardcoded,
+  adicionar tokens novos ao @theme, garantir consistência de bordas/textos/backgrounds, ou auditar
+  um componente em busca de valores fora do sistema de design.
 license: MIT
 metadata:
   author: VoidShop
@@ -8,26 +12,40 @@ metadata:
 
 # Skill: VoidShop Tailwind Tokens
 
-## Missao
-Manter o CSS previsivel: tokens em `@theme` sao o contrato. Mudancas visuais devem partir de tokens, nao de hex solto.
+## Missão
+Manter o CSS previsível e auditável. Os tokens declarados em `@theme` são o contrato visual do sistema — mudanças visuais devem partir de tokens, nunca de hex solto.
 
 ## Fonte de verdade
-- Tokens: [`src/index.css`](/C:/Users/raulr/Documents/projetos/Site/VoidShop/src/index.css) (`@theme`)
+`src/index.css` → seção `@theme`
 
-## Regras (nao negociaveis)
-- Proibido introduzir `bg-[#...]` / `text-[#...]` / `border-[#...]` se existir token equivalente.
-- Se precisar de uma nova cor/nuance recorrente: adicione token em `@theme` e use via classes.
-- Bordas padrao: `outline` / `outline-variant` (com opacidade), nao cinza aleatorio.
-- Texto:
-  - principal: `text-on-surface`
-  - suporte: `text-on-surface-variant` ou `text-outline` conforme contexto
+## Regras não negociáveis
 
-## Quando usar opacidade
-- Opacidade pode ser usada para estados (hover/disabled) e overlays.
-- Evite inventar paleta paralela via opacidades que mudam a percepcao de contraste do texto.
+### Cores
+- ❌ Proibido: `bg-[#...]`, `text-[#...]`, `border-[#...]` quando existe token equivalente.
+- ✅ Correto: `bg-background`, `text-on-surface`, `border-outline`, etc.
+- Se uma cor recorrente não tiver token: adicione em `@theme`, depois use via classe.
 
-## Saida esperada
-Quando mexer em UI, voce deve:
-- Apontar quais tokens foram usados.
-- Propor token novo apenas se o valor for reaproveitavel (>= 2 lugares).
+### Texto
+| Uso               | Token preferencial                              |
+|-------------------|-------------------------------------------------|
+| Texto principal   | `text-on-surface`                               |
+| Texto de suporte  | `text-on-surface-variant` ou `text-outline`     |
+| Texto desabilitado| token de opacidade sobre `on-surface`           |
 
+### Bordas
+- Padrão: `outline` / `outline-variant` (com opacidade via modificador Tailwind)
+- Proibido: `border-gray-*` ou hex avulso para bordas estruturais
+
+### Opacidade
+- Aceitável para estados (hover, disabled) e overlays
+- Não use opacidade para criar paleta paralela que altere a percepção de contraste do texto
+
+## Quando criar um token novo
+
+Crie token apenas se o valor for reutilizável em **≥ 2 lugares distintos**. Para uso único, questione se o componente deveria usar um token existente com modificador.
+
+## Saída esperada ao mexer em UI
+
+1. Liste os tokens usados no trecho modificado
+2. Aponte qualquer valor arbitrário encontrado e seu token substituto
+3. Se propuser token novo, justifique com os casos de uso que o motivam

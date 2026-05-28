@@ -4,12 +4,14 @@ import { Timer, ArrowRight, Star, ShoppingCart, ShieldCheck, Mail, Flame, Sparkl
 import { motion } from "motion/react";
 import { OptimizedImage } from "./OptimizedImage";
 import { optimizeImageUrl } from "../lib/image";
+import { useHeroConfig } from "../hooks/useHeroConfig";
+import { HeroBanner } from "./HeroBanner";
 
 // ─── Sub-componentes memoizados para evitar re-renders ────────────────────────
 
 // TrustBadges não depende de props dinâmicas — renderiza 1x
 const TrustBadges = memo(() => (
-  <section className="px-6 md:px-8 max-w-7xl mx-auto -mt-4 mb-16 relative z-20">
+  <section className="px-6 md:px-8 max-w-7xl mx-auto mt-6 mb-16 relative z-20">
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 bg-surface-container border border-outline-variant/60 rounded-2xl p-4 sm:p-5 shadow-2xl">
       <div className="flex items-center gap-3 p-2 text-xs">
         <div className="p-2 bg-primary/10 border border-primary/20 rounded-lg text-primary">
@@ -255,6 +257,7 @@ BestSellerRow.displayName = "BestSellerRow";
 // ─── HomeView Principal ───────────────────────────────────────────────────────
 export const HomeView: React.FC = () => {
   const { products, setView, setCategoryFilter, selectProduct, addToCart, favorites, toggleFavorite, heroProductsIds } = useApp();
+  const { config: heroConfig } = useHeroConfig();
   const [isMobileHero, setIsMobileHero] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return window.matchMedia("(max-width: 767px)").matches;
@@ -325,6 +328,10 @@ export const HomeView: React.FC = () => {
 
   const handleAddToCart = useCallback((p: any) => addToCart(p, 1), [addToCart]);
   const [isExpanded, setIsExpanded] = useState(false);
+  const heroLinkedProduct = useMemo(
+    () => products.find((product) => product.id === heroConfig.product_id) || null,
+    [heroConfig.product_id, products]
+  );
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
@@ -355,7 +362,6 @@ export const HomeView: React.FC = () => {
       <div className="absolute top-[15%] left-[-5%] w-[350px] h-[350px] bg-primary/2 blur-[100px] rounded-full pointer-events-none" />
       <div className="absolute top-[45%] right-[-5%] w-[400px] h-[400px] bg-secondary/3 blur-[120px] rounded-full pointer-events-none" />
       <div className="absolute bottom-[20%] left-[10%] w-[380px] h-[380px] bg-amber-500/2 blur-[110px] rounded-full pointer-events-none" />
-
       {/* Top Rail Banner */}
       <div className="bg-gradient-to-r from-primary/10 via-amber-600/15 to-primary/10 border-b border-outline-variant/40 py-1.5 px-4 text-center">
         <p className="font-mono text-[10px] sm:text-xs text-white/90 tracking-wider flex items-center justify-center gap-2 flex-wrap">
@@ -363,6 +369,32 @@ export const HomeView: React.FC = () => {
            FRETE GRÁTIS EXPEDIDO EM COMPRAS ACIMA DE <span className="text-primary font-bold font-sans">$500</span> • CHECKOUT GARANTIDO COM <span className="text-secondary font-bold font-sans">STRIPE</span>
         </p>
       </div>
+
+      <HeroBanner
+        bgType={heroConfig.bg_type}
+        bgValue={heroConfig.bg_value}
+        productImageUrl={heroConfig.product_image_url || heroLinkedProduct?.image || null}
+        productUrl={heroConfig.product_url}
+        headline={heroConfig.headline}
+        subtext={heroConfig.subtext}
+        ctaLabel={heroConfig.cta_label}
+        ctaSecondaryLabel={heroConfig.cta_secondary_label}
+        textColor={heroConfig.text_color}
+        ctaBgColor={heroConfig.cta_bg_color}
+        ctaTextColor={heroConfig.cta_text_color}
+        ctaSecondaryBgColor={heroConfig.cta_secondary_bg_color}
+        ctaSecondaryTextColor={heroConfig.cta_secondary_text_color}
+        currentPrice={heroLinkedProduct?.price ?? null}
+        originalPrice={heroLinkedProduct?.originalPrice ?? null}
+        onCtaClick={() => {
+          if (heroLinkedProduct) selectProduct(heroLinkedProduct);
+          setView(heroLinkedProduct ? "details" : "catalog");
+        }}
+        onSecondaryCtaClick={() => {
+          if (heroLinkedProduct) selectProduct(heroLinkedProduct);
+          setView(heroLinkedProduct ? "details" : "catalog");
+        }}
+      />
 
       {/* Toast */}
       {toastMessage && (
@@ -373,211 +405,7 @@ export const HomeView: React.FC = () => {
       )}
 
       {/* ── HERO SECTION ─────────────────────────────────────────────────────── */}
-      <section className="relative isolate flex min-h-[80svh] items-center overflow-hidden touch-pan-y -mt-18">
-        <div className="absolute inset-0 -z-10 bg-gradient-to-br from-[#120a05] via-[#090503] to-black" />
-        <div aria-hidden className="absolute inset-0 -z-10 opacity-30" style={{ background: 'radial-gradient(ellipse at 30% 40%, rgba(217,119,6,0.22), transparent 55%), radial-gradient(ellipse at 75% 65%, rgba(139,92,43,0.15), transparent 50%)' }} />
-
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 md:px-8 w-full group/hero pb-8 pt-10 md:pb-12 md:pt-16">
-          {activeSlides.length > 0 && (() => {
-            const slide = activeSlides[currentSlide];
-            return (
-              <div key={slide.id} className="w-full">
-                {/* DESKTOP HERO */}
-                {!isMobileHero && (
-                <div className="md:grid grid-cols-[1.1fr_1fr] items-center gap-10 text-white w-full min-h-[380px]">
-                  <motion.div 
-                    initial={{ opacity: 0, x: -30 }} 
-                    animate={{ opacity: 1, x: 0 }} 
-                    transition={{ duration: 0.5 }} 
-                    className="space-y-6 text-left" // Aumentei o espaço entre os elementos filhos
-                  >
-                    {/* Header com Tag */}
-                    <div className="inline-block px-3 py-1 bg-white/5 border border-primary/30 rounded-full">
-                      <span className="font-mono text-[9px] uppercase font-bold text-primary tracking-widest flex items-center gap-1.5">
-                        <Sparkles className="w-3 h-3 text-primary animate-pulse" />
-                        {slide.tag || "DESTAQUE PREMIUM"}
-                      </span>
-                    </div>
-
-                    {/* Título */}
-                    <h1 className="font-display text-4xl sm:text-5xl lg:text-7xl font-bold leading-[0.95] tracking-tight">
-                      {slide.name.split(" ")[0]} <br/>
-                      <span className="bg-gradient-to-r from-primary to-amber-500 bg-clip-text text-transparent">
-                        {slide.name.split(" ").slice(1).join(" ") || "ULTRA PRO"}
-                      </span>
-                    </h1>
-
-                    {/* Descrição */}
-                    <div className="text-xs sm:text-sm text-white/80 max-w-xl font-normal leading-relaxed">
-                      {slide.description.length > 250 && !isExpanded 
-                        ? `${slide.description.slice(0, 250)}...` 
-                        : slide.description}
-                      {slide.description.length > 250 && (
-                        <button 
-                          onClick={() => setIsExpanded(!isExpanded)}
-                          className="ml-1 text-primary font-bold underline cursor-pointer hover:opacity-80"
-                        >
-                          {isExpanded ? "Ver menos" : "Ver mais"}
-                        </button>
-                      )}
-                    </div>
-
-                    {/* CONTAINER DE PREÇO E BOTÕES (Organizado em coluna para evitar ficar torto) */}
-                    <div className="flex flex-col gap-4">
-                      {/* Bloco de Preços */}
-                      <div className="flex flex-col gap-0.5">
-                        {slide.originalPrice && slide.originalPrice > slide.price && (
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs text-white/50 line-through font-mono">
-                              R${slide.originalPrice.toFixed(2).replace('.', ',')}
-                            </span>
-                            <span className="bg-red-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-sm">
-                              -{Math.round(((slide.originalPrice - slide.price) / slide.originalPrice) * 100)}% OFF 
-                            </span>
-                          </div>
-                        )}
-                        <span className="font-extrabold text-3xl sm:text-4xl text-white font-mono">
-                          R${slide.price.toFixed(2).replace('.', ',')}
-                        </span>
-                        <p className="text-[11px] text-white/60 font-mono">em até 12x sem juros no cartão</p>
-                      </div>
-
-                      {/* Botões */}
-                      <div className="flex flex-col gap-2.5">
-                        {/* Flag de desconto acima do botão */}
-                        <div className="flex gap-2.5">
-                          <button onClick={() => { handleAddToCart(slide); triggerToast(`⚡ Adicionado ao pedido: ${slide.name}`); }}
-                            className="px-8 py-3.5 bg-primary text-on-primary font-bold rounded-full hover:opacity-90 cursor-pointer active:scale-95 transition-all text-xs font-mono uppercase tracking-wider shadow-lg flex items-center gap-1.5">
-                            Compre Agora <ArrowRight className="w-4 h-4 ml-0.5" />
-                          </button>
-                          <button onClick={() => selectProduct(slide)}
-                            className="px-8 py-3.5 bg-white/5 hover:bg-white/10 text-white font-bold rounded-full border border-white/10 cursor-pointer transition-all text-xs font-mono uppercase tracking-wider">
-                            Saber Mais
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-
-                 <motion.div 
-                    initial={{ opacity: 0, scale: 0.95 }} 
-                    animate={{ opacity: 1, scale: 1 }} 
-                    transition={{ duration: 0.6 }} 
-                    className="relative flex justify-center items-center w-full"
-                  >
-                    <div className="absolute w-[80%] h-[80%] bg-primary/10 blur-[100px] rounded-full pointer-events-none" />
-                    
-                    <OptimizedImage
-                      src={slide.image}
-                      alt={slide.name}
-                      priority={true}
-                      width={500}
-                      height={450}
-                      sizes="(max-width: 1024px) 45vw, 500px"
-                      // Aumentei o max-width e a altura para dar mais destaque
-                      className="relative z-10 w-full max-w-[350px] lg:max-w-[500px] h-[400px] lg:h-[450px] rounded-3xl border-2 border-white/10 shadow-3xl drop-shadow-[0_20px_40px_rgba(0,0,0,0.85)] hover:scale-102 transition-transform duration-500 cursor-pointer animate-phone-float"
-                      objectFit="cover"
-                      onClick={() => selectProduct(slide)}
-                      skeletonClassName="w-full max-w-[350px] lg:max-w-[500px] h-[400px] lg:h-[450px] rounded-3xl"
-                    />
-                  </motion.div>
-                </div>
-                )}
-
-                {/* MOBILE HERO */}
-                {isMobileHero && (
-                <div className="text-white w-full space-y-6">
-                  <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="text-center space-y-2.5">
-                    <div className="inline-block px-2.5 py-0.5 bg-white/5 border border-primary/25 rounded-full">
-                      <span className="font-mono text-[8px] uppercase font-bold text-primary tracking-widest flex items-center gap-1 justify-center">
-                        <Sparkles className="w-2.5 h-2.5 text-primary" />
-                        {slide.tag || "DESTAQUE PREMIUM"}
-                      </span>
-                    </div>
-                    <h1 className="font-display text-3xl font-bold leading-tight uppercase tracking-tight">
-                      {slide.name.split(" ")[0]}{" "}
-                      <span className="bg-gradient-to-r from-primary to-amber-500 bg-clip-text text-transparent">
-                        {slide.name.split(" ").slice(1).join(" ") || "ULTRA PRO"}
-                      </span>
-                    </h1>
-                    <p className="text-[11px] text-white/70 px-4 leading-relaxed font-sans line-clamp-2">{slide.description}</p>
-                  </motion.div>
-
-                  <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }} className="relative flex justify-center items-center w-full px-4">
-                    <div className="absolute w-[75%] h-[75%] bg-primary/10 blur-[70px] rounded-full pointer-events-none" />
-                    {/* Mobile hero também priority=true para LCP mobile */}
-                    <OptimizedImage
-                      src={slide.image}
-                      alt={slide.name}
-                      priority={true}
-                      width={320}
-                      height={280}
-                      sizes="(max-width: 480px) 92vw, 320px"
-                      className="relative z-10 w-full max-w-[320px] h-[280px] rounded-3xl border-2 border-white/10 shadow-3xl drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] cursor-pointer"
-                      objectFit="cover"
-                      onClick={() => selectProduct(slide)}
-                      skeletonClassName="w-full max-w-[320px] h-[280px] rounded-3xl"
-                    />
-                  </motion.div>
-
-                  <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="space-y-4">
-                    <div className="text-center space-y-1">
-                      <p className="text-outline font-mono text-[9px] uppercase tracking-wider">Disponível por apenas</p>
-                      {slide.originalPrice && slide.originalPrice > slide.price && (
-                        <p className="text-white/45 font-mono text-sm line-through">
-                          R${slide.originalPrice.toFixed(2).replace('.', ',')}
-                        </p>
-                      )}
-                      <p className="text-primary font-black text-2xl font-sans">R${slide.price.toFixed(2).replace('.', ',')}</p>
-                      {slide.originalPrice && slide.originalPrice > slide.price && (
-                        <span className="inline-flex items-center gap-1 bg-red-600 text-white text-[10px] font-black px-2.5 py-1 rounded font-mono shadow-md">
-                          <Flame className="w-3 h-3 text-orange-300" />
-                          -{Math.round(((slide.originalPrice - slide.price) / slide.originalPrice) * 100)}% OFF
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-col gap-2 px-6 w-full max-w-xs mx-auto">
-                      <button onClick={() => { handleAddToCart(slide); triggerToast(`⚡ Adicionado ao pedido: ${slide.name}`); }}
-                        className="w-full py-3 bg-primary text-on-primary font-bold rounded-full transition-all text-xs font-mono uppercase tracking-wider shadow-lg flex items-center justify-center gap-1.5 cursor-pointer active:scale-95">
-                        <ShoppingCart className="w-4 h-4" /> Adicionar ao carrinho
-                      </button>
-                      <button onClick={() => { handleAddToCart(slide); setView("cart"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-                        className="w-full py-2.5 bg-white/5 hover:bg-white/10 text-white font-bold rounded-full border border-white/10 cursor-pointer transition-all text-xs font-mono uppercase tracking-wider flex items-center justify-center gap-1">
-                        Comprar agora <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </motion.div>
-                </div>
-                )}
-              </div>
-            );
-          })()}
-
-          {/* Carousel Controls */}
-          {activeSlides.length > 1 && (
-            <>
-              <button onClick={() => setCurrentSlide(prev => (prev - 1 + activeSlides.length) % activeSlides.length)}
-                className="absolute left-2 sm:left-4 top-[50%] -translate-y-1/2 p-2 rounded-full bg-black/40 border border-white/10 hover:bg-primary hover:border-primary hover:text-on-primary text-white cursor-pointer active:scale-90 transition-all opacity-100 md:opacity-0 md:group-hover/hero:opacity-100 duration-300 pointer-events-auto">
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <button onClick={() => setCurrentSlide(prev => (prev + 1) % activeSlides.length)}
-                className="absolute right-2 sm:right-4 top-[50%] -translate-y-1/2 p-2 rounded-full bg-black/40 border border-white/10 hover:bg-primary hover:border-primary hover:text-on-primary text-white cursor-pointer active:scale-90 transition-all opacity-100 md:opacity-0 md:group-hover/hero:opacity-100 duration-300 pointer-events-auto">
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </>
-          )}
-          {activeSlides.length > 1 && (
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
-              {activeSlides.map((_, idx) => (
-                <button key={idx} onClick={() => setCurrentSlide(idx)}
-                  className={`h-1.5 rounded-full cursor-pointer transition-all ${currentSlide === idx ? "w-6 bg-primary" : "w-1.5 bg-outline-variant hover:bg-white"}`} />
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Trust Badges — componente memoizado, não re-renderiza */}
+            {/* Trust Badges — componente memoizado, não re-renderiza */}
       <TrustBadges />
 
       {/* ── CATEGORIAS ─────────────────────────────────────────────────── */}
@@ -741,3 +569,5 @@ export const HomeView: React.FC = () => {
     </div>
   );
 };
+
+

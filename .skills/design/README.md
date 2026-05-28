@@ -1,14 +1,28 @@
-# Design Skills (VoidShop)
+# Design Skills — VoidShop
 
-Estas skills sao "atalhos" de comportamento para o agente quando voce quiser consistencia de UI.
+Skills de comportamento para garantir consistência de UI no VoidShop.
 
-Uso sugerido (exemplos de prompt):
-- "Use a skill voidshop-design-core e refatore o Header para ficar consistente com os tokens."
-- "Use a skill voidshop-tailwind-tokens: elimine cores hardcoded desse componente."
-- "Use a skill voidshop-a11y-ui: corrija foco/teclado desse drawer."
-- "Use a skill voidshop-motion-feedback: ajuste as animacoes do toast para ficarem mais discretas."
+## Mapa das skills
 
-Fonte de verdade do sistema:
-- [`DESIGN.md`](/C:/Users/raulr/Documents/projetos/Site/VoidShop/DESIGN.md)
-- [`ANTI_PATTERNS.md`](/C:/Users/raulr/Documents/projetos/Site/VoidShop/ANTI_PATTERNS.md)
+| Skill                      | Quando usar                                              |
+|----------------------------|----------------------------------------------------------|
+| `voidshop-design-core`     | Ponto de entrada para qualquer mudança de UI/UX          |
+| `voidshop-tailwind-tokens` | Corrigir cores hardcoded / auditar uso de tokens         |
+| `voidshop-a11y-ui`         | Revisar foco, teclado, semântica e acessibilidade        |
+| `voidshop-motion-feedback` | Adicionar ou ajustar animações, loading e toasts         |
+| `glassmorphism`            | Criar componentes com efeito de vidro fosco              |
 
+## Exemplos de uso
+
+```
+Use a skill voidshop-design-core e refatore o Header para ficar consistente com os tokens.
+Use a skill voidshop-tailwind-tokens: elimine cores hardcoded desse componente.
+Use a skill voidshop-a11y-ui: corrija foco e navegação por teclado nesse drawer.
+Use a skill voidshop-motion-feedback: deixe as animações do toast mais discretas.
+```
+
+## Fontes de verdade do sistema
+
+- `DESIGN.md` — tokens, paleta, tipografia, componentes canônicos
+- `ANTI_PATTERNS.md` — o que nunca fazer
+- `src/index.css` (`@theme`) — tokens Tailwind v4 ativos

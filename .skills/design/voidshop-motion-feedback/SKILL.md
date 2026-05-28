@@ -1,6 +1,11 @@
 ---
 name: voidshop-motion-feedback
-description: Motion e feedback com intencao (library motion + CSS animations existentes): loading, transicoes, toasts e drawers sem exagero.
+description: >
+  Motion e feedback visual com intenção no VoidShop (lib motion + animações CSS): loading states,
+  transições de tela, toasts, drawers e micro-interações sem exagero. Use sempre que o usuário
+  pedir para adicionar, ajustar ou revisar animações, transições, estados de loading, toasts ou
+  qualquer feedback visual que envolva movimento. Também use ao auditar animações existentes em
+  busca de efeitos excessivos ou sem propósito.
 license: MIT
 metadata:
   author: VoidShop
@@ -8,32 +13,42 @@ metadata:
 
 # Skill: VoidShop Motion & Feedback
 
-## Missao
-Usar animacao para reforcar hierarquia e feedback (nao para decorar). Evitar sensacao "parque de diversoes".
+## Missão
+Usar animação para reforçar hierarquia e feedback de ação — nunca para decorar. Evitar a sensação de "parque de diversões".
 
-## Fonte de verdade
-- Animacoes CSS existentes: [`src/index.css`](/C:/Users/raulr/Documents/projetos/Site/VoidShop/src/index.css)
-- Lib de motion: dependencia `motion`
+## Fontes de verdade
+- Animações CSS existentes: `src/index.css`
+- Biblioteca de motion: `motion` (dependência do projeto)
 
-## Regras
-- Animacao precisa de objetivo: transicao de estado, entrada/saida de UI, feedback de acao.
-- Prefira duracoes curtas e curvas suaves (0.18s - 0.35s) para UI.
-- Nao empilhe animacoes (ex.: fade + slide + scale) sem motivo.
-- Loading:
-  - nao causar layout shift
-  - preferir skeleton/spinner com dimensoes fixas
+> Antes de criar uma animação nova, verifique se uma existente já atende.
 
-## Padrões sugeridos
-- Entrada de drawer/painel: slide + fade leve.
-- Toast: aparecer rapido, ficar estavel, permitir fechar, auto-dismiss apenas para informacoes curtas.
-- Cards: hover com sombra/borda sutil (padrao existente em `.deal-card` / `.card-gradient-border`).
+## Princípios
+
+| Princípio          | Descrição                                                           |
+|--------------------|---------------------------------------------------------------------|
+| Propósito          | Toda animação precisa de objetivo: transição de estado, entrada/saída de UI ou feedback de ação |
+| Duração            | 0.18s–0.35s para UI; reserve durações mais longas para transições de página |
+| Simplicidade       | Não empilhe fade + slide + scale sem motivo claro                  |
+| Estabilidade       | Loading não pode causar layout shift; use skeleton/spinner com dimensões fixas |
+
+## Padrões recomendados
+
+| Contexto              | Padrão                                                                 |
+|-----------------------|------------------------------------------------------------------------|
+| Drawer / painel       | Slide + fade leve na entrada e saída                                  |
+| Toast                 | Aparece rápido → fica estável → permite fechar → auto-dismiss só para infos curtas |
+| Cards (hover)         | Sombra e borda sutil — aproveite `.deal-card` / `.card-gradient-border` existentes |
+| Feedback de clique    | Escala leve (0.97) ou pulse rápido para confirmar ação               |
+| Erro / shake          | Shake curto e controlado; ofereça `prefers-reduced-motion` alternativo |
 
 ## Acessibilidade
-- Se a animacao for intensa (shake forte, parallax), oferecer alternativa ou reduzir quando o usuario preferir menos motion.
+- Animações intensas (shake forte, parallax) devem respeitar `prefers-reduced-motion: reduce`.
+- Nunca use animação como único indicador de estado (ex.: spinner sem texto alternativo).
 
-## Saida esperada
-Quando voce adicionar motion:
-- Descreva o objetivo (ex.: "reforcar que o carrinho abriu").
-- Declare o estado inicial/final e quando dispara (mount/unmount/hover/click).
-- Evite criar nova animacao se uma existente atende.
+## Saída esperada ao adicionar motion
 
+1. **Objetivo:** descreva o que a animação comunica (ex.: "reforça que o carrinho foi aberto")
+2. **Estado inicial → final:** declare os valores de início e fim
+3. **Gatilho:** mount / unmount / hover / click / foco
+4. **Token de duração/easing** utilizado ou proposto
+5. **Fallback** para `prefers-reduced-motion` se a animação for intensa

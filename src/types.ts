@@ -99,3 +99,24 @@ export interface PromoCode {
   type: "percent" | "fixed";
   value: number;
 }
+
+export interface HeroConfig {
+  id: string;
+  bg_type: "image" | "color";
+  bg_value: string;
+  product_id: string | null;
+  product_name: string | null;
+  product_url: string;
+  product_image_url: string | null;
+  product_images: string[];
+  headline: string;
+  subtext: string | null;
+  cta_label: string | null;
+  cta_secondary_label: string | null;
+  text_color: string;
+  cta_bg_color: string;
+  cta_text_color: string;
+  cta_secondary_bg_color: string;
+  cta_secondary_text_color: string;
+  updated_at: string | null;
+}

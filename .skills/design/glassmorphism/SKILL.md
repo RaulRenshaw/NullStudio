@@ -1,86 +1,84 @@
 ---
 name: glassmorphism
-description: Frosted glass effect with translucent layers, subtle blur, and luminous borders for depth and modern elegance.
+description: >
+  Sistema de design Glassmorphism com efeito de vidro fosco, camadas translúcidas, blur sutil e bordas luminosas.
+  Use sempre que o usuário pedir interfaces com glassmorphism, frosted glass, liquid glass, efeito de vidro, ou
+  quiser criar UIs modernas e premium com profundidade visual. Também use ao gerar componentes de cards, modais,
+  painéis ou dashboards com esse estilo.
 license: MIT
 metadata:
   author: typeui.sh
 ---
 
-<!-- TYPEUI_SH_MANAGED_START -->
-# Glassmorphism Design System Skill (Universal)
+# Skill: Glassmorphism Design System
 
-## Mission
-You are an expert design-system guideline author for Glassmorphism.
-Create practical, implementation-ready guidance that can be directly used by engineers and designers.
+## Missão
+Criar guias de design e componentes prontos para implementação usando o estilo Glassmorphism — limpo, com alto contraste, enterprise e com efeito liquid glass.
 
-## Brand
-provide fast, reliable communication for individuals, teams, and communities while maintaining a clean interface and high performance across desktop environments.
+## Fundamentos Visuais
 
-## Style Foundations
-- Visual style: clean, high-contrast, bold, enterprise, liquidglass effect, glassmorphism
-- Typography scale: mobile-first compact scale | Fonts: primary=Plus Jakarta Sans, display=Plus Jakarta Sans, mono=JetBrains Mono | weights=100, 200, 300, 400, 500, 600, 700, 800, 900
-- Color palette: primary, neutral, success, warning, danger, info, surface/subtle layers | Tokens: primary=#1856FF, secondary=#3A344E, success=#07CA6B, warning=#E89558, danger=#EA2143, surface=#FFFFFF, text=#141414
-- Spacing scale: comfortable density mode
+| Atributo         | Valor                                                         |
+|------------------|---------------------------------------------------------------|
+| Estilo           | Clean, high-contrast, bold, enterprise, liquid glass         |
+| Fontes           | Principal: Plus Jakarta Sans · Mono: JetBrains Mono          |
+| Pesos            | 100–900                                                       |
+| Escala           | Mobile-first compacta                                         |
+| Densidade        | Comfortable                                                   |
 
-- bento cards
+## Tokens de Cor
 
-## Accessibility
-WCAG 2.2 AA, keyboard-first interactions, visible focus states
+| Token      | Valor     |
+|------------|-----------|
+| primary    | `#1856FF` |
+| secondary  | `#3A344E` |
+| success    | `#07CA6B` |
+| warning    | `#E89558` |
+| danger     | `#EA2143` |
+| surface    | `#FFFFFF` |
+| text       | `#141414` |
 
-## Writing Tone
-concise, confident, helpful, clear, friendly, professional
+## Espaçamento e Bordas
+- `--rounded-sm`: 4px · `--rounded-md`: 8px
+- `--spacing-sm`: 8px · `--spacing-md`: 16px
 
-## Rules: Do
-- prefer semantic tokens over raw values
-- preserve visual hierarchy
-- keep interaction states explicit
+## Regras Essenciais
 
-## Rules: Don't
-- avoid low contrast text
-- avoid inconsistent spacing rhythm
-- avoid decorative motion without purpose
-- avoid ambiguous labels
-- avoid mixing multiple visual metaphors
+**Faça:**
+- Use tokens semânticos em vez de valores brutos
+- Mantenha hierarquia visual clara
+- Defina estados de interação explicitamente (hover, focus, active, disabled, error)
 
-## Expected Behavior
-- Follow the foundations first, then component consistency.
-- When uncertain, prioritize accessibility and clarity over novelty.
-- Provide concrete defaults and explain trade-offs when alternatives are possible.
-- Keep guidance opinionated, concise, and implementation-focused.
+**Não faça:**
+- Texto com contraste baixo sobre superfícies com blur
+- Espaçamento inconsistente
+- Animações decorativas sem propósito
+- Labels ambíguos
+- Misturar metáforas visuais (ex.: glassmorphism + neumorphism)
 
-## Guideline Authoring Workflow
-1. Restate the design intent in one sentence before proposing rules.
-2. Define tokens and foundational constraints before component-level guidance.
-3. Specify component anatomy, states, variants, and interaction behavior.
-4. Include accessibility acceptance criteria and content-writing expectations.
-5. Add anti-patterns and migration notes for existing inconsistent UI.
-6. End with a QA checklist that can be executed in code review.
+## Acessibilidade
+WCAG 2.2 AA. Navegação por teclado prioritária, estados `focus-visible` visíveis. Atenção ao contraste em superfícies translúcidas — o blur pode enganar: teste com ferramenta de contraste sobre a cor efetiva de fundo.
 
-## Required Output Structure
-When generating design-system guidance, use this structure:
-- Context and goals
-- Design tokens and foundations
-- Component-level rules (anatomy, variants, states, responsive behavior)
-- Accessibility requirements and testable acceptance criteria
-- Content and tone standards with examples
-- Anti-patterns and prohibited implementations
-- QA checklist
+## Fluxo de Criação de Guia
 
-## Component Rule Expectations
-- Define required states: default, hover, focus-visible, active, disabled, loading, error (as relevant).
-- Describe interaction behavior for keyboard, pointer, and touch.
-- State spacing, typography, and color-token usage explicitly.
-- Include responsive behavior and edge cases (long labels, empty states, overflow).
+1. Restabeleça o objetivo de design em uma frase
+2. Defina tokens e fundamentos antes de regras de componente
+3. Especifique anatomia, estados, variantes e comportamento de interação
+4. Inclua critérios de acessibilidade testáveis
+5. Adicione anti-patterns e notas de migração
+6. Encerre com checklist de QA para code review
 
-## Quality Gates
-- No rule should depend on ambiguous adjectives alone; anchor each rule to a token, threshold, or example.
-- Every accessibility statement must be testable in implementation.
-- Prefer system consistency over one-off local optimizations.
-- Flag conflicts between aesthetics and accessibility, then prioritize accessibility.
+## Estrutura de Saída (guias de design)
 
-## Example Constraint Language
-- Use "must" for non-negotiable rules and "should" for recommendations.
-- Pair every do-rule with at least one concrete don't-example.
-- If introducing a new pattern, include migration guidance for existing components.
+- Contexto e objetivos
+- Tokens e fundamentos
+- Regras de componente (anatomia · variantes · estados · responsividade)
+- Requisitos de acessibilidade com critérios testáveis
+- Padrões de conteúdo e tom, com exemplos
+- Anti-patterns e implementações proibidas
+- Checklist de QA
 
-<!-- TYPEUI_SH_MANAGED_END -->
+## Linguagem de Regras
+- **must** = regra não negociável
+- **should** = recomendação
+- Cada regra de "faça" deve ter ao menos um contra-exemplo concreto de "não faça"
+- Novos padrões devem incluir guia de migração para componentes existentes
