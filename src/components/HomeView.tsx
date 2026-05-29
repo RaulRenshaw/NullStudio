@@ -10,8 +10,14 @@ import { OptimizedImage } from "./OptimizedImage";
 const sectionReveal = {
   initial: { opacity: 0, y: 14 },
   whileInView: { opacity: 1, y: 0 },
-  transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] },
-  viewport: { once: true, amount: 0.2 },
+  transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] },
+  viewport: { once: false, amount: 0.2 },
+} as const;
+
+const itemReveal = {
+  initial: { opacity: 0, y: 24 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: false, amount: 0.2 },
 } as const;
 
 const benefitIcons = {
@@ -226,7 +232,10 @@ export const HomeView: React.FC = () => {
   }, [toast]);
 
   return (
-    <div className="bg-[#080d13] pb-20 text-[#e8eef6]">
+    <div
+      className="pb-20 text-[#e8eef6]"
+      style={{ background: "radial-gradient(circle, #0A2540 0%, #003b73 100%)" }}
+    >
       <div className="border-b border-[#1a2632] bg-[#0a1118] px-4 py-2 text-center text-[11px] text-[#b9c8d8]">
         Entrega nacional · Checkout seguro · Garantia oficial VOID
       </div>
@@ -273,12 +282,18 @@ export const HomeView: React.FC = () => {
         </div>
       ) : null}
 
+
       <motion.section {...sectionReveal} className="mx-auto mt-14 max-w-7xl px-6 md:px-8">
         <div className="grid grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-12">
           {editorialSections.map((section, index) => {
             const style = editorialBlockStyle(index);
             return (
-              <article key={section.id} className={style.wrapper}>
+              <motion.article
+                key={section.id}
+                className={style.wrapper}
+                {...itemReveal} 
+                transition={{ duration: 1.5, ease: [0.22, 1, 0.36, 1], delay: Math.min(index * 0.12, 0.36) }}
+              >
                 <button
                   type="button"
                   onClick={() => handleEditorialClick(section.ctaLink)}
@@ -303,7 +318,7 @@ export const HomeView: React.FC = () => {
                     {section.ctaText || "Descobrir →"}
                   </span>
                 </button>
-              </article>
+              </motion.article>
             );
           })}
         </div>
@@ -360,16 +375,22 @@ export const HomeView: React.FC = () => {
       </motion.section>
 
       <motion.section {...sectionReveal} className="mx-auto mt-24 max-w-7xl px-6 md:px-8">
-        <div className="mb-10 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <div className="mb-6 flex flex-col gap-5 md:mb-10 md:flex-row md:items-end md:justify-between md:gap-6">
           <div>
-            <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-blue-500">Destaques</p>
-            <h2 className="text-4xl font-semibold tracking-tight text-white md:text-6xl">Produtos em destaque</h2>
-            <p className="mt-4 text-white/60">Tecnologia premium para elevar o seu setup.</p>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-blue-500 md:text-sm md:tracking-wide">
+              Destaques
+            </p>
+            <h2 className="text-3xl font-semibold leading-tight tracking-tight text-white sm:text-4xl md:text-6xl">
+              Produtos em destaque
+            </h2>
+            <p className="mt-3 max-w-xl text-sm text-white/60 md:mt-4 md:text-base">
+              Tecnologia premium para elevar o seu setup.
+            </p>
           </div>
-          <div className="flex gap-3">
+          <div className="hidden md:flex md:gap-3">
             <button
               onClick={() => setActiveFilter("best")}
-              className={`rounded-xl border px-5 py-3 text-sm transition ${
+              className={`whitespace-nowrap rounded-xl border px-5 py-3 text-sm transition ${
                 activeFilter === "best"
                   ? "border-white/30 text-white"
                   : "border-white/10 text-white/70 hover:border-white/25 hover:text-white"
@@ -379,7 +400,7 @@ export const HomeView: React.FC = () => {
             </button>
             <button
               onClick={() => setActiveFilter("new")}
-              className={`rounded-xl border px-5 py-3 text-sm transition ${
+              className={`whitespace-nowrap rounded-xl border px-5 py-3 text-sm transition ${
                 activeFilter === "new"
                   ? "border-white/30 text-white"
                   : "border-white/10 text-white/70 hover:border-white/25 hover:text-white"
@@ -389,7 +410,7 @@ export const HomeView: React.FC = () => {
             </button>
             <button
               onClick={() => setActiveFilter("kits")}
-              className={`rounded-xl border px-5 py-3 text-sm transition ${
+              className={`whitespace-nowrap rounded-xl border px-5 py-3 text-sm transition ${
                 activeFilter === "kits"
                   ? "border-white/30 text-white"
                   : "border-white/10 text-white/70 hover:border-white/25 hover:text-white"
@@ -399,18 +420,55 @@ export const HomeView: React.FC = () => {
             </button>
           </div>
         </div>
+        <div className="sticky top-[64px] z-30 -mx-6 mb-6 flex gap-2 overflow-x-auto bg-[#12171f]/95 px-6 py-3 backdrop-blur-md md:hidden">
+          <button
+            onClick={() => setActiveFilter("best")}
+            className={`shrink-0 rounded-full px-4 py-2 text-xs font-mono font-bold uppercase transition-all border ${
+              activeFilter === "best"
+                ? "bg-primary text-on-primary border-primary shadow-lg shadow-primary/20"
+                : "bg-surface-container border-outline-variant/60 text-on-surface-variant hover:text-white"
+            }`}
+          >
+            Mais vendidos
+          </button>
+          <button
+            onClick={() => setActiveFilter("new")}
+            className={`shrink-0 rounded-full px-4 py-2 text-xs font-mono font-bold uppercase transition-all border ${
+              activeFilter === "new"
+                ? "bg-primary text-on-primary border-primary shadow-lg shadow-primary/20"
+                : "bg-surface-container border-outline-variant/60 text-on-surface-variant hover:text-white"
+            }`}
+          >
+            Lançamentos
+          </button>
+          <button
+            onClick={() => setActiveFilter("kits")}
+            className={`shrink-0 rounded-full px-4 py-2 text-xs font-mono font-bold uppercase transition-all border ${
+              activeFilter === "kits"
+                ? "bg-primary text-on-primary border-primary shadow-lg shadow-primary/20"
+                : "bg-surface-container border-outline-variant/60 text-on-surface-variant hover:text-white"
+            }`}
+          >
+            Combos/Kits
+          </button>
+        </div>
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-12">
           {filteredProducts.map((product, index) => {
             const spanClass = index < 4 ? "lg:col-span-3" : "lg:col-span-4";
             return (
-              <div key={product.id} className={spanClass}>
+              <motion.div
+                key={product.id}
+                className={spanClass}
+                {...itemReveal}
+                transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1], delay: Math.min(index * 0.06, 0.3) }}
+              >
                 <ProductCard
                   product={product}
                   media={resolveProductMedia(product)}
                   onSelect={selectProduct}
                   onAdd={handleAddToCart}
                 />
-              </div>
+              </motion.div>
             );
           })}
         </div>
@@ -433,9 +491,11 @@ export const HomeView: React.FC = () => {
         </div>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           {homeConfig.social_gallery.map((item, index) => (
-            <figure
+            <motion.figure
               key={item.id}
               className={`group overflow-hidden rounded-xl ${index % 5 === 0 ? "md:col-span-2 md:row-span-2" : ""}`}
+              {...itemReveal}
+              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1], delay: Math.min(index * 0.06, 0.3) }}
             >
               <div className={index % 5 === 0 ? "aspect-[16/11]" : "aspect-square"}>
                 <OptimizedImage
@@ -446,7 +506,7 @@ export const HomeView: React.FC = () => {
                   sizes="(max-width: 768px) 50vw, 25vw"
                 />
               </div>
-            </figure>
+            </motion.figure>
           ))}
         </div>
       </motion.section>

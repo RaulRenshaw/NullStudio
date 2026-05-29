@@ -68,35 +68,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   const imageTransform = isMobile
     ? "translate3d(0,0,0)"
     : `translate3d(${parallax.x}px, ${parallax.y}px, 0) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`;
-  const imagePool = Array.from(
-    new Set([productImageUrl, ...(productImages || [])].filter((item): item is string => Boolean(item)))
-  );
-  const primaryImage = imagePool[0] || null;
-  const secondaryImage = imagePool.find((image) => image !== primaryImage) || null;
-  const [secondaryLoaded, setSecondaryLoaded] = useState(false);
-  const [isHoveringProduct, setIsHoveringProduct] = useState(false);
-  const [secondaryFailed, setSecondaryFailed] = useState(false);
-
-  useEffect(() => {
-    setIsHoveringProduct(false);
-    setSecondaryFailed(false);
-    if (!secondaryImage) {
-      setSecondaryLoaded(false);
-      return;
-    }
-    const probe = new Image();
-    probe.onload = () => setSecondaryLoaded(true);
-    probe.onerror = () => {
-      setSecondaryLoaded(false);
-      setSecondaryFailed(true);
-    };
-    probe.src = secondaryImage;
-    return () => {
-      probe.onload = null;
-      probe.onerror = null;
-    };
-  }, [secondaryImage]);
-  const canSwap = Boolean(secondaryImage && secondaryLoaded && !secondaryFailed);
+  const heroImage = productImageUrl || productImages?.find(Boolean) || null;
 
   return (
     <section className="relative w-full overflow-hidden min-h-[78svh] md:min-h-[75svh]" style={backgroundStyle}>
@@ -129,44 +101,13 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
               setParallax({ x: 0, y: 0 });
             }}
           >
-            {primaryImage ? (
-              canSwap ? (
-                <div
-                  className="relative w-full max-w-[320px] h-[34svh] md:h-[62svh] md:max-h-[620px] md:max-w-[520px] cursor-pointer"
-                  onMouseEnter={() => setIsHoveringProduct(true)}
-                  onMouseLeave={() => setIsHoveringProduct(false)}
-                >
-                  <img
-                    src={primaryImage}
-                    alt={headline}
-                    className={`absolute inset-0 h-full w-full object-contain hero-product-image drop-shadow-[0_28px_35px_rgba(0,0,0,0.5)] transition-all duration-500 ease-in-out ${
-                      isHoveringProduct ? "opacity-0 scale-95" : "opacity-100 scale-100"
-                    }`}
-                    style={{ transform: imageTransform }}
-                  />
-                  <img
-                    src={secondaryImage!}
-                    alt={`${headline} - alternativa`}
-                    className={`absolute inset-0 h-full w-full object-contain hero-product-image drop-shadow-[0_28px_35px_rgba(0,0,0,0.5)] transition-all duration-500 ease-in-out ${
-                      isHoveringProduct ? "opacity-100 scale-100" : "opacity-0 scale-105"
-                    }`}
-                    style={{ transform: imageTransform }}
-                    onError={() => {
-                      setSecondaryFailed(true);
-                      setIsHoveringProduct(false);
-                    }}
-                  />
-                </div>
-              ) : (
-                <>
-                  <img
-                    src={primaryImage}
-                    alt={headline}
-                    className="hero-product-image w-full max-w-[320px] max-h-[34svh] md:max-h-none md:max-w-[520px] object-contain drop-shadow-[0_28px_35px_rgba(0,0,0,0.5)]"
-                    style={{ transform: imageTransform }}
-                  />
-                </>
-              )
+            {heroImage ? (
+              <img
+                src={heroImage}
+                alt={headline}
+                className="hero-product-image w-full max-w-[320px] max-h-[34svh] md:max-h-none md:max-w-[520px] object-contain drop-shadow-[0_28px_35px_rgba(0,0,0,0.5)]"
+                style={{ transform: imageTransform }}
+              />
             ) : (
               <div className="w-[240px] h-[240px] bg-transparent" />
             )}
