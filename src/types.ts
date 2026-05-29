@@ -120,3 +120,63 @@ export interface HeroConfig {
   cta_secondary_text_color: string;
   updated_at: string | null;
 }
+
+export interface HomeCategoryCard {
+  id: string;
+  title: string;
+  subtitle: string;
+  category: string;
+  link: string;
+  image: string;
+  order: number;
+}
+
+export interface FeaturedProductBenefit {
+  id: string;
+  icon: string;
+  title: string;
+  description: string;
+}
+
+export interface FeaturedProductConfig {
+  product_id: string | null;
+  eyebrow: string;
+  title: string;
+  description: string;
+  main_image: string;
+  secondary_images: string[];
+  benefits: FeaturedProductBenefit[];
+}
+
+export interface SocialProofItem {
+  id: string;
+  image: string;
+  caption: string;
+}
+
+export interface ProductGalleryConfig {
+  images: string[];
+  hover_image: string;
+  setup_image: string;
+}
+
+export interface EditorialSection {
+  id: string;
+  title: string;
+  description: string;
+  ctaText: string;
+  ctaLink: string;
+  image: string;
+  displayOrder: number;
+  size: "large" | "medium" | "small";
+}
+
+export interface HomePageConfig {
+  id: string;
+  category_cards: HomeCategoryCard[];
+  editorial_sections: EditorialSection[];
+  featured_product: FeaturedProductConfig;
+  social_gallery: SocialProofItem[];
+  product_gallery: Record<string, ProductGalleryConfig>;
+  updated_at: string | null;
+}

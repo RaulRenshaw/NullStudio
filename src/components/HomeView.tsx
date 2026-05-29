@@ -1,382 +1,249 @@
-import React, { useState, useEffect, useCallback, memo, useMemo } from "react";
-import { useApp } from "../context";
-import { Timer, ArrowRight, Star, ShoppingCart, ShieldCheck, Mail, Flame, Sparkles, Truck, Heart, Lock, HelpCircle, ChevronLeft, ChevronRight } from "lucide-react";
+import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowRight, Eye, Heart, Rows3, ShoppingCart, SunMedium } from "lucide-react";
 import { motion } from "motion/react";
-import { OptimizedImage } from "./OptimizedImage";
-import { optimizeImageUrl } from "../lib/image";
+import { useApp } from "../context";
 import { useHeroConfig } from "../hooks/useHeroConfig";
+import { useHomeConfig } from "../hooks/useHomeConfig";
 import { HeroBanner } from "./HeroBanner";
+import { OptimizedImage } from "./OptimizedImage";
 
-// ─── Sub-componentes memoizados para evitar re-renders ────────────────────────
+const sectionReveal = {
+  initial: { opacity: 0, y: 14 },
+  whileInView: { opacity: 1, y: 0 },
+  transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] },
+  viewport: { once: true, amount: 0.2 },
+} as const;
 
-// TrustBadges não depende de props dinâmicas — renderiza 1x
-const TrustBadges = memo(() => (
-  <section className="px-6 md:px-8 max-w-7xl mx-auto mt-6 mb-16 relative z-20">
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 bg-surface-container border border-outline-variant/60 rounded-2xl p-4 sm:p-5 shadow-2xl">
-      <div className="flex items-center gap-3 p-2 text-xs">
-        <div className="p-2 bg-primary/10 border border-primary/20 rounded-lg text-primary">
-          <Truck className="w-4 h-4 text-primary" />
-        </div>
-        <div>
-          <h4 className="font-extrabold text-white uppercase tracking-tight text-[11px]">Envio Prioritário</h4>
-          <p className="text-[10px] text-outline font-mono">Despache em até 24h úteis</p>
-        </div>
-      </div>
-      <div className="flex items-center gap-3 p-2 text-xs">
-        <div className="p-2 bg-secondary/15 border border-secondary/20 rounded-lg text-secondary">
-          <Lock className="w-4 h-4 text-secondary" />
-        </div>
-        <div>
-          <h4 className="font-extrabold text-white uppercase tracking-tight text-[11px]">Stripe Checkout</h4>
-          <p className="text-[10px] text-outline font-mono">Transações seguras e criptográficas</p>
-        </div>
-      </div>
-      <div className="flex items-center gap-3 p-2 text-xs">
-        <div className="p-2 bg-primary/10 border border-primary/20 rounded-lg text-primary">
-          <ShieldCheck className="w-4 h-4 text-primary" />
-        </div>
-        <div>
-          <h4 className="font-extrabold text-white uppercase tracking-tight text-[11px]">Garantia Estendida</h4>
-          <p className="text-[10px] text-outline font-mono">2 Anos oficial ElectroPro</p>
-        </div>
-      </div>
-      <div className="flex items-center gap-3 p-2 text-xs">
-        <div className="p-2 bg-green-500/10 border border-green-500/20 rounded-lg text-green-400">
-          <HelpCircle className="w-4 h-4" />
-        </div>
-        <div>
-          <h4 className="font-extrabold text-white uppercase tracking-tight text-[11px]">Suporte Realtime</h4>
-          <p className="text-[10px] text-outline font-mono">Equipe operacional 24h/7</p>
-        </div>
-      </div>
-    </div>
-  </section>
-));
-TrustBadges.displayName = "TrustBadges";
+const benefitIcons = {
+  Eye,
+  SunMedium,
+  Rows3,
+} as const;
 
-// FlashDealCard isolado com memo — evita re-render de todos os cards no hover
-interface FlashDealCardProps {
-  deal: any;
-  idx: number;
-  isFavorite: boolean;
-  onSelect: (p: any) => void;
-  onAddToCart: (p: any) => void;
-  onToggleFavorite: (id: string) => void;
-  onToast: (msg: string) => void;
+interface ProductCardProps {
+  product: any;
+  media: string[];
+  onSelect: (product: any) => void;
+  onAdd: (product: any) => void;
 }
-const FlashDealCard = memo(({ deal, idx, isFavorite, onSelect, onAddToCart, onToggleFavorite, onToast }: FlashDealCardProps) => {
-  const discountPercentage = deal.originalPrice && deal.originalPrice > deal.price
-    ? Math.round(((deal.originalPrice - deal.price) / deal.originalPrice) * 100)
-    : 0;
-  const fakeStockRemaining = [3, 2, 5, 4][idx % 4];
 
-  // usa gallery (campo correto do tipo Product) com fallback para image única
-  const images: string[] = [deal.image, ...(deal.gallery || [])].filter(Boolean);
-
+const ProductCard = memo(({ product, media, onSelect, onAdd }: ProductCardProps) => {
   const [currentImage, setCurrentImage] = useState(0);
-  const timerRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const startCycle = useCallback(() => {
-    if (images.length <= 1) return;
-    let i = 0;
-    timerRef.current = setInterval(() => {
-      i = (i + 1) % images.length;
-      setCurrentImage(i);
-    }, 3000);
-  }, [images.length]);
-
-  const stopCycle = useCallback(() => {
-    if (timerRef.current) clearInterval(timerRef.current);
+  useEffect(() => {
     setCurrentImage(0);
-  }, []);
-
-  useEffect(() => () => { if (timerRef.current) clearInterval(timerRef.current); }, []);
-
-  const prevImage = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (timerRef.current) clearInterval(timerRef.current);
-    setCurrentImage(prev => (prev - 1 + images.length) % images.length);
-  };
-
-  const nextImage = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (timerRef.current) clearInterval(timerRef.current);
-    setCurrentImage(prev => (prev + 1) % images.length);
-  };
+  }, [product.id]);
 
   return (
-    <div
-      className="group relative flex flex-col bg-surface-container border border-red-600/25 shadow-[0_0_12px_rgba(220,38,38,0.05)] hover:shadow-[0_0_22px_rgba(217,119,6,0.18)] hover:border-primary/50 rounded-2xl p-2.5 sm:p-3.5 transition-all duration-300 cursor-pointer overflow-hidden text-left"
-      onClick={() => onSelect(deal)}
-    >
-      <div className="absolute inset-0 bg-gradient-to-br from-primary/0 via-primary/[0.03] to-amber-500/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
-
-      {/* ── IMAGEM ───────────────────────────────────────────────────── */}
-      <div
-        className="aspect-[4/3] sm:aspect-square overflow-hidden relative mb-2 border border-primary/30 rounded-xl"
-        onMouseEnter={startCycle}
-        onMouseLeave={stopCycle}
+    <article className="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#0f1115] transition-all duration-300 hover:-translate-y-1 hover:border-white/20">
+      {product.tag ? (
+        <span className="absolute left-4 top-4 z-10 rounded-full bg-blue-600 px-3 py-1 text-xs font-semibold text-white">
+          {String(product.tag)}
+        </span>
+      ) : null}
+      <button
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        className="absolute right-4 top-4 z-10 text-white/60 transition hover:text-white"
       >
-        <OptimizedImage
-          src={images[currentImage]}
-          alt={deal.name}
-          className="w-full h-full transition-all duration-300"
-          objectFit="cover"
-          skeletonClassName="w-full h-full"
-        />
-
-        {/* Setas — sempre visíveis no mobile, hover no desktop */}
-        {images.length > 1 && (
-          <>
-            <button
-              onClick={prevImage}
-              className="absolute left-1.5 top-1/2 -translate-y-1/2 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-black/75 border border-white/10 text-white text-base sm:text-lg flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 hover:bg-black transition-all duration-200 z-30"
-            >‹</button>
-            <button
-              onClick={nextImage}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-black/75 border border-white/10 text-white text-base sm:text-lg flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 hover:bg-black transition-all duration-200 z-30"
-            >›</button>
-            {/* Dots */}
-            <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 flex gap-1 z-30 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-              {images.map((_: string, i: number) => (
-                <button
-                  key={i}
-                  onClick={(e) => { e.stopPropagation(); if (timerRef.current) clearInterval(timerRef.current); setCurrentImage(i); }}
-                  className={`h-1 rounded-full transition-all ${i === currentImage ? "bg-white w-3.5" : "bg-white/40 w-1"}`}
-                />
-              ))}
-            </div>
-          </>
-        )}
-
-        {/* Overlay de ações — só no desktop (hidden no mobile) */}
-        <div className="hidden sm:flex absolute inset-x-0 bottom-0 flex-col gap-1.5 p-2.5 opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-300 z-20 bg-gradient-to-t from-black/80 via-black/40 to-transparent pt-6">
-          <button
-            onClick={(e) => { e.stopPropagation(); onAddToCart(deal); onToast(`🛒 ${deal.name} adicionado ao pedido!`); }}
-            className="w-full py-2 bg-primary text-on-primary rounded-lg text-[10px] font-black font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95 transition-all shadow-lg"
-          >
-            <ShoppingCart className="w-3.5 h-3.5 shrink-0" /> Compre Agora
-          </button>
-          <button
-            onClick={(e) => { e.stopPropagation(); onSelect(deal); }}
-            className="w-full py-1.5 bg-white/10 border border-white/20 text-white rounded-lg text-[10px] font-bold font-mono uppercase tracking-widest flex items-center justify-center gap-1 hover:bg-white/20 transition-all"
-          >
-            <ArrowRight className="w-3 h-3" /> Ver Detalhes
-          </button>
+        <Heart className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        onClick={() => onSelect(product)}
+        className="block w-full text-left"
+        onMouseEnter={() => media.length > 1 && setCurrentImage(1)}
+        onMouseLeave={() => setCurrentImage(0)}
+      >
+        <div className="flex h-64 items-center justify-center bg-gradient-to-b from-white/[0.04] to-transparent p-8">
+          <OptimizedImage
+            src={media[currentImage] || product.image}
+            alt={product.name}
+            className="h-full w-full transition duration-500 group-hover:scale-105"
+            objectFit="contain"
+            sizes="(max-width: 768px) 48vw, 24vw"
+          />
         </div>
-
-        {/* Favorito */}
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); onToggleFavorite(deal.id); onToast(isFavorite ? "Removido dos favoritos" : "Adicionado aos favoritos!"); }}
-          className="absolute right-2 top-2 p-1 sm:p-1.5 bg-[#141414]/90 rounded-lg text-outline hover:text-red-400 z-30 opacity-0 group-hover:opacity-100 border border-outline-variant/60 transition-all"
-        >
-          <Heart className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${isFavorite ? "text-red-500 fill-current" : ""}`} />
-        </button>
-
-        {/* Badge de desconto */}
-        {(discountPercentage > 0 || deal.discount) && (
-          <span className="absolute left-2 top-2 z-20 inline-flex items-center gap-1 bg-gradient-to-r from-red-600 to-amber-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-md font-mono">
-            <Flame className="w-2.5 h-2.5 text-orange-300 shrink-0" />
-            {discountPercentage > 0 ? `-${discountPercentage}%` : deal.discount} OFF
-          </span>
-        )}
-      </div>
-
-      {/* ── INFOS ────────────────────────────────────────────────────── */}
-      <div className="space-y-0.5 relative z-10 mb-2">
-        <span className="text-[9px] font-mono text-outline uppercase tracking-wider">{deal.category}</span>
-        <h3 className="font-bold text-xs text-on-surface line-clamp-1 group-hover:text-primary transition-colors leading-tight">{deal.name}</h3>
-      </div>
-
-      {/* ── PREÇO + RESTAM + BOTÃO ───────────────────────────────────── */}
-      <div className="pt-2 border-t border-outline-variant/30 relative z-10 mt-auto">
-        {/* Preço original riscado */}
-        {deal.originalPrice && deal.originalPrice > deal.price && (
-          <span className="text-[10px] text-outline line-through font-mono block leading-none mb-0.5">
-            R${deal.originalPrice.toFixed(2).replace('.', ',')}
-          </span>
-        )}
-        {/* Linha: preço atual + restam X */}
-        <div className="flex items-center justify-between gap-1 mb-2">
-          <span className="font-extrabold text-sm text-white font-mono leading-none">
-            R${deal.price.toFixed(2).replace('.', ',')}
-          </span>
-          <span className="text-[9px] font-mono font-black text-primary whitespace-nowrap">
-            restam {fakeStockRemaining}
-          </span>
+      </button>
+      <div className="space-y-3 p-5">
+        <p className="text-xs font-medium uppercase tracking-wide text-white/45">{product.category}</p>
+        <h3 className="line-clamp-2 min-h-[48px] text-base font-medium text-white">{product.name}</h3>
+        <div className="flex items-end gap-3">
+          <strong className="text-xl font-semibold text-white">R${product.price.toFixed(2).replace(".", ",")}</strong>
+          {product.originalPrice ? (
+            <span className="text-sm text-white/35 line-through">
+              R${product.originalPrice.toFixed(2).replace(".", ",")}
+            </span>
+          ) : null}
         </div>
         <button
-          onClick={(e) => { e.stopPropagation(); onAddToCart(deal); onToast(`🛒 ${deal.name} adicionado ao pedido!`); }}
-          className="w-full py-1.5 bg-primary text-on-primary hover:bg-opacity-90 rounded-lg cursor-pointer transition-all text-[10px] flex items-center justify-center font-bold font-mono tracking-widest gap-1 shadow"
+          onClick={(event) => {
+            event.preventDefault();
+            onAdd(product);
+          }}
+          className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-500 active:scale-[0.98]"
         >
-          <ShoppingCart className="w-3.5 h-3.5 shrink-0" /> COMPRAR
+          <ShoppingCart className="h-4 w-4" />
+          Comprar agora
         </button>
       </div>
-    </div>
+    </article>
   );
 });
-FlashDealCard.displayName = "FlashDealCard";
+ProductCard.displayName = "ProductCard";
 
-// BestSellerRow isolado com memo
-const BestSellerRow = memo(({ seller, onSelect, onAddToCart, onToast }: { seller: any; onSelect: (p: any) => void; onAddToCart: (p: any) => void; onToast: (msg: string) => void }) => (
-  <div
-    onClick={() => onSelect(seller)}
-    className="bg-surface-container border border-outline-variant/60 p-3.5 rounded-xl flex items-center justify-between gap-4 hover:border-primary/45 transition-all hover:bg-surface-container/70 cursor-pointer group text-left"
-  >
-    <div className="flex items-center gap-3">
-      <div className="w-14 h-14 bg-surface-container-low border border-outline-variant/40 rounded-lg p-1.5 shrink-0 flex items-center justify-center">
-        <OptimizedImage src={seller.image} alt={seller.name} className="max-w-full max-h-full" objectFit="contain" skeletonClassName="w-14 h-14" />
-      </div>
-      <div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-[9px] font-mono font-black uppercase tracking-wider text-primary">{seller.category}</span>
-          {seller.rating && (
-            <span className="text-[9px] bg-primary/10 text-primary border border-primary/20 rounded-full px-1.5 py-0.2 font-bold font-mono shrink-0 flex items-center gap-0.5">
-              <Star className="w-2.5 h-2.5 fill-current" /> {seller.rating}
-            </span>
-          )}
-        </div>
-        <h3 className="font-bold text-xs sm:text-sm text-on-surface line-clamp-1 group-hover:text-primary transition-colors leading-tight pt-0.5">{seller.name}</h3>
-        <p className="text-[10.5px] text-outline line-clamp-1 font-mono">{seller.subtitle || seller.description}</p>
-      </div>
-    </div>
-    <div className="text-right flex flex-col items-end gap-1.5 pr-2">
-      <span className="font-extrabold text-xs sm:text-sm font-mono text-white">R${seller.price.toFixed(2).replace('.', ',')}</span>
-      <button
-        onClick={(e) => { e.stopPropagation(); onAddToCart(seller); onToast(`🛒 ${seller.name} adicionado ao pedido!`); }}
-        className="px-3 py-1 bg-white hover:bg-white/90 text-black rounded-md text-[9px] font-mono font-bold cursor-pointer uppercase transition-all"
-      >
-        COMPRAR
-      </button>
-    </div>
-  </div>
-));
-BestSellerRow.displayName = "BestSellerRow";
+const editorialBlockStyle = (position: number) => {
+  const slot = position % 3;
+  if (slot === 0) {
+    return {
+      wrapper: "lg:col-span-6",
+      image: "aspect-[4/3]",
+      text: "max-w-[92%]",
+      title: "text-3xl md:text-5xl",
+    };
+  }
+  if (slot === 1) {
+    return {
+      wrapper: "lg:col-span-3 lg:pt-8",
+      image: "aspect-[3/4]",
+      text: "max-w-full",
+      title: "text-2xl md:text-3xl",
+    };
+  }
+  return {
+    wrapper: "lg:col-span-3 lg:pt-20",
+    image: "aspect-[3/4]",
+    text: "max-w-full",
+    title: "text-3xl md:text-4xl",
+  };
+};
 
-// ─── HomeView Principal ───────────────────────────────────────────────────────
 export const HomeView: React.FC = () => {
-  const { products, setView, setCategoryFilter, selectProduct, addToCart, favorites, toggleFavorite, heroProductsIds } = useApp();
+  const { products, setView, selectProduct, addToCart } = useApp();
   const { config: heroConfig, loading: heroLoading } = useHeroConfig();
-  const [isMobileHero, setIsMobileHero] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return window.matchMedia("(max-width: 767px)").matches;
-  });
+  const { config: homeConfig } = useHomeConfig();
+  const [featuredImageIndex, setFeaturedImageIndex] = useState(0);
+  const [activeFilter, setActiveFilter] = useState<"best" | "new" | "kits">("best");
+  const [toast, setToast] = useState<string | null>(null);
 
-  // Countdown timer
-  const [timeLeft, setTimeLeft] = useState({ hours: 4, minutes: 28, seconds: 43 });
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setTimeLeft(prev => {
-        if (prev.seconds > 0) return { ...prev, seconds: prev.seconds - 1 };
-        if (prev.minutes > 0) return { ...prev, minutes: prev.minutes - 1, seconds: 59 };
-        if (prev.hours > 0) return { hours: prev.hours - 1, minutes: 59, seconds: 59 };
-        return { hours: 12, minutes: 0, seconds: 0 };
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Memoizado — recalcula só quando produtos/heroIds mudam
-  const activeSlides = useMemo(() => {
-    const fromHero = (heroProductsIds || [])
-      .map(id => products.find(p => p.id === id))
-      .filter((p): p is NonNullable<typeof p> => p !== undefined)
-      .slice(0, 3);
-    return fromHero.length > 0 ? fromHero : products.slice(0, 3);
-  }, [heroProductsIds, products]);
-
-  const flashDeals = useMemo(() => {
-    const deals = products.filter(p => p.tag?.toLowerCase().includes("deal") || p.tag?.toLowerCase().includes("oferta") || p.discount).slice(0, 4);
-    return deals.length > 0 ? deals : products.slice(1, 5);
-  }, [products]);
-
-  const bestSellers = useMemo(() => {
-    const bs = products.filter(p => ["pro-glide-9000", "air-lite-13-ultra", "master-monitor-5"].includes(p.id));
-    return bs.length > 0 ? bs : products.slice(2, 5);
-  }, [products]);
-
-  const [currentSlide, setCurrentSlide] = useState(0);
-  useEffect(() => {
-    if (activeSlides.length === 0) return;
-    const t = setInterval(() => setCurrentSlide(prev => (prev + 1) % activeSlides.length), 6000);
-    return () => clearInterval(t);
-  }, [activeSlides.length]);
-
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const triggerToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  }, []);
-
-  const [emailInput, setEmailInput] = useState("");
-  const [subscribing, setSubscribing] = useState(false);
-  const [subscribed, setSubscribed] = useState(false);
-
-  const handleSubscribe = useCallback((e: React.FormEvent) => {
-    e.preventDefault();
-    if (!emailInput.trim()) return;
-    setSubscribing(true);
-    setTimeout(() => { setSubscribing(false); setSubscribed(true); setEmailInput(""); }, 1000);
-  }, [emailInput]);
-
-  const selectCategory = useCallback((cat: string) => {
-    setCategoryFilter(cat || null);
-    setView("catalog");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [setCategoryFilter, setView]);
-
-  const handleAddToCart = useCallback((p: any) => addToCart(p, 1), [addToCart]);
-  const [isExpanded, setIsExpanded] = useState(false);
   const heroLinkedProduct = useMemo(
     () => products.find((product) => product.id === heroConfig.product_id) || null,
     [heroConfig.product_id, products]
   );
 
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 767px)");
-    const update = () => setIsMobileHero(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
+  const editorialSections = useMemo(
+    () => [...homeConfig.editorial_sections].sort((a, b) => a.displayOrder - b.displayOrder),
+    [homeConfig.editorial_sections]
+  );
+
+  const featuredProduct = useMemo(() => {
+    if (homeConfig.featured_product.product_id) {
+      return products.find((product) => product.id === homeConfig.featured_product.product_id) || null;
+    }
+    return products[0] || null;
+  }, [homeConfig.featured_product.product_id, products]);
+
+  const featuredImages = useMemo(() => {
+    const hasCustomMain = Boolean(homeConfig.featured_product.main_image?.trim());
+    const images = hasCustomMain
+      ? [
+          homeConfig.featured_product.main_image,
+          ...(homeConfig.featured_product.secondary_images || []),
+          featuredProduct?.image,
+          ...(featuredProduct?.gallery || []),
+        ].filter((item): item is string => Boolean(item))
+      : [featuredProduct?.image, ...(featuredProduct?.gallery || [])].filter((item): item is string => Boolean(item));
+    return Array.from(new Set(images));
+  }, [featuredProduct, homeConfig.featured_product.main_image, homeConfig.featured_product.secondary_images]);
 
   useEffect(() => {
-    const firstSlideImage = activeSlides[0]?.image;
-    if (!firstSlideImage) return;
-    const preloadUrl = optimizeImageUrl(firstSlideImage, isMobileHero ? 900 : 1400, 72);
-    const existing = document.querySelector(`link[data-lcp-preload="true"]`) as HTMLLinkElement | null;
-    if (existing?.href === preloadUrl) return;
-    if (existing) existing.remove();
-    const link = document.createElement("link");
-    link.rel = "preload";
-    link.as = "image";
-    link.href = preloadUrl;
-    link.setAttribute("data-lcp-preload", "true");
-    document.head.appendChild(link);
-  }, [activeSlides, isMobileHero]);
+    if (featuredImages.length <= 1) return;
+    const timer = setInterval(() => {
+      setFeaturedImageIndex((prev) => (prev + 1) % featuredImages.length);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [featuredImages.length]);
+
+  const filteredProducts = useMemo(() => {
+    const byTag = (keywords: string[]) =>
+      products.filter((product) =>
+        keywords.some((keyword) => `${product.tag || ""} ${product.subtitle || ""}`.toLowerCase().includes(keyword))
+      );
+
+    if (activeFilter === "best") {
+      const matches = byTag(["best", "mais vendido", "seller"]);
+      return (matches.length ? matches : products).slice(0, 7);
+    }
+    if (activeFilter === "new") {
+      const matches = byTag(["new", "lançamento", "arrival", "release"]);
+      return (matches.length ? matches : products.slice(2)).slice(0, 7);
+    }
+    const matches = byTag(["kit", "combo", "bundle"]);
+    return (matches.length ? matches : products.slice(4)).slice(0, 7);
+  }, [activeFilter, products]);
+
+  const resolveProductMedia = useCallback(
+    (product: any) => {
+      const override = homeConfig.product_gallery?.[product.id];
+      const media = [
+        product.image,
+        override?.hover_image,
+        override?.setup_image,
+        ...(override?.images || []),
+        ...(product.gallery || []),
+      ].filter((item): item is string => Boolean(item));
+      return Array.from(new Set(media));
+    },
+    [homeConfig.product_gallery]
+  );
+
+  const handleAddToCart = useCallback(
+    (product: any) => {
+      addToCart(product, 1);
+      setToast(`${product.name} adicionado ao carrinho`);
+    },
+    [addToCart]
+  );
+
+  const handleEditorialClick = useCallback(
+    (ctaLink: string) => {
+      if (!ctaLink) return;
+      if (ctaLink.startsWith("http")) {
+        window.open(ctaLink, "_blank", "noopener,noreferrer");
+        return;
+      }
+      setView("catalog");
+    },
+    [setView]
+  );
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 2200);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   return (
-    <div className="bg-background text-on-surface select-none pb-12 leading-relaxed relative overflow-hidden">
-      {/* Background glows */}
-      <div className="absolute top-[15%] left-[-5%] w-[350px] h-[350px] bg-primary/2 blur-[100px] rounded-full pointer-events-none" />
-      <div className="absolute top-[45%] right-[-5%] w-[400px] h-[400px] bg-secondary/3 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-[20%] left-[10%] w-[380px] h-[380px] bg-amber-500/2 blur-[110px] rounded-full pointer-events-none" />
-      {/* Top Rail Banner */}
-      <div className="bg-gradient-to-r from-primary/10 via-amber-600/15 to-primary/10 border-b border-outline-variant/40 py-1.5 px-4 text-center">
-        <p className="font-mono text-[10px] sm:text-xs text-white/90 tracking-wider flex items-center justify-center gap-2 flex-wrap">
-          <Truck className="w-3.5 h-3.5 text-primary animate-bounce shrink-0" />
-           FRETE GRÁTIS EXPEDIDO EM COMPRAS ACIMA DE <span className="text-primary font-bold font-sans">$500</span> • CHECKOUT GARANTIDO COM <span className="text-secondary font-bold font-sans">STRIPE</span>
-        </p>
+    <div className="bg-[#080d13] pb-20 text-[#e8eef6]">
+      <div className="border-b border-[#1a2632] bg-[#0a1118] px-4 py-2 text-center text-[11px] text-[#b9c8d8]">
+        Entrega nacional · Checkout seguro · Garantia oficial VOID
       </div>
 
       {heroLoading ? (
-        <section className="relative w-full min-h-[78svh] md:min-h-[75svh] bg-[#0b0e14]" />
+        <section className="relative min-h-[78svh] w-full bg-[#0b0e14]" />
       ) : (
         <HeroBanner
           bgType={heroConfig.bg_type}
           bgValue={heroConfig.bg_value}
           productImageUrl={heroConfig.product_image_url || heroLinkedProduct?.image || null}
+          productImages={[
+            heroConfig.product_image_url,
+            ...(heroConfig.product_images || []),
+            heroLinkedProduct?.image,
+            ...(heroLinkedProduct?.gallery || []),
+          ].filter((item): item is string => Boolean(item))}
           productUrl={heroConfig.product_url}
           headline={heroConfig.headline}
           subtext={heroConfig.subtext}
@@ -400,178 +267,189 @@ export const HomeView: React.FC = () => {
         />
       )}
 
-      {/* Toast */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#141414] border border-primary/40 text-primary rounded-lg px-5 py-3 shadow-[0_0_20px_rgba(217,119,6,0.15)] flex items-center gap-2.5 animate-slide-in font-mono text-xs max-w-sm ">
-          <ShieldCheck className="w-4 h-4 text-primary shrink-0 animate-bounce" />
-          <span>{toastMessage}</span>
+      {toast ? (
+        <div className="fixed bottom-6 right-6 z-50 rounded-lg bg-[#0f1a24] px-4 py-2 text-xs text-[#deebf8]">
+          {toast}
         </div>
-      )}
+      ) : null}
 
-      {/* ── HERO SECTION ─────────────────────────────────────────────────────── */}
-            {/* Trust Badges — componente memoizado, não re-renderiza */}
-      <TrustBadges />
-
-      {/* ── CATEGORIAS ─────────────────────────────────────────────────── */}
-      {/* content-visibility: auto — só renderiza quando entra na viewport */}
-      <section className="py-8 max-w-7xl mx-auto px-6 md:px-8 cv-auto">
-        <div className="mb-6 text-center md:text-left">
-          <p className="mb-1 text-[10px] font-bold font-mono uppercase tracking-[0.2em] text-primary">Explore por Linha</p>
-          <h2 className="text-2xl sm:text-3xl font-extrabold leading-[1.05] tracking-tight uppercase font-display">
-            Categorias em <span className="text-primary font-bold">Destaque</span>
-          </h2>
+      <motion.section {...sectionReveal} className="mx-auto mt-14 max-w-7xl px-6 md:px-8">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-12">
+          {editorialSections.map((section, index) => {
+            const style = editorialBlockStyle(index);
+            return (
+              <article key={section.id} className={style.wrapper}>
+                <button
+                  type="button"
+                  onClick={() => handleEditorialClick(section.ctaLink)}
+                  className="group block w-full text-left"
+                >
+                  <div className={`${style.image} overflow-hidden rounded-2xl`}>
+                    <OptimizedImage
+                      src={section.image}
+                      alt={section.title}
+                      className="h-full w-full transition duration-300 group-hover:scale-[1.02]"
+                      objectFit="cover"
+                      sizes="(max-width: 1024px) 100vw, 33vw"
+                    />
+                  </div>
+                  <h2 className={`mt-5 ${style.text} font-medium leading-[1.08] text-white ${style.title}`}>
+                    {section.title}
+                  </h2>
+                  <p className={`mt-3 ${style.text} text-base leading-relaxed text-[#95a7ba] line-clamp-3 md:text-lg`}>
+                    {section.description}
+                  </p>
+                  <span className="mt-5 inline-block text-sm font-medium text-[#d8e7f7]">
+                    {section.ctaText || "Descobrir →"}
+                  </span>
+                </button>
+              </article>
+            );
+          })}
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 md:h-[420px]">
-          <div onClick={() => selectCategory("Celulares")}
-            className="md:col-span-2 group relative overflow-hidden rounded-xl bg-surface-container border border-outline-variant flex flex-col justify-end p-6 transition-all hover:border-primary/50 cursor-pointer h-52 md:h-auto">
-            <img alt="Celulares" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:scale-103 transition-transform duration-700" src="https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?q=80&w=600&auto=format&fit=crop" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
-            <div className="relative z-10 space-y-1.5 text-left">
-              <h3 className="text-lg sm:text-xl font-bold text-on-surface">Celulares</h3>
-              <p className="text-[11px] text-on-surface-variant max-w-xs leading-relaxed">Performance topo de linha e chips de alta fidelidade móvel.</p>
-              <div className="text-primary font-bold flex items-center gap-1 group-hover:gap-2 transition-all text-[10px] font-mono uppercase tracking-wider">EXPLORAR <ArrowRight className="w-3.5 h-3.5" /></div>
-            </div>
-          </div>
-          <div onClick={() => selectCategory("Computadores")}
-            className="group relative overflow-hidden rounded-xl bg-surface-container border border-outline-variant flex flex-col justify-end p-6 transition-all hover:border-primary/50 cursor-pointer h-52 md:h-auto">
-            <img alt="Computadores" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:scale-103 transition-transform duration-700" src="https://images.unsplash.com/photo-1547082299-de196ea013d6?q=80&w=600&auto=format&fit=crop" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
-            <div className="relative z-10 space-y-1.5 text-left">
-              <h3 className="text-lg font-bold text-on-surface">Computadores</h3>
-              <p className="text-[11px] text-on-surface-variant leading-relaxed">Estações de trabalho extremas de alta renderização.</p>
-              <div className="text-primary font-bold flex items-center gap-1 group-hover:gap-2 transition-all text-[10px] font-mono uppercase tracking-wider">EXPLORAR <ArrowRight className="w-3.5 h-3.5" /></div>
-            </div>
-          </div>
-          <div className="grid grid-rows-2 gap-4 h-full">
-            <div onClick={() => selectCategory("Áudio")}
-              className="group relative overflow-hidden rounded-xl bg-surface-container border border-outline-variant flex flex-col justify-end p-5 transition-all hover:border-primary/50 cursor-pointer h-24 md:h-auto">
-              <img alt="Áudio" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:scale-103 transition-transform duration-700" src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=500&auto=format&fit=crop" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
-              <div className="relative z-10 text-left">
-                <h3 className="text-sm font-bold text-on-surface leading-tight">Áudio</h3>
-                <div className="text-primary font-bold flex items-center gap-1 transition-all text-[9px] font-mono tracking-wider">EXPLORAR <ArrowRight className="w-3 h-3" /></div>
-              </div>
-            </div>
-            <div onClick={() => selectCategory("Gaming")}
-              className="group relative overflow-hidden rounded-xl bg-surface-container border border-outline-variant flex flex-col justify-end p-5 transition-all hover:border-primary/50 cursor-pointer h-24 md:h-auto">
-              <img alt="Gaming" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:scale-103 transition-transform duration-700" src="https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=500&auto=format&fit=crop" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
-              <div className="relative z-10 text-left">
-                <h3 className="text-sm font-bold text-on-surface leading-tight">Gaming</h3>
-                <div className="text-primary font-bold flex items-center gap-1 transition-all text-[9px] font-mono tracking-wider">EXPLORAR <ArrowRight className="w-3 h-3" /></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      </motion.section>
 
-      {/* ── FLASH DEALS ────────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden bg-[#121212]/85 py-16 border-y border-outline-variant/40 my-10 cv-auto">
-        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-40" style={{ background: 'radial-gradient(ellipse at 15% 0%, rgba(220,38,38,0.14), transparent 55%), radial-gradient(ellipse at 90% 100%, rgba(217,119,6,0.12), transparent 50%)' }} />
-        <div className="max-w-7xl mx-auto px-6 md:px-8 relative">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-5 mb-10">
-            <div className="space-y-1 text-left">
-              <p className="inline-flex items-center gap-1.5 rounded-full border border-red-500/35 bg-red-600/10 px-3 py-1 text-[9px] font-mono font-bold uppercase tracking-wider text-red-400">
-                <Flame className="h-3.5 w-3.5 animate-pulse text-red-500 shrink-0" /> Tempo Operacional Limitado
-              </p>
-              <h2 className="text-xl sm:text-3xl font-extrabold tracking-tight pt-1 font-display uppercase leading-tight">
-                Ofertas Imbatíveis <span className="text-primary">•</span>
-              </h2>
-            </div>
-            <div className="flex items-center gap-3 bg-neutral-900 border border-outline-variant px-3.5 py-2 rounded-xl text-xs font-mono w-full sm:w-auto justify-center">
-              <Timer className="w-4 h-4 text-secondary animate-pulse" />
-              <span className="text-outline uppercase text-[10px] tracking-wider font-bold">FECHA EM:</span>
-              <div className="flex gap-1 font-bold text-white tracking-widest text-[11px]">
-                <span className="bg-[#1f1f1f] border border-outline-variant/60 rounded px-1.5 py-0.5">{timeLeft.hours.toString().padStart(2, "0")}h</span>
-                <span>:</span>
-                <span className="bg-[#1f1f1f] border border-outline-variant/60 rounded px-1.5 py-0.5">{timeLeft.minutes.toString().padStart(2, "0")}m</span>
-                <span>:</span>
-                <span className="bg-[#1f1f1f] border border-outline-variant/60 rounded px-1.5 py-0.5">{timeLeft.seconds.toString().padStart(2, "0")}s</span>
-              </div>
-            </div>
+      <motion.section {...sectionReveal} className="mt-24 flex min-h-[80svh] w-full items-center bg-[#0f5458] py-12 md:py-16">
+        <div className="mx-auto grid w-full max-w-7xl gap-10 px-6 md:px-8 lg:grid-cols-[1.1fr_1fr] lg:items-center">
+          <div className="order-2 lg:order-1">
+            <p className="text-[11px] uppercase tracking-[0.14em] text-[#c6f0f2]">{homeConfig.featured_product.eyebrow}</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-white md:text-5xl">
+              {homeConfig.featured_product.title}
+            </h2>
+            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#daf7f8] md:text-base">
+              {homeConfig.featured_product.description}
+            </p>
+            {featuredProduct ? (
+              <button
+                type="button"
+                onClick={() => selectProduct(featuredProduct)}
+                className="mt-7 inline-flex w-fit items-center gap-2 rounded-md bg-white px-5 py-3 text-sm font-semibold text-[#0b3437] transition hover:bg-[#f1f7f7]"
+              >
+                Ver produto
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            ) : null}
+            <ul className="mt-8 space-y-3">
+              {homeConfig.featured_product.benefits.map((benefit) => {
+                const Icon = benefitIcons[benefit.icon as keyof typeof benefitIcons] || Eye;
+                return (
+                  <li key={benefit.id} className="flex items-start gap-3 border-l-2 border-[#a8e2e3]/40 pl-3">
+                    <Icon className="mt-0.5 h-4 w-4 text-[#d9fcfd]" />
+                    <div>
+                      <p className="text-sm font-medium text-white">{benefit.title}</p>
+                      <p className="text-xs text-[#d4f0f2]">{benefit.description}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {flashDeals.map((deal, idx) => (
-              <FlashDealCard
-                key={deal.id}
-                deal={deal}
-                idx={idx}
-                isFavorite={favorites.includes(deal.id)}
-                onSelect={selectProduct}
-                onAddToCart={handleAddToCart}
-                onToggleFavorite={toggleFavorite}
-                onToast={triggerToast}
+          <div className="order-1 lg:order-2">
+            <div className="aspect-[16/11] overflow-hidden rounded-xl">
+              <OptimizedImage
+                src={featuredImages[featuredImageIndex] || featuredProduct?.image || homeConfig.featured_product.main_image}
+                alt={featuredProduct?.name || "Produto destaque"}
+                className="h-full w-full"
+                objectFit="cover"
+                priority
+                sizes="(max-width: 1024px) 100vw, 45vw"
               />
-            ))}
+            </div>
           </div>
         </div>
-      </section>
+      </motion.section>
 
-      {/* ── MAIS VENDIDOS ──────────────────────────────────────────────── */}
-      <section className="py-14 max-w-7xl mx-auto px-6 md:px-8 grid grid-cols-1 lg:grid-cols-[1fr_1.3fr] gap-10 items-center cv-auto">
-        <div className="space-y-5 text-left">
-          <p className="text-[10px] font-sans font-extrabold text-outline uppercase tracking-wider">Cofre Tecnológico</p>
-          <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-[1] text-white font-display uppercase">
-            Os Mais Procurados <br/><span className="text-primary font-bold">Da Temporada</span>
-          </h2>
-          <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-normal">
-            Consulte componentes premium de alta integridade técnica. Modelos revisados e certificados por arquitetos de hardware certificados ElectroPro.
-          </p>
-          <div className="border border-outline-variant/60 bg-surface-container py-3.5 px-4 rounded-xl space-y-1.5 leading-relaxed">
-            <h3 className="font-mono text-[10px] font-black text-white flex items-center gap-1.5 uppercase tracking-wider"><ShieldCheck className="w-4 h-4 text-primary shrink-0" /> Garantia de Homologação</h3>
-            <p className="text-[11px] text-on-surface-variant font-mono">Qualidade absoluta revisada antes do empacotamento com integração estrita ao checkout Stripe.</p>
+      <motion.section {...sectionReveal} className="mx-auto mt-24 max-w-7xl px-6 md:px-8">
+        <div className="mb-10 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-blue-500">Destaques</p>
+            <h2 className="text-4xl font-semibold tracking-tight text-white md:text-6xl">Produtos em destaque</h2>
+            <p className="mt-4 text-white/60">Tecnologia premium para elevar o seu setup.</p>
           </div>
-          <button onClick={() => selectCategory("")}
-            className="px-5 py-2.5 bg-white/5 hover:bg-white/10 text-white font-bold rounded-full border border-outline-variant/80 cursor-pointer text-xs font-mono uppercase tracking-wider flex items-center gap-1.5 transition-colors">
-            Ver Catálogo Completo <ArrowRight className="w-3.5 h-3.5" />
+          <div className="flex gap-3">
+            <button
+              onClick={() => setActiveFilter("best")}
+              className={`rounded-xl border px-5 py-3 text-sm transition ${
+                activeFilter === "best"
+                  ? "border-white/30 text-white"
+                  : "border-white/10 text-white/70 hover:border-white/25 hover:text-white"
+              }`}
+            >
+              Mais vendidos
+            </button>
+            <button
+              onClick={() => setActiveFilter("new")}
+              className={`rounded-xl border px-5 py-3 text-sm transition ${
+                activeFilter === "new"
+                  ? "border-white/30 text-white"
+                  : "border-white/10 text-white/70 hover:border-white/25 hover:text-white"
+              }`}
+            >
+              Lançamentos
+            </button>
+            <button
+              onClick={() => setActiveFilter("kits")}
+              className={`rounded-xl border px-5 py-3 text-sm transition ${
+                activeFilter === "kits"
+                  ? "border-white/30 text-white"
+                  : "border-white/10 text-white/70 hover:border-white/25 hover:text-white"
+              }`}
+            >
+              Combos/Kits
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-12">
+          {filteredProducts.map((product, index) => {
+            const spanClass = index < 4 ? "lg:col-span-3" : "lg:col-span-4";
+            return (
+              <div key={product.id} className={spanClass}>
+                <ProductCard
+                  product={product}
+                  media={resolveProductMedia(product)}
+                  onSelect={selectProduct}
+                  onAdd={handleAddToCart}
+                />
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-8 flex justify-center">
+          <button
+            onClick={() => setView("catalog")}
+            className="inline-flex items-center gap-2 border-b border-[#2f6cff] pb-1 text-[#8ac0ff] transition hover:text-[#b8dbff]"
+          >
+            Ver todos os produtos <ArrowRight className="h-4 w-4" />
           </button>
         </div>
-        <div className="space-y-3">
-          {bestSellers.map(seller => (
-            <BestSellerRow
-              key={seller.id}
-              seller={seller}
-              onSelect={selectProduct}
-              onAddToCart={handleAddToCart}
-              onToast={triggerToast}
-            />
+      </motion.section>
+
+      <motion.section {...sectionReveal} className="mx-auto mt-28 max-w-7xl px-6 md:px-8">
+        <div className="mb-8">
+          <p className="text-[11px] uppercase tracking-[0.14em] text-[#88a8c9]">Community</p>
+          <h2 className="text-3xl font-semibold tracking-tight text-white">
+            Quem usa, aprova. Entre para o clube do Setup Perfeito.
+          </h2>
+        </div>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          {homeConfig.social_gallery.map((item, index) => (
+            <figure
+              key={item.id}
+              className={`group overflow-hidden rounded-xl ${index % 5 === 0 ? "md:col-span-2 md:row-span-2" : ""}`}
+            >
+              <div className={index % 5 === 0 ? "aspect-[16/11]" : "aspect-square"}>
+                <OptimizedImage
+                  src={item.image}
+                  alt={item.caption || "Setup community VOID"}
+                  className="h-full w-full transition duration-300 group-hover:scale-[1.02]"
+                  objectFit="cover"
+                  sizes="(max-width: 768px) 50vw, 25vw"
+                />
+              </div>
+            </figure>
           ))}
         </div>
-      </section>
-
-      {/* ── NEWSLETTER ─────────────────────────────────────────────────── */}
-      <section className="py-14 max-w-4xl mx-auto px-6 text-center leading-relaxed cv-auto">
-        <div className="bg-surface-container border border-outline-variant p-8 md:p-10 rounded-2xl space-y-5 relative overflow-hidden shadow-2xl">
-          <div className="absolute inset-0 bg-gradient-to-tr from-primary/5 to-transparent pointer-events-none" />
-          <Mail className="w-8 h-8 text-primary mx-auto animate-pulse shrink-0" />
-          <div className="space-y-1.5 text-center">
-            <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white uppercase font-display">Inscrição No Blueprint Hyper</h2>
-            <p className="text-xs text-on-surface-variant max-w-md mx-auto leading-relaxed">
-              Fique por dentro das atualizações da linha ElectroPro. Ganhe cupons Stripe de lançamento e alertas automáticos de novas remessas técnicas.
-            </p>
-          </div>
-          <div className="max-w-md mx-auto relative z-10">
-            {subscribed ? (
-              <div className="p-4 bg-primary/10 border border-primary/25 rounded-xl text-xs font-mono text-primary flex items-center justify-center gap-2">
-                <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>INSCRIÇÃO OPERACIONAL EFETIVADA COM SUCESSO!</span>
-              </div>
-            ) : (
-              <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row gap-2">
-                <input type="email" required placeholder="Seu melhor e-mail operacional..." value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  className="bg-surface-container-low border border-outline-variant/85 text-xs text-on-surface rounded-lg px-4 py-2.5 font-sans focus:outline-none focus:border-primary w-full" />
-                <button type="submit" disabled={subscribing}
-                  className="px-5 py-2.5 bg-primary text-on-primary font-mono text-xs font-bold rounded-lg hover:bg-primary/95 transition-all cursor-pointer whitespace-nowrap uppercase tracking-wider">
-                  {subscribing ? "CADASTRANDO..." : "INSCREVER-SE"}
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
-      </section>
+      </motion.section>
     </div>
   );
 };
-
-

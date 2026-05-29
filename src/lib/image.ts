@@ -3,19 +3,8 @@ export function optimizeImageUrl(src: string, width = 1200, quality = 70): strin
   try {
     const url = new URL(src);
 
-    // Supabase Storage transform endpoint
     if (url.hostname.endsWith(".supabase.co") && url.pathname.includes("/storage/v1/object/public/")) {
-      const marker = "/storage/v1/object/public/";
-      const idx = url.pathname.indexOf(marker);
-      const suffix = url.pathname.slice(idx + marker.length);
-      const [bucket, ...rest] = suffix.split("/");
-      if (!bucket || rest.length === 0) return src;
-      const objectPath = rest.join("/");
-      const transformed = new URL(`${url.origin}/storage/v1/render/image/public/${bucket}/${objectPath}`);
-      transformed.searchParams.set("width", String(width));
-      transformed.searchParams.set("quality", String(quality));
-      transformed.searchParams.set("format", "webp");
-      return transformed.toString();
+      return src;
     }
 
     // Unsplash supports dynamic optimization params
@@ -38,4 +27,3 @@ export function optimizeImageUrl(src: string, width = 1200, quality = 70): strin
     return src;
   }
 }
-
