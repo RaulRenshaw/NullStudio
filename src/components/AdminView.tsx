@@ -4,6 +4,7 @@ import { Product, Category } from "../types";
 import { Plus, Edit2, Trash2, ArrowLeft, Settings, Database, FolderPlus, Package, CheckCircle2, AlertTriangle, PlusCircle, Trash, Upload, ShoppingBag, Sparkles, Save, Mail } from "lucide-react";
 import { supabase, supabaseDb, isSupabaseConfigured } from "../lib/supabase";
 import { HeroEditor } from "./admin/HeroEditor";
+import { HomeContentEditor } from "./admin/HomeContentEditor";
 
 export const AdminView: React.FC = () => {
   const {
@@ -21,7 +22,7 @@ export const AdminView: React.FC = () => {
     isSupabaseConnected
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<"products" | "categories" | "orders" | "hero" | "settings">("products");
+  const [activeTab, setActiveTab] = useState<"products" | "categories" | "orders" | "hero" | "home-media" | "settings">("products");
   const [supportEmail, setSupportEmail] = React.useState("");
   const [supportEmailInput, setSupportEmailInput] = React.useState("");
   const [settingsMsg, setSettingsMsg] = React.useState<{type:"success"|"error";text:string}|null>(null);
@@ -384,6 +385,14 @@ export const AdminView: React.FC = () => {
           }`}
         >
           <Sparkles className="w-4 h-4" /> HERO BANNER
+        </button>
+        <button 
+          onClick={() => { setActiveTab("home-media"); }}
+          className={`px-5 py-3 font-mono text-xs font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === "home-media" ? "text-primary border-primary bg-primary/5" : "text-outline border-transparent hover:text-on-surface"
+          }`}
+        >
+          <Upload className="w-4 h-4" /> HOME MÍDIA
         </button>
           <button
           onClick={() => { setActiveTab("settings"); }}
@@ -854,6 +863,7 @@ export const AdminView: React.FC = () => {
       )}
 
       {activeTab === "hero" && <HeroEditor />}
+      {activeTab === "home-media" && <HomeContentEditor products={products} />}
       {/* CONFIGURACOES */}
       {activeTab === "settings" && (
         <div className="space-y-6 max-w-xl mx-auto leading-relaxed">

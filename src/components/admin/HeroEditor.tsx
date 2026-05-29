@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Upload } from "lucide-react";
+import { CheckCircle2, Trash2, Upload } from "lucide-react";
 import { useHeroConfig } from "../../hooks/useHeroConfig";
 import { useApp } from "../../context";
 import { HeroConfig } from "../../types";
@@ -12,7 +12,7 @@ export const HeroEditor: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [pendingBgFile, setPendingBgFile] = useState<File | null>(null);
-  const [pendingProductFile, setPendingProductFile] = useState<File | null>(null);
+  const [pendingProductFiles, setPendingProductFiles] = useState<File[]>([]);
 
   useEffect(() => {
     setLocalConfig(config);
@@ -33,11 +33,49 @@ export const HeroEditor: React.FC = () => {
   const handleUploadProductImage = async (file?: File) => {
     if (!file) return;
     const localPreview = URL.createObjectURL(file);
-    setPendingProductFile(file);
+    setPendingProductFiles((prev) => [...prev, file]);
     setLocalConfig((prev) => ({
       ...prev,
       product_image_url: localPreview,
       product_images: [...prev.product_images.filter((item) => item !== localPreview), localPreview],
+    }));
+  };
+
+  const handleUploadMultipleProductImages = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const picked = Array.from(files);
+    const localPreviews = picked.map((file) => URL.createObjectURL(file));
+    setPendingProductFiles((prev) => [...prev, ...picked]);
+    setLocalConfig((prev) => ({
+      ...prev,
+      product_image_url: prev.product_image_url || localPreviews[0],
+      product_images: [...prev.product_images, ...localPreviews],
+    }));
+  };
+
+  const handleRemoveProductImage = (imageToRemove: string) => {
+    setPendingProductFiles((prev) => {
+      if (!imageToRemove.startsWith("blob:")) return prev;
+      const imageIndex = localConfig.product_images.findIndex((image) => image === imageToRemove);
+      if (imageIndex < 0) return prev;
+      return prev.filter((_, index) => index !== imageIndex);
+    });
+    setLocalConfig((prev) => {
+      const nextImages = prev.product_images.filter((image) => image !== imageToRemove);
+      return {
+        ...prev,
+        product_image_url: prev.product_image_url === imageToRemove ? nextImages[0] || null : prev.product_image_url,
+        product_images: nextImages,
+      };
+    });
+  };
+
+  const handleUseProductImage = () => {
+    setPendingProductFiles([]);
+    setLocalConfig((prev) => ({
+      ...prev,
+      product_image_url: null,
+      product_images: [],
     }));
   };
 
@@ -57,7 +95,7 @@ export const HeroEditor: React.FC = () => {
       setMsg("Envie a imagem de background novamente antes de salvar.");
       return;
     }
-    if (typeof payload.product_image_url === "string" && payload.product_image_url.startsWith("blob:") && !pendingProductFile) {
+    if (typeof payload.product_image_url === "string" && payload.product_image_url.startsWith("blob:") && pendingProductFiles.length === 0) {
       setSaving(false);
       setMsg("Envie a imagem do produto novamente antes de salvar.");
       return;
@@ -74,18 +112,26 @@ export const HeroEditor: React.FC = () => {
     if (payload.bg_type === "color" && typeof payload.bg_value === "string" && payload.bg_value.startsWith("blob:")) {
       payload = { ...payload, bg_value: config.bg_value };
     }
-    if (pendingProductFile) {
-      const uploadedProduct = await uploadProductImage(pendingProductFile);
-      if (!uploadedProduct) {
-        setSaving(false);
-        setMsg("Falha no upload da imagem do produto.");
-        return;
+    if (pendingProductFiles.length > 0) {
+      const uploadedUrls: string[] = [];
+      for (const file of pendingProductFiles) {
+        const uploadedProduct = await uploadProductImage(file);
+        if (!uploadedProduct) {
+          setSaving(false);
+          setMsg("Falha no upload da imagem do produto.");
+          return;
+        }
+        uploadedUrls.push(uploadedProduct);
       }
       const cleanImages = (payload.product_images || []).filter((image) => !image.startsWith("blob:"));
+      const mergedImages = [...cleanImages];
+      for (const image of uploadedUrls) {
+        if (!mergedImages.includes(image)) mergedImages.push(image);
+      }
       payload = {
         ...payload,
-        product_image_url: uploadedProduct,
-        product_images: [...cleanImages.filter((image) => image !== uploadedProduct), uploadedProduct],
+        product_image_url: payload.product_image_url?.startsWith("blob:") ? uploadedUrls[0] : payload.product_image_url,
+        product_images: mergedImages,
       };
     }
     const ok = await updateConfig(payload);
@@ -93,7 +139,7 @@ export const HeroEditor: React.FC = () => {
     setMsg(ok ? "Hero salvo com sucesso." : "Falha ao salvar Hero.");
     if (ok) {
       setPendingBgFile(null);
-      setPendingProductFile(null);
+      setPendingProductFiles([]);
     }
     setTimeout(() => setMsg(null), 2500);
   };
@@ -151,7 +197,7 @@ export const HeroEditor: React.FC = () => {
                 product_id: product?.id || null,
                 product_name: product?.name || null,
                 product_url: product ? `/produtos/${product.id}` : prev.product_url,
-                product_image_url: product?.image || prev.product_image_url,
+                product_image_url: prev.product_image_url,
               }));
             }}
             className="w-full bg-surface-container-low border border-outline-variant rounded-lg p-2 text-xs font-mono"
@@ -173,16 +219,46 @@ export const HeroEditor: React.FC = () => {
             Upload imagem produto
             <input type="file" accept="image/*" className="hidden" onChange={(event) => void handleUploadProductImage(event.target.files?.[0])} />
           </label>
+          <label className="inline-flex items-center gap-2 px-3 py-2 border border-outline-variant rounded cursor-pointer text-xs font-mono">
+            <Upload className="w-3.5 h-3.5" />
+            Adicionar múltiplas
+            <input type="file" accept="image/*" multiple className="hidden" onChange={(event) => void handleUploadMultipleProductImages(event.target.files)} />
+          </label>
+          <button
+            type="button"
+            onClick={handleUseProductImage}
+            className="inline-flex items-center gap-2 px-3 py-2 border border-outline-variant rounded text-xs font-mono text-outline hover:text-on-surface"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Remover imagem customizada
+          </button>
+          <p className="text-[10px] text-outline font-mono">
+            {localConfig.product_image_url
+              ? "Imagem ativa: customizada do Hero."
+              : "Sem imagem customizada. O Hero usa a imagem do produto selecionado."}
+          </p>
           <div className="grid grid-cols-4 gap-2">
             {localConfig.product_images.map((image) => (
-              <button
+              <div
                 key={image}
-                type="button"
-                onClick={() => setLocalConfig((prev) => ({ ...prev, product_image_url: image }))}
-                className={`rounded border ${localConfig.product_image_url === image ? "border-primary" : "border-outline-variant"}`}
+                className={`relative rounded border ${localConfig.product_image_url === image ? "border-primary" : "border-outline-variant"}`}
               >
-                <img src={image} alt="Hero produto" className="w-full h-14 object-cover rounded" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setLocalConfig((prev) => ({ ...prev, product_image_url: image }))}
+                  className="block w-full"
+                >
+                  <img src={image} alt="Hero produto" className="w-full h-14 object-cover rounded" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveProductImage(image)}
+                  className="absolute right-1 top-1 rounded bg-black/70 p-1 text-white hover:text-red-300"
+                  aria-label="Remover imagem do hero"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
             ))}
           </div>
         </div>
@@ -267,6 +343,9 @@ export const HeroEditor: React.FC = () => {
           ctaSecondaryTextColor={localConfig.cta_secondary_text_color}
           currentPrice={selectedProduct?.price ?? null}
           originalPrice={selectedProduct?.originalPrice ?? null}
+          productImages={[localConfig.product_image_url, ...(localConfig.product_images || []), selectedProduct?.image].filter(
+            (item): item is string => Boolean(item)
+          )}
           onCtaClick={(url) => {
             if (selectedProduct) selectProduct(selectedProduct);
             if (url) setView("catalog");
