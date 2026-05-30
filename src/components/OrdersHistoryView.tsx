@@ -45,10 +45,10 @@ export const OrdersHistoryView: React.FC = () => {
   // Status mapping for the visual stepper
   const getStatusStep = (status: string) => {
     const s = status.toLowerCase();
-    if (s === "recebido" || s === "pendente") return 1;
-    if (s === "preparando" || s === "confirmado") return 2;
-    if (s === "a caminho" || s === "despachado") return 3;
-    if (s === "entregue") return 4;
+    if (["recebido", "pendente", "pending_pix", "awaiting_payment", "cancelled", "canceled", "refunded"].includes(s)) return 1;
+    if (["preparando", "confirmado", "paid", "processing"].includes(s)) return 2;
+    if (["a caminho", "despachado", "shipped"].includes(s)) return 3;
+    if (["entregue", "delivered"].includes(s)) return 4;
     return 1;
   };
 
@@ -57,22 +57,29 @@ export const OrdersHistoryView: React.FC = () => {
     let badgeClass = "bg-primary/10 text-primary border-primary/20";
     let iconColor = "text-primary";
 
-    if (status === "Recebido" || status === "Pendente") {
+    const normalized = status.toLowerCase();
+    if (status === "Recebido" || status === "Pendente" || ["pending_pix", "awaiting_payment"].includes(normalized)) {
       text = "Recebido";
       badgeClass = "bg-cyan-500/10 text-cyan-400 border-cyan-500/20";
       iconColor = "text-cyan-400";
-    } else if (status === "Preparando" || status === "Confirmado") {
+      if (["pending_pix", "awaiting_payment"].includes(normalized)) text = "Aguardando pagamento Pix";
+    } else if (status === "Preparando" || status === "Confirmado" || ["paid", "processing"].includes(normalized)) {
       text = "Preparando Componentes";
       badgeClass = "bg-amber-500/15 text-amber-400 border-amber-500/20";
       iconColor = "text-amber-400";
-    } else if (status === "A caminho" || status === "Despachado") {
+      if (normalized === "paid") text = "Pagamento confirmado";
+    } else if (status === "A caminho" || status === "Despachado" || normalized === "shipped") {
       text = "A caminho (Em Transporte)";
       badgeClass = "bg-purple-500/15 text-purple-400 border-purple-500/20";
       iconColor = "text-purple-400";
-    } else if (status === "Entregue") {
+    } else if (status === "Entregue" || normalized === "delivered") {
       text = "Entregue com Sucesso";
       badgeClass = "bg-green-500/15 text-green-400 border-green-500/20";
       iconColor = "text-green-400";
+    } else if (["cancelled", "canceled", "refunded"].includes(normalized)) {
+      text = normalized === "refunded" ? "Pagamento estornado" : "Pedido cancelado";
+      badgeClass = "bg-red-500/10 text-red-400 border-red-500/20";
+      iconColor = "text-red-400";
     }
 
     return { text, badgeClass, iconColor };
@@ -255,13 +262,13 @@ export const OrdersHistoryView: React.FC = () => {
                                 <p className="font-mono text-[10px] text-outline flex items-center gap-1.5">
                                   <span>Quantidade: <span className="text-white font-sans font-bold">{it.quantity}</span></span>
                                   <span>•</span>
-                                  <span>Valor Unitário: <span className="text-white font-sans font-bold">${it.price.toFixed(2)}</span></span>
+                                  <span>Valor Unitário: <span className="text-white font-sans font-bold">R${it.price.toFixed(2).replace(".", ",")}</span></span>
                                 </p>
                               </div>
                             </div>
                             <div className="text-right shrink-0">
                               <span className="font-mono text-sm font-bold text-white">
-                                ${(it.price * it.quantity).toFixed(2)}
+                                R${(it.price * it.quantity).toFixed(2).replace(".", ",")}
                               </span>
                             </div>
                           </div>
@@ -290,7 +297,7 @@ export const OrdersHistoryView: React.FC = () => {
                         <div className="flex sm:flex-col gap-x-4 justify-between items-center sm:items-end font-mono">
                           <span className="text-outline text-xs sm:text-[10px] uppercase">Total Pago</span>
                           <span className="text-primary font-sans font-black text-lg">
-                            ${order.grandTotal.toFixed(2)}
+                            R${order.grandTotal.toFixed(2).replace(".", ",")}
                           </span>
                         </div>
                       </div>

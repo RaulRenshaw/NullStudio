@@ -265,12 +265,14 @@ async function startServer() {
       });
 
       const subtotal = orderItems.reduce((acc: number, item: any) => acc + item.price * item.quantity, 0);
+      const shipping = subtotal > 500 ? 0 : 25;
+      const grandTotal = subtotal + shipping;
       const orderId = cryptoMod.default.randomUUID();
       const displayId = `PIX-${Date.now()}`;
 
       const paymentResult: any = await mpPayment.create({
         body: {
-          transaction_amount: Number(subtotal.toFixed(2)),
+          transaction_amount: Number(grandTotal.toFixed(2)),
           description: `Pedido ${displayId}`,
           payment_method_id: "pix",
           payer: { email: userData.user.email || "cliente@example.com" },
@@ -294,7 +296,7 @@ async function startServer() {
         user_email: userData.user.email || null,
         items: orderItems,
         subtotal,
-        grand_total: subtotal,
+        grand_total: grandTotal,
         status: "PENDING_PIX",
         payment_status: "pending_pix",
         payment_intent_id: paymentId,
@@ -316,11 +318,16 @@ async function startServer() {
   });
 
   // Mercado Pago: verificar status do pagamento Pix (polling)
-  app.get("/api/check-pix-charge", async (req, res) => {
+  app.post("/api/check-pix-charge", async (req, res) => {
     try {
       const { createClient } = await import("@supabase/supabase-js");
-      const { orderId, accessToken } = req.query as Record<string, string>;
+      const orderId = String(req.body?.orderId || "").trim();
+      const authHeader = String(req.headers.authorization || "");
+      const accessToken = authHeader.toLowerCase().startsWith("bearer ")
+        ? authHeader.slice(7).trim()
+        : String(req.body?.accessToken || "").trim();
       if (!orderId) return res.status(400).json({ error: "orderId obrigatÃ³rio." });
+      if (!accessToken) return res.status(401).json({ error: "Sessao ausente." });
 
       const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
       const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
@@ -503,5 +510,3 @@ async function startServer() {
 }
 
 startServer();
-
-

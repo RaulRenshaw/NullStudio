@@ -15,24 +15,55 @@ interface ProductCardProps {
 
 const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, onCheckout }: ProductCardProps) => {
   const [activeIdx, setActiveIdx] = useState(0);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const hoverTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const allImages = useMemo(() => [product.image, ...(product.gallery || [])].filter(Boolean), [product.image, product.gallery]);
 
-  const startCycle = useCallback(() => {
+  const clearPreviewTimer = useCallback(() => {
+    if (hoverTimerRef.current) {
+      clearInterval(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  }, []);
+
+  const startPreview = useCallback(async () => {
+    clearPreviewTimer();
+    setActiveIdx(0);
+
+    if (product.hoverVideoUrl) {
+      const video = videoRef.current;
+      if (!video) return;
+      try {
+        video.currentTime = 0;
+        await video.play();
+        setIsVideoPlaying(true);
+      } catch {
+        setIsVideoPlaying(false);
+      }
+      return;
+    }
+
     if (allImages.length <= 1) return;
     let idx = 0;
     hoverTimerRef.current = setInterval(() => {
       idx = (idx + 1) % allImages.length;
       setActiveIdx(idx);
-    }, 3000);
-  }, [allImages.length]);
+    }, 900);
+  }, [allImages.length, clearPreviewTimer, product.hoverVideoUrl]);
 
-  const stopCycle = useCallback(() => {
-    if (hoverTimerRef.current) clearInterval(hoverTimerRef.current);
+  const stopPreview = useCallback(() => {
+    clearPreviewTimer();
+    const video = videoRef.current;
+    if (video) {
+      video.pause();
+      video.currentTime = 0;
+    }
+    setIsVideoPlaying(false);
     setActiveIdx(0);
-  }, []);
+  }, [clearPreviewTimer]);
 
-  useEffect(() => () => { if (hoverTimerRef.current) clearInterval(hoverTimerRef.current); }, []);
+  useEffect(() => () => clearPreviewTimer(), [clearPreviewTimer]);
 
   const handleTapImage = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
@@ -49,6 +80,10 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
     return (
       <div
         onClick={() => onSelect(product)}
+        onMouseEnter={() => {
+          void startPreview();
+        }}
+        onMouseLeave={stopPreview}
         onMouseMove={(e) => {
           const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
           const x = e.clientX - rect.left;
@@ -61,13 +96,31 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
       >
         <div className="flex gap-3 items-center min-w-0">
           <div className="w-16 h-16 sm:w-20 sm:h-20 bg-surface-low rounded-lg p-1.5 sm:p-2 overflow-hidden shrink-0 flex items-center justify-center relative">
-            <OptimizedImage src={product.image} alt={product.name} className="max-w-full max-h-full" objectFit="contain" skeletonClassName="w-16 h-16 rounded-lg" />
+            <OptimizedImage
+              src={allImages[activeIdx] || product.image}
+              alt={product.name}
+              className={`max-w-full max-h-full transition-opacity duration-300 ${isVideoPlaying ? "opacity-0" : "opacity-100"}`}
+              objectFit="contain"
+              skeletonClassName="w-16 h-16 rounded-lg"
+            />
+            {product.hoverVideoUrl ? (
+              <video
+                ref={videoRef}
+                src={product.hoverVideoUrl}
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${isVideoPlaying ? "opacity-100" : "opacity-0"}`}
+              />
+            ) : null}
             {product.discount && <span className="absolute left-1 top-1 bg-red-600 text-white text-[8px] font-bold px-1 rounded font-mono">{product.discount}</span>}
           </div>
           <div className="flex flex-col gap-1 min-w-0">
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="text-[10px] font-mono font-bold text-primary uppercase truncate">{product.category}</span>
-              {product.rating && <span className="text-[9px] bg-primary/10 text-primary rounded font-mono font-bold px-1 select-none flex items-center gap-0.5 shrink-0"><Star className="w-2.5 h-2.5 fill-current" /> {product.rating}</span>}
+              {product.rating && <span className="text-[9px] bg-primary/10 text-primary rounded font-mono font-bold px-1 select-none flex items-center gap-0.5 shrink-0"><Star className="w-2.5 h-2.5 fill-current" /> {product.rating}{product.reviewsCount ? ` (${product.reviewsCount})` : ""}</span>}
+              <span className="text-[9px] bg-surface-container-high border border-outline-variant rounded font-mono font-bold px-1 select-none text-on-surface-variant shrink-0">{product.soldCount || 0} vendidos</span>
             </div>
             <h3 className="font-bold text-sm text-on-surface group-hover:text-primary transition-colors leading-snug line-clamp-1 min-w-0">{product.name}</h3>
             <p className="text-xs text-on-surface-variant font-mono line-clamp-1 leading-snug">{product.subtitle || product.description}</p>
@@ -96,8 +149,10 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
   return (
     <div
       onClick={() => onSelect(product)}
-      onMouseEnter={startCycle}
-      onMouseLeave={stopCycle}
+      onMouseEnter={() => {
+        void startPreview();
+      }}
+      onMouseLeave={stopPreview}
       onMouseMove={(e) => {
         const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
         const x = e.clientX - rect.left;
@@ -113,10 +168,21 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
           <OptimizedImage
             src={allImages[activeIdx] || product.image}
             alt={product.name}
-            className="w-full h-full transition-all duration-300"
+            className={`w-full h-full transition-all duration-300 ${isVideoPlaying ? "opacity-0" : "opacity-100"}`}
             objectFit="cover"
             skeletonClassName="w-full h-full"
           />
+          {product.hoverVideoUrl ? (
+            <video
+              ref={videoRef}
+              src={product.hoverVideoUrl}
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${isVideoPlaying ? "opacity-100" : "opacity-0"}`}
+            />
+          ) : null}
 
           {/* Badge de desconto */}
           {product.discount && <span className="absolute left-3 top-3 z-10 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full font-mono">{product.discount}</span>}
@@ -164,7 +230,8 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
         <div className="flex flex-col gap-1.5 px-2.5 sm:px-3 pt-2.5 pb-1 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-[10px] font-mono font-bold text-primary uppercase tracking-wider truncate">{product.category}</span>
-            {product.rating && <span className="text-[9px] bg-primary/10 text-primary border border-primary/20 rounded font-mono font-bold px-1 py-0.5 select-none flex items-center gap-0.5 shrink-0"><Star className="w-2.5 h-2.5 fill-current" /> {product.rating}</span>}
+            {product.rating && <span className="text-[9px] bg-primary/10 text-primary border border-primary/20 rounded font-mono font-bold px-1 py-0.5 select-none flex items-center gap-0.5 shrink-0"><Star className="w-2.5 h-2.5 fill-current" /> {product.rating}{product.reviewsCount ? ` (${product.reviewsCount})` : ""}</span>}
+            <span className="text-[9px] bg-surface-container-high border border-outline-variant rounded font-mono font-bold px-1 py-0.5 text-on-surface-variant select-none shrink-0">{product.soldCount || 0} vendidos</span>
           </div>
           <h3 className="font-bold text-xs sm:text-sm text-on-surface group-hover:text-primary transition-colors leading-snug line-clamp-2 min-w-0">{product.name}</h3>
           {product.subtitle && <p className="text-[10px] text-on-surface-variant font-mono line-clamp-1 leading-snug">{product.subtitle}</p>}
@@ -362,8 +429,8 @@ export const CatalogView: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
         {/* Filtros Desktop */}
-        <div className="hidden lg:block space-y-6">
-          <div className="bg-surface-container-low border border-outline-variant p-6 rounded-lg space-y-6">
+        <div className="hidden lg:block space-y-6 lg:sticky lg:top-20 lg:self-start">
+          <div className="bg-surface-container-low border border-outline-variant p-6 rounded-lg space-y-6 lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto">
             <div className="flex items-center justify-between border-b border-outline-variant/50 pb-3">
               <span className="font-mono text-xs font-bold uppercase text-white flex items-center gap-1.5"><SlidersHorizontal className="w-4 h-4 text-primary" /> FILTROS ATIVOS</span>
               {activeFilterCount > 0 && <button onClick={resetFilters} className="text-[10px] font-mono text-error font-bold flex items-center gap-1 hover:underline cursor-pointer"><RotateCcw className="w-3 h-3" /> LIMPAR ({activeFilterCount})</button>}

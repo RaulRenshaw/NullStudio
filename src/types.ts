@@ -23,6 +23,7 @@ export interface Product {
   tag?: string;      // Backordered, New, Premium, Best Seller
   rating?: number;
   reviewsCount?: number;
+  soldCount?: number;
   description: string;
   image: string;
   gallery?: string[];
@@ -92,12 +93,9 @@ export interface Order {
   items: OrderItem[];
   subtotal: number;
   grandTotal: number;
-  grand_total: Number;
   status: OrderStatus;
   userId?: string;
-  user_id?: string;
   userEmail?: string;
-  user_email?: string;
   customerName?: string;
   customerEmail?: string;
   customerPhone?: string;
@@ -130,7 +128,28 @@ export interface HeroConfig {
   cta_text_color: string;
   cta_secondary_bg_color: string;
   cta_secondary_text_color: string;
+  hero_items?: HeroSlide[];
   updated_at: string | null;
+}
+
+export interface HeroSlide {
+  id: string;
+  bg_type: "image" | "color";
+  bg_value: string;
+  product_id: string | null;
+  product_name: string | null;
+  product_url: string;
+  product_image_url: string | null;
+  product_images: string[];
+  headline: string;
+  subtext: string | null;
+  cta_label: string | null;
+  cta_secondary_label: string | null;
+  text_color: string;
+  cta_bg_color: string;
+  cta_text_color: string;
+  cta_secondary_bg_color: string;
+  cta_secondary_text_color: string;
 }
 
 export interface HomeCategoryCard {

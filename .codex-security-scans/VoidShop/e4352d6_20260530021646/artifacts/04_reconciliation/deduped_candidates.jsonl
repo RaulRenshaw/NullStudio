@@ -1,0 +1,10 @@
+{"candidate_id": "VS-001", "raw_candidate_ids": ["VS-001"], "title": "Authenticated users can self-promote through profiles.role", "disposition": "reportable", "severity": "high", "confidence": "high"}
+{"candidate_id": "VS-002", "raw_candidate_ids": ["VS-002"], "title": "Stale permissive RLS policies keep users, orders, and storage public", "disposition": "reportable", "severity": "high", "confidence": "high"}
+{"candidate_id": "VS-003", "raw_candidate_ids": ["VS-003"], "title": "hero_config is browser-writable without RLS policies", "disposition": "reportable", "severity": "high", "confidence": "high"}
+{"candidate_id": "VS-004", "raw_candidate_ids": ["VS-004"], "title": "Unauthenticated AbacatePay simulation endpoint proxies privileged provider action", "disposition": "reportable", "severity": "high", "confidence": "high"}
+{"candidate_id": "VS-005", "raw_candidate_ids": ["VS-005"], "title": "Mercado Pago webhook lacks local authenticity verification", "disposition": "reportable", "severity": "medium", "confidence": "high"}
+{"candidate_id": "VS-006", "raw_candidate_ids": ["VS-006"], "title": "Public support email endpoint allows unauthenticated server-side email abuse and HTML injection", "disposition": "reportable", "severity": "medium", "confidence": "high"}
+{"candidate_id": "VS-007", "raw_candidate_ids": ["VS-007"], "title": "Supabase bearer token is sent in the Pix polling URL", "disposition": "reportable", "severity": "medium", "confidence": "high"}
+{"candidate_id": "VS-008", "raw_candidate_ids": ["VS-008"], "title": "Client-controlled Stripe checkout redirect URLs allow arbitrary post-checkout redirects", "disposition": "reportable", "severity": "low", "confidence": "high"}
+{"candidate_id": "VS-009", "raw_candidate_ids": ["VS-009"], "title": "Order stock/payment invariants are not enforced transactionally", "disposition": "reportable", "severity": "medium", "confidence": "medium"}
+{"candidate_id": "VS-010", "raw_candidate_ids": ["VS-010"], "title": "mercadopago dependency pulls vulnerable uuid versions", "disposition": "reportable", "severity": "medium", "confidence": "high"}
