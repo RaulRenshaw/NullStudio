@@ -1,4 +1,4 @@
-/**
+ï»¿/**
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -21,6 +21,46 @@ const SecurityDataView = lazy(() => import("./components/SecurityDataView").then
 const AboutView = lazy(() => import("./components/AboutView").then((m) => ({ default: m.AboutView })));
 const ShippingPolicyView = lazy(() => import("./components/ShippingPolicyView").then((m) => ({ default: m.ShippingPolicyView })));
 const RefundPolicyView = lazy(() => import("./components/RefundPolicyView").then((m) => ({ default: m.RefundPolicyView })));
+
+const preloadAllViews = () =>
+  Promise.all([
+    import("./components/HomeView"),
+    import("./components/CatalogView"),
+    import("./components/CartView"),
+    import("./components/ProductDetailsView"),
+    import("./components/AdminView"),
+    import("./components/AuthView"),
+    import("./components/OrdersHistoryView"),
+    import("./components/TermsView"),
+    import("./components/SecurityDataView"),
+    import("./components/AboutView"),
+    import("./components/ShippingPolicyView"),
+    import("./components/RefundPolicyView"),
+  ]);
+
+const waitWindowLoaded = () =>
+  new Promise<void>((resolve) => {
+    if (document.readyState === "complete") {
+      resolve();
+      return;
+    }
+    const done = () => {
+      window.removeEventListener("load", done);
+      resolve();
+    };
+    window.addEventListener("load", done, { once: true });
+  });
+
+const AppBootLoader = memo(() => (
+  <div className="fixed inset-0 z-[999] flex items-center justify-center bg-background">
+    <div className="relative flex h-28 w-28 items-center justify-center">
+      <div className="absolute inset-0 rounded-full border-2 border-primary/20" />
+      <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-primary animate-spin" />
+      <span className="text-3xl font-extrabold tracking-tight text-[#0f3f2e]">VX</span>
+    </div>
+  </div>
+));
+AppBootLoader.displayName = "AppBootLoader";
 
 const ViewSkeleton = memo(() => (
   <div className="min-h-[60vh] flex items-center justify-center">
@@ -59,7 +99,7 @@ const Footer = memo(({ onNavigate }: { onNavigate: (view: string) => void }) => 
       <div className="space-y-4">
         <h4 className="text-2xl font-extrabold uppercase tracking-wide text-white">VOID TECH</h4>
         <p className="max-w-xs text-sm leading-relaxed text-[#b7d7cb]">
-          Elevando o padrão do hardware enthusiast no Brasil através de curadoria técnica e engenharia de excelência.
+          Elevando o padrÃ£o do hardware enthusiast no Brasil atravÃ©s de curadoria tÃ©cnica e engenharia de excelÃªncia.
         </p>
       </div>
 
@@ -103,7 +143,7 @@ const Footer = memo(({ onNavigate }: { onNavigate: (view: string) => void }) => 
 
     <div className="border-t border-[#0f5a3f]">
       <div className="mx-auto max-w-7xl px-8 py-6 text-center text-xs text-[#b7d7cb]">
-        © 2024 VoidX. Engineering Excellence. All rights reserved.
+        Â© 2024 VoidX. Engineering Excellence. All rights reserved.
       </div>
     </div>
   </footer>
@@ -113,7 +153,23 @@ Footer.displayName = "Footer";
 const AppContent: React.FC = () => {
   const { currentView, currentUser, clearCart, reloadOrders, setView, isProfileOpen, setIsProfileOpen } = useApp();
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "info"; text: string } | null>(null);
+  const [appReady, setAppReady] = useState(false);
   const handleToastClose = useCallback(() => setToastMessage(null), []);
+
+  useEffect(() => {
+    let active = true;
+    const minDelay = new Promise((resolve) => setTimeout(resolve, 420));
+    const fontsReady = "fonts" in document ? (document as Document & { fonts: { ready: Promise<unknown> } }).fonts.ready : Promise.resolve();
+
+    void Promise.all([preloadAllViews(), waitWindowLoaded(), fontsReady, minDelay]).then(() => {
+      if (!active) return;
+      setAppReady(true);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const run = async () => {
@@ -139,7 +195,7 @@ const AppContent: React.FC = () => {
             setToastMessage({ type: "success", text: "Pedido confirmado com sucesso." });
             setView("orders-history");
           } catch (err: any) {
-            setToastMessage({ type: "info", text: err?.message || "Pagamento aprovado, mas a confirmaÃ§Ã£o do pedido falhou." });
+            setToastMessage({ type: "info", text: err?.message || "Pagamento aprovado, mas a confirmacao do pedido falhou." });
           } finally {
             window.history.replaceState({}, document.title, window.location.pathname);
           }
@@ -188,11 +244,14 @@ const AppContent: React.FC = () => {
     }
   }, [currentView, currentUser?.role]);
 
+  if (!appReady) return <AppBootLoader />;
+
   return (
     <div className="min-h-screen bg-background text-on-surface flex flex-col justify-between font-sans selection:bg-primary/30 selection:text-white relative">
       <div>
         <Toast message={toastMessage} onClose={handleToastClose} />
         <Header />
+        <div className="h-16" aria-hidden />
         <ProfileDrawer isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
         <main className="relative">
           <Suspense fallback={<ViewSkeleton />}>
@@ -212,5 +271,6 @@ export default function App() {
     </AppProvider>
   );
 }
+
 
 

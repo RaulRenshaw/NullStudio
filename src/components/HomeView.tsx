@@ -13,7 +13,7 @@ const sectionReveal = {
   initial: { opacity: 0, y: 14 },
   whileInView: { opacity: 1, y: 0 },
   transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] },
-  viewport: { once: false, amount: 0.2 },
+  viewport: { once: true, amount: 0.05 },
 } as const;
 
 const benefitIcons = { Eye, SunMedium, Rows3 } as const;
@@ -32,10 +32,11 @@ interface ProductCardProps {
   media: string[];
   onSelect: (product: any) => void;
   onAdd: (product: any) => void;
+  onBuy: (product: any) => void;
   priority?: boolean;
 }
 
-const ProductCard = memo(({ product, media, onSelect, onAdd, priority = false }: ProductCardProps) => {
+const ProductCard = memo(({ product, media, onSelect, onAdd, onBuy, priority = false }: ProductCardProps) => {
   const [currentImage, setCurrentImage] = useState(0);
   const [isHovering, setIsHovering] = useState(false);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
@@ -133,20 +134,20 @@ const ProductCard = memo(({ product, media, onSelect, onAdd, priority = false }:
           <button
             onClick={(event) => {
               event.preventDefault();
-              onSelect(product);
+              onAdd(product);
             }}
             className="inline-flex w-full items-center justify-center rounded-lg border border-[var(--showcase-border)] px-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--showcase-text-primary)] hover:border-[var(--showcase-primary)] hover:text-[var(--showcase-primary)]"
           >
-            Ver detalhes
+            <ShoppingCart className="mr-1 h-3.5 w-3.5" />
+            Adicionar
           </button>
           <button
             onClick={(event) => {
               event.preventDefault();
-              onAdd(product);
+              onBuy(product);
             }}
             className="showcase-cta-primary inline-flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-xs font-bold uppercase tracking-wider"
           >
-            <ShoppingCart className="h-3.5 w-3.5" />
             Comprar
           </button>
         </div>
@@ -175,7 +176,8 @@ const ShowcaseDeck: React.FC<{
   items: ShowcaseItem[];
   onSelect: (product: any) => void;
   onAdd: (product: any) => void;
-}> = ({ items, onSelect, onAdd }) => {
+  onBuy: (product: any) => void;
+}> = ({ items, onSelect, onAdd, onBuy }) => {
   const [active, setActive] = useState(0);
   const [direction, setDirection] = useState(1);
   const [progress, setProgress] = useState(0);
@@ -272,7 +274,7 @@ const ShowcaseDeck: React.FC<{
                 animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, x: 0, scale: 1 }}
                 exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: direction > 0 ? -56 : 56, scale: 0.97 }}
                 transition={{ type: "spring", stiffness: 280, damping: 28, mass: 0.85 }}
-                className="showcase-card relative overflow-hidden rounded-[24px] shadow-[0_24px_56px_rgba(0,0,0,0.28),0_0_0_1px_rgba(26,83,53,0.2)]"
+                className="showcase-card relative h-[560px] overflow-hidden rounded-[24px] shadow-[0_24px_56px_rgba(0,0,0,0.28),0_0_0_1px_rgba(26,83,53,0.2)] md:h-[460px]"
                 onMouseEnter={startVideo}
                 onMouseLeave={stopVideo}
                 drag="x"
@@ -297,7 +299,7 @@ const ShowcaseDeck: React.FC<{
                 }}
                 style={{ touchAction: "pan-y" }}
               >
-                <div className="grid h-full grid-cols-1 md:grid-cols-[56%_44%]">
+                <div className="grid h-full grid-cols-1 grid-rows-[220px_1fr] md:grid-cols-[56%_44%] md:grid-rows-1">
                   <button
                     type="button"
                     onClick={() => onSelect(current.product)}
@@ -329,8 +331,8 @@ const ShowcaseDeck: React.FC<{
                     >
                       <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--showcase-primary)]">VOID DROP / {String(active + 1).padStart(2, "0")}</p>
                       <p className="mt-1 text-[11px] uppercase tracking-[0.12em] text-[var(--showcase-text-secondary)]">{current.category}</p>
-                      <h3 className="mt-3 text-2xl font-extrabold text-[var(--showcase-text-primary)] md:text-3xl">{current.title}</h3>
-                      <p className="mt-2 text-sm text-[var(--showcase-text-secondary)]">{current.subtitle}</p>
+                      <h3 className="mt-3 line-clamp-2 min-h-[64px] text-2xl font-extrabold text-[var(--showcase-text-primary)] md:text-3xl">{current.title}</h3>
+                      <p className="mt-2 line-clamp-2 min-h-[40px] text-sm text-[var(--showcase-text-secondary)]">{current.subtitle}</p>
                     </motion.div>
 
                     <motion.div
@@ -345,8 +347,18 @@ const ShowcaseDeck: React.FC<{
                       </div>
                       <p className="showcase-installments mb-4">ou 12x de R${(current.price / 12).toFixed(2).replace(".", ",")}</p>
                       <div className="grid grid-cols-2 gap-2">
-                        <button onClick={() => onSelect(current.product)} className="rounded-lg border border-[var(--showcase-border)] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--showcase-text-primary)] hover:border-[var(--showcase-primary)] hover:text-[var(--showcase-primary)] md:px-4 md:text-xs">Ver detalhes</button>
-                        <button onClick={() => onAdd(current.product)} className="showcase-cta-primary rounded-lg px-3 py-2 text-[11px] font-bold uppercase tracking-wider md:px-4 md:text-xs">Comprar agora</button>
+                        <button
+                          onClick={() => onAdd(current.product)}
+                          className="min-w-0 rounded-lg border border-[var(--showcase-border)] px-2 py-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--showcase-text-primary)] whitespace-normal leading-tight break-words hover:border-[var(--showcase-primary)] hover:text-[var(--showcase-primary)] md:px-4 md:text-xs md:tracking-wider"
+                        >
+                          Adicionar ao carrinho
+                        </button>
+                        <button
+                          onClick={() => onBuy(current.product)}
+                          className="showcase-cta-primary min-w-0 rounded-lg px-2 py-2 text-[10px] font-bold uppercase tracking-[0.06em] whitespace-normal leading-tight break-words md:px-4 md:text-xs md:tracking-wider"
+                        >
+                          Comprar agora
+                        </button>
                         {current.video ? (
                           <button
                             type="button"
@@ -413,6 +425,22 @@ export const HomeView: React.FC = () => {
   const [featuredImageIndex, setFeaturedImageIndex] = useState(0);
   const [featuredSort, setFeaturedSort] = useState<FeaturedSort>("best");
   const [latestReviews, setLatestReviews] = useState<Array<{ id: string; product_id: string; rating: number; text: string }>>([]);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const notifyAdd = useCallback((productName: string) => {
+    setToastMessage(`Produto "${productName}" adicionado ao carrinho.`);
+    window.setTimeout(() => setToastMessage(null), 2200);
+  }, []);
+
+  const handleAdd = useCallback((product: any) => {
+    addToCart(product, 1);
+    notifyAdd(product.name);
+  }, [addToCart, notifyAdd]);
+
+  const handleBuy = useCallback((product: any) => {
+    selectProduct(product);
+    setView("details");
+  }, [selectProduct, setView]);
 
   useEffect(() => {
     const run = async () => {
@@ -506,6 +534,11 @@ export const HomeView: React.FC = () => {
 
   return (
     <div className="overflow-x-hidden bg-background pb-20 text-on-surface">
+      {toastMessage ? (
+        <div className="fixed bottom-5 right-4 z-[120] rounded-xl border border-primary/35 bg-surface px-4 py-2 text-xs font-semibold text-on-surface shadow-xl md:right-6">
+          {toastMessage}
+        </div>
+      ) : null}
       <div>
         {heroLoading ? <section className="relative min-h-[78svh] w-full bg-[#11161b]" /> : (
           <HeroBanner
@@ -551,7 +584,8 @@ export const HomeView: React.FC = () => {
         <ShowcaseDeck
           items={showcaseItems}
           onSelect={(product) => { selectProduct(product); setView("details"); }}
-          onAdd={(product) => addToCart(product, 1)}
+          onAdd={handleAdd}
+          onBuy={handleBuy}
         />
       ) : null}
 
@@ -585,7 +619,7 @@ export const HomeView: React.FC = () => {
         </div>
       </motion.section>
 
-      <motion.section {...sectionReveal} viewport={{ once: true, amount: 0.05 }} className="mx-auto mt-24 max-w-7xl px-6 md:px-8">
+      <section className="mx-auto mt-24 max-w-7xl px-6 md:px-8">
         <div className="mb-6 flex flex-col gap-5 md:mb-10 md:flex-row md:items-end md:justify-between md:gap-6">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary md:text-sm md:tracking-wide">Destaques</p>
@@ -593,7 +627,7 @@ export const HomeView: React.FC = () => {
             <p className="mt-3 max-w-xl text-sm text-on-surface-variant md:mt-4 md:text-base">Tecnologia premium para elevar o seu setup.</p>
           </div>
         </div>
-        <div className="sticky top-16 z-30 -mx-6 mb-6 border-y border-outline-variant/70 bg-background/92 px-6 py-3 backdrop-blur-xl md:top-16 md:rounded-2xl md:border md:bg-surface/90 md:shadow-[var(--showcase-shadow-sm)]">
+        <div className="sticky top-[calc(64px+env(safe-area-inset-top))] z-30 mb-6 border-y border-outline-variant/70 bg-background/92 py-3 backdrop-blur-xl md:top-16 md:rounded-2xl md:border md:bg-surface/90 md:px-6 md:shadow-[var(--showcase-shadow-sm)]">
           <div className="flex items-center gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <span className="mr-1 shrink-0 text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-on-surface-variant">Filtrar</span>
             {featuredSortOptions.map((option) => (
@@ -615,14 +649,14 @@ export const HomeView: React.FC = () => {
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-12">
           {filteredProducts.map((product, index) => (
             <motion.div key={product.id} className={index < 4 ? "lg:col-span-3" : "lg:col-span-4"} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.05 }} transition={{ duration: 0.4, delay: Math.min(index * 0.06, 0.3) }}>
-              <ProductCard product={product} media={resolveProductMedia(product)} onSelect={selectProduct} onAdd={(p) => addToCart(p, 1)} priority={index < 4} />
+              <ProductCard product={product} media={resolveProductMedia(product)} onSelect={selectProduct} onAdd={handleAdd} onBuy={handleBuy} priority={index < 4} />
             </motion.div>
           ))}
         </div>
         <div className="mt-8 flex justify-center">
           <button onClick={() => setView("catalog")} className="inline-flex items-center gap-2 border-b border-primary pb-1 text-primary transition hover:opacity-80">Ver todos os produtos <ArrowRight className="h-4 w-4" /></button>
         </div>
-      </motion.section>
+      </section>
 
       {latestReviews.length ? (
         <motion.section {...sectionReveal} className="mx-auto mt-16 max-w-7xl px-6 md:px-8">

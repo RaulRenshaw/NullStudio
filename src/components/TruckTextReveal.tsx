@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useCallback } from "react";
+﻿import React, { useEffect, useRef, useCallback } from "react";
 import { useReducedMotion } from "motion/react";
 
 interface Segment {
@@ -226,26 +226,26 @@ export const TruckTextReveal: React.FC = () => {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-px bg-[linear-gradient(90deg,transparent,rgba(34,197,94,.45),transparent)]" />
 
       {/* Text row */}
-      <div className="relative z-10 flex min-h-[88px] items-center justify-center px-5 py-5">
-        <div className="flex items-center justify-center flex-nowrap gap-0 leading-none">
+      <div className="relative z-10 flex min-h-[80px] md:min-h-[88px] items-center justify-center px-2 sm:px-4 md:px-5 py-4 md:py-5">
+        <div className="flex max-w-full items-center justify-center flex-nowrap gap-0 leading-none overflow-hidden">
           {SEGMENTS.map((seg, i) => {
             const baseClass =
               seg.type === "eyebrow"
-                ? "font-mono text-[11px] uppercase tracking-[0.2em] text-white/38"
+                ? "font-mono text-[8px] md:text-[11px] uppercase tracking-[0.08em] md:tracking-[0.2em] text-white/38"
                 : seg.type === "dot"
-                ? "text-[18px] font-normal text-white/18 px-2.5"
+                ? "text-[12px] md:text-[18px] font-normal text-white/18 px-1 md:px-2.5"
                 : seg.type === "brand"
-                ? "ml-1.5 text-[18px] font-bold tracking-[-0.01em] text-[#22c55e]"
-                : "text-[18px] font-bold tracking-[-0.01em] text-white/72";
+                ? "ml-1 md:ml-1.5 text-[14px] md:text-[18px] font-bold tracking-[-0.01em] text-[#22c55e]"
+                : "text-[14px] md:text-[18px] font-bold tracking-[-0.01em] text-white/72";
 
             const greenClass =
               seg.type === "eyebrow"
-                ? "font-mono text-[11px] uppercase tracking-[0.2em] text-[#22c55e]"
+                ? "font-mono text-[8px] md:text-[11px] uppercase tracking-[0.08em] md:tracking-[0.2em] text-[#22c55e]"
                 : seg.type === "dot"
-                ? "text-[18px] font-normal text-[#22c55e] px-2.5"
+                ? "text-[12px] md:text-[18px] font-normal text-[#22c55e] px-1 md:px-2.5"
                 : seg.type === "brand"
-                ? "ml-1.5 text-[18px] font-bold tracking-[-0.01em] text-white"
-                : "text-[18px] font-bold tracking-[-0.01em] text-[#22c55e]";
+                ? "ml-1 md:ml-1.5 text-[14px] md:text-[18px] font-bold tracking-[-0.01em] text-white"
+                : "text-[14px] md:text-[18px] font-bold tracking-[-0.01em] text-[#22c55e]";
 
             return (
               <div
@@ -459,3 +459,5 @@ export const TruckTextReveal: React.FC = () => {
     </section>
   );
 };
+
+
