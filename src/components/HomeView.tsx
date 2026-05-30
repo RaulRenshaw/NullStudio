@@ -18,14 +18,24 @@ const sectionReveal = {
 
 const benefitIcons = { Eye, SunMedium, Rows3 } as const;
 
+type FeaturedSort = "best" | "recent" | "price_desc" | "price_asc";
+
+const featuredSortOptions: Array<{ key: FeaturedSort; label: string }> = [
+  { key: "best", label: "Mais vendido" },
+  { key: "recent", label: "Recente" },
+  { key: "price_desc", label: "Mais caro" },
+  { key: "price_asc", label: "Mais barato" },
+];
+
 interface ProductCardProps {
   product: any;
   media: string[];
   onSelect: (product: any) => void;
   onAdd: (product: any) => void;
+  priority?: boolean;
 }
 
-const ProductCard = memo(({ product, media, onSelect, onAdd }: ProductCardProps) => {
+const ProductCard = memo(({ product, media, onSelect, onAdd, priority = false }: ProductCardProps) => {
   const [currentImage, setCurrentImage] = useState(0);
   const [isHovering, setIsHovering] = useState(false);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
@@ -90,14 +100,6 @@ const ProductCard = memo(({ product, media, onSelect, onAdd }: ProductCardProps)
         onMouseLeave={() => setCurrentImage(0)}
       >
         <div className="relative h-64 w-full overflow-hidden bg-[linear-gradient(165deg,#071c16_0%,#0b2f25_55%,#0f1f1a_100%)]">
-          <OptimizedImage
-            src={media[currentImage] || product.image}
-            alt={`${product.name} background`}
-            className={`absolute inset-0 h-full w-full scale-110 blur-md transition-opacity duration-300 ${isVideoPlaying ? "opacity-0" : "opacity-35"}`}
-            objectFit="cover"
-            sizes="(max-width: 768px) 48vw, 24vw"
-          />
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_100%,rgba(46,196,126,0.22),transparent_45%)]" />
           {product.hoverVideoUrl ? (
             <video
               ref={videoRef}
@@ -112,9 +114,11 @@ const ProductCard = memo(({ product, media, onSelect, onAdd }: ProductCardProps)
           <OptimizedImage
             src={media[currentImage] || product.image}
             alt={product.name}
-            className={`relative h-full w-full transition duration-500 group-hover:scale-[1.02] ${isVideoPlaying ? "opacity-0" : "opacity-100"}`}
-            objectFit="contain"
-            sizes="(max-width: 768px) 48vw, 24vw"
+            className={`relative z-10 h-full w-full transition duration-500 group-hover:scale-[1.02] ${isVideoPlaying ? "opacity-0" : "opacity-100"}`}
+            objectFit="cover"
+            skeletonClassName="relative z-10 h-full w-full"
+            priority={priority}
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
           />
         </div>
       </button>
@@ -258,7 +262,7 @@ const ShowcaseDeck: React.FC<{
 
           <div className="relative grid grid-cols-1 items-center gap-2 md:grid-cols-[14%_1fr_14%] md:gap-4">
             <button type="button" onClick={prevSlide} className="showcase-side-card group hidden h-[420px] -rotate-1 overflow-hidden rounded-2xl border border-[var(--showcase-border)] bg-[var(--showcase-surface-secondary)] shadow-[var(--showcase-shadow-sm)] transition md:block">
-              <OptimizedImage src={prev.image} alt={prev.title} className="h-full w-full transition duration-500 group-hover:scale-105" objectFit="cover" />
+              <OptimizedImage src={prev.image} alt={prev.title} className="h-full w-full transition duration-500 group-hover:scale-105" objectFit="cover" skeletonClassName="h-full w-full" />
             </button>
 
             <AnimatePresence mode="wait">
@@ -300,7 +304,7 @@ const ShowcaseDeck: React.FC<{
                     className="relative h-[220px] w-full cursor-pointer text-left md:h-full"
                     aria-label={`Abrir produto ${current.title}`}
                   >
-                    <OptimizedImage src={current.image} alt={current.title} className={`h-full w-full transition-opacity duration-500 ${isVideoPlaying ? "opacity-0" : "opacity-100"}`} objectFit="cover" />
+                    <OptimizedImage src={current.image} alt={current.title} className={`h-full w-full transition-opacity duration-500 ${isVideoPlaying ? "opacity-0" : "opacity-100"}`} objectFit="cover" skeletonClassName="h-full w-full" />
                     {current.video ? (
                       <video
                         ref={videoRef}
@@ -377,7 +381,7 @@ const ShowcaseDeck: React.FC<{
             </AnimatePresence>
 
             <button type="button" onClick={nextSlide} className="showcase-side-card group hidden h-[420px] rotate-1 overflow-hidden rounded-2xl border border-[var(--showcase-border)] bg-[var(--showcase-surface-secondary)] shadow-[var(--showcase-shadow-sm)] transition md:block">
-              <OptimizedImage src={next.image} alt={next.title} className="h-full w-full transition duration-500 group-hover:scale-105" objectFit="cover" />
+              <OptimizedImage src={next.image} alt={next.title} className="h-full w-full transition duration-500 group-hover:scale-105" objectFit="cover" skeletonClassName="h-full w-full" />
             </button>
           </div>
 
@@ -407,7 +411,7 @@ export const HomeView: React.FC = () => {
   const { config: heroConfig, loading: heroLoading } = useHeroConfig();
   const { config: homeConfig } = useHomeConfig();
   const [featuredImageIndex, setFeaturedImageIndex] = useState(0);
-  const [activeFilter, setActiveFilter] = useState<"best" | "new" | "kits">("best");
+  const [featuredSort, setFeaturedSort] = useState<FeaturedSort>("best");
   const [latestReviews, setLatestReviews] = useState<Array<{ id: string; product_id: string; rating: number; text: string }>>([]);
 
   useEffect(() => {
@@ -424,9 +428,22 @@ export const HomeView: React.FC = () => {
   }, []);
 
   const heroLinkedProduct = useMemo(() => products.find((product) => product.id === heroConfig.product_id) || null, [heroConfig.product_id, products]);
+  const heroSlides = useMemo(() => {
+    const items = (heroConfig.hero_items || []).slice(0, 3);
+    if (items.length === 0) return [];
+    return items.map((item) => {
+      const linked = item.product_id ? products.find((p) => p.id === item.product_id) : null;
+      return {
+        ...item,
+        product_images: [item.product_image_url, ...(item.product_images || []), linked?.image, ...(linked?.gallery || [])].filter((media): media is string => Boolean(media)),
+        product_url: item.product_url || (linked ? `/produtos/${linked.id}` : "/"),
+      };
+    });
+  }, [heroConfig.hero_items, products]);
   const showcaseItems = useMemo<ShowcaseItem[]>(() => {
-    return products
-      .filter((product) => Boolean(product.image) && Boolean(product.isFeatured))
+    const productsWithImages = products.filter((product) => Boolean(product.image));
+    const featured = productsWithImages.filter((product) => Boolean(product.isFeatured));
+    return (featured.length > 0 ? featured : productsWithImages)
       .sort((a, b) => (a.featuredOrder ?? 9999) - (b.featuredOrder ?? 9999))
       .slice(0, 6)
       .map((product, index) => ({
@@ -462,11 +479,26 @@ export const HomeView: React.FC = () => {
   }, [featuredImages.length]);
 
   const filteredProducts = useMemo(() => {
-    const byTag = (keywords: string[]) => products.filter((product) => keywords.some((keyword) => `${product.tag || ""} ${product.subtitle || ""}`.toLowerCase().includes(keyword)));
-    if (activeFilter === "best") return (byTag(["best", "mais vendido", "seller"]).length ? byTag(["best", "mais vendido", "seller"]) : products).slice(0, 7);
-    if (activeFilter === "new") return (byTag(["new", "lançamento", "arrival", "release"]).length ? byTag(["new", "lançamento", "arrival", "release"]) : products.slice(2)).slice(0, 7);
-    return (byTag(["kit", "combo", "bundle"]).length ? byTag(["kit", "combo", "bundle"]) : products.slice(4)).slice(0, 7);
-  }, [activeFilter, products]);
+    const base = products.filter((product) => Boolean(product.image));
+    const getTimestamp = (product: any) => {
+      const numericFromId = Number(String(product.id || "").match(/\d+/)?.[0] || 0);
+      return Number.isFinite(numericFromId) ? numericFromId : 0;
+    };
+    const getBestSellerScore = (product: any) => {
+      const tag = `${product.tag || ""} ${product.subtitle || ""}`.toLowerCase();
+      const tagScore = tag.includes("best") || tag.includes("seller") || tag.includes("mais vendido") ? 100000 : 0;
+      return tagScore + (Number(product.reviewsCount) || 0) * 10 + (Number(product.rating) || 0) + Math.max(0, 9999 - (Number(product.featuredOrder) || 9999));
+    };
+
+    const sorted = [...base].sort((a, b) => {
+      if (featuredSort === "price_desc") return Number(b.price || 0) - Number(a.price || 0);
+      if (featuredSort === "price_asc") return Number(a.price || 0) - Number(b.price || 0);
+      if (featuredSort === "recent") return getTimestamp(b) - getTimestamp(a);
+      return getBestSellerScore(b) - getBestSellerScore(a);
+    });
+
+    return sorted.slice(0, 7);
+  }, [featuredSort, products]);
 
   const resolveProductMedia = useCallback((product: any) => {
     return Array.from(new Set([product.image, ...(product.gallery || [])].filter((item): item is string => Boolean(item))));
@@ -481,6 +513,7 @@ export const HomeView: React.FC = () => {
             bgValue={heroConfig.bg_value}
             productImageUrl={heroConfig.product_image_url || heroLinkedProduct?.image || null}
             productImages={[heroConfig.product_image_url, ...(heroConfig.product_images || []), heroLinkedProduct?.image, ...(heroLinkedProduct?.gallery || [])].filter((item): item is string => Boolean(item))}
+            slides={heroSlides}
             productUrl={heroConfig.product_url}
             headline={heroConfig.headline}
             subtext={heroConfig.subtext}
@@ -493,8 +526,18 @@ export const HomeView: React.FC = () => {
             ctaSecondaryTextColor={heroConfig.cta_secondary_text_color}
             currentPrice={heroLinkedProduct?.price ?? null}
             originalPrice={heroLinkedProduct?.originalPrice ?? null}
-            onCtaClick={() => { if (heroLinkedProduct) selectProduct(heroLinkedProduct); setView(heroLinkedProduct ? "details" : "catalog"); }}
-            onSecondaryCtaClick={() => { if (heroLinkedProduct) selectProduct(heroLinkedProduct); setView(heroLinkedProduct ? "details" : "catalog"); }}
+            onCtaClick={(url) => {
+              const linkedByUrl = products.find((p) => url.includes(String(p.id)));
+              if (linkedByUrl) selectProduct(linkedByUrl);
+              else if (heroLinkedProduct) selectProduct(heroLinkedProduct);
+              setView(linkedByUrl || heroLinkedProduct ? "details" : "catalog");
+            }}
+            onSecondaryCtaClick={(url) => {
+              const linkedByUrl = products.find((p) => url.includes(String(p.id)));
+              if (linkedByUrl) selectProduct(linkedByUrl);
+              else if (heroLinkedProduct) selectProduct(heroLinkedProduct);
+              setView(linkedByUrl || heroLinkedProduct ? "details" : "catalog");
+            }}
           />
         )}
       </div>
@@ -533,6 +576,7 @@ export const HomeView: React.FC = () => {
                 alt={featuredProduct?.name || "Produto destaque"}
                 className="h-full w-full"
                 objectFit="cover"
+                skeletonClassName="h-full w-full"
                 priority
                 sizes="(max-width: 1024px) 100vw, 52vw"
               />
@@ -541,7 +585,7 @@ export const HomeView: React.FC = () => {
         </div>
       </motion.section>
 
-      <motion.section {...sectionReveal} className="mx-auto mt-24 max-w-7xl px-6 md:px-8">
+      <motion.section {...sectionReveal} viewport={{ once: true, amount: 0.05 }} className="mx-auto mt-24 max-w-7xl px-6 md:px-8">
         <div className="mb-6 flex flex-col gap-5 md:mb-10 md:flex-row md:items-end md:justify-between md:gap-6">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary md:text-sm md:tracking-wide">Destaques</p>
@@ -549,10 +593,29 @@ export const HomeView: React.FC = () => {
             <p className="mt-3 max-w-xl text-sm text-on-surface-variant md:mt-4 md:text-base">Tecnologia premium para elevar o seu setup.</p>
           </div>
         </div>
+        <div className="sticky top-16 z-30 -mx-6 mb-6 border-y border-outline-variant/70 bg-background/92 px-6 py-3 backdrop-blur-xl md:top-16 md:rounded-2xl md:border md:bg-surface/90 md:shadow-[var(--showcase-shadow-sm)]">
+          <div className="flex items-center gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <span className="mr-1 shrink-0 text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-on-surface-variant">Filtrar</span>
+            {featuredSortOptions.map((option) => (
+              <button
+                key={option.key}
+                type="button"
+                onClick={() => setFeaturedSort(option.key)}
+                className={`shrink-0 rounded-full border px-4 py-2 text-[11px] font-bold uppercase tracking-[0.08em] transition ${
+                  featuredSort === option.key
+                    ? "border-primary bg-primary text-on-primary shadow-[0_10px_24px_rgba(26,83,53,0.18)]"
+                    : "border-outline-variant bg-surface-container text-on-surface-variant hover:border-primary/50 hover:text-primary"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-12">
           {filteredProducts.map((product, index) => (
-            <motion.div key={product.id} className={index < 4 ? "lg:col-span-3" : "lg:col-span-4"} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: false, amount: 0.2 }} transition={{ duration: 0.4, delay: Math.min(index * 0.06, 0.3) }}>
-              <ProductCard product={product} media={resolveProductMedia(product)} onSelect={selectProduct} onAdd={(p) => addToCart(p, 1)} />
+            <motion.div key={product.id} className={index < 4 ? "lg:col-span-3" : "lg:col-span-4"} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.05 }} transition={{ duration: 0.4, delay: Math.min(index * 0.06, 0.3) }}>
+              <ProductCard product={product} media={resolveProductMedia(product)} onSelect={selectProduct} onAdd={(p) => addToCart(p, 1)} priority={index < 4} />
             </motion.div>
           ))}
         </div>

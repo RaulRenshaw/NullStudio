@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useApp } from "../context";
-import { ShieldCheck, User, Mail, Lock, LogOut, CheckCircle2, UserCheck, Eye, EyeOff, Sparkles, Database } from "lucide-react";
+import { ShieldCheck, User, Mail, Lock, LogOut, CheckCircle2, UserCheck, Eye, EyeOff, Database } from "lucide-react";
 
 export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) => {
   const {
@@ -21,10 +21,6 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [loading, setLoading] = useState(false);
-
-  // Default credentials suggestions to assist the reviewer
-  const defaultAdminEmail = "raulrenshaw@gmail.com";
-  const defaultAdminPass = "admin";
 
   const handleGoogleLogin = async () => {
     setLoading(true);
@@ -70,7 +66,7 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
         if (res.success) {
           setSuccessMsg(res.message);
           setTimeout(() => {
-            if (currentUser?.role === "Administrador" || fallbackView === "admin") {
+            if (res.user?.role === "Administrador" || fallbackView === "admin") {
               setView("admin");
             } else {
               setView("home");
@@ -85,15 +81,6 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
     } finally {
       setLoading(false);
     }
-  };
-
-  const loadDemoAdminCredentials = () => {
-    setEmail(defaultAdminEmail);
-    setPassword(defaultAdminPass);
-    setIsRegister(false);
-    setErrorMsg("");
-    setSuccessMsg("Credenciais de administrador carregadas!");
-    setTimeout(() => setSuccessMsg(""), 2000);
   };
 
   return (
@@ -330,21 +317,6 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
               </button>
             </form>
 
-            {/* Master login demo credentials trigger (helpful and secure) */}
-            {!isRegister && (
-              <div className="pt-2 border-t border-outline-variant/40 mt-4 text-center">
-                <button 
-                  type="button" 
-                  onClick={loadDemoAdminCredentials}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600/10 hover:bg-amber-600/20 text-amber-500 border border-amber-500/20 rounded font-mono text-[9px] font-bold tracking-wider uppercase transition-all cursor-pointer"
-                >
-                  <Sparkles className="w-3 h-3 text-amber-500 animate-pulse" /> Carregar Administrador de Teste
-                </button>
-                <p className="text-[9px] text-outline font-mono mt-1">
-                  Pressione para usar {defaultAdminEmail} (senha: {defaultAdminPass})
-                </p>
-              </div>
-            )}
           </div>
         )}
 

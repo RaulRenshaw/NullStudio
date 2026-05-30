@@ -21,9 +21,9 @@ export default async function handler(req: any, res: any) {
     const { accessToken, items } = req.body || {};
     if (!Array.isArray(items) || !items.length) return res.status(400).json({ error: "Carrinho vazio." });
 
-    const supabaseUrl = process.env.SUPABASE_URL || "";
-    const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || "";
-    const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
+    const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
+    const supabaseServiceRoleKey = process.env.VITE_SUPABASE_SERVICE_ROLE_KEY || "";
     const mpAccessToken = process.env.MP_ACCESS_TOKEN || "";
 
     if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey || !mpAccessToken)
@@ -58,16 +58,20 @@ export default async function handler(req: any, res: any) {
     });
 
     const subtotal = orderItems.reduce((acc: number, item: any) => acc + item.price * item.quantity, 0);
+    const shipping = subtotal > 500 ? 0 : 25;
+    const grandTotal = subtotal + shipping;
     const orderId = crypto.randomUUID();
     const displayId = `PIX-${Date.now()}`;
+    const maxPixExpiryIso = new Date(Date.now() + 15 * 60 * 1000).toISOString();
 
     const paymentResult: any = await mpPayment.create({
       body: {
-        transaction_amount: Number(subtotal.toFixed(2)),
+        transaction_amount: Number(grandTotal.toFixed(2)),
         description: `Pedido ${displayId}`,
         payment_method_id: "pix",
         payer: { email: userData.user.email || "cliente@example.com" },
         external_reference: orderId,
+        date_of_expiration: maxPixExpiryIso,
       },
     });
 
@@ -75,7 +79,12 @@ export default async function handler(req: any, res: any) {
     const brCode = transactionData?.qr_code;
     const qrCodeBase64 = transactionData?.qr_code_base64;
     const paymentId = paymentResult?.id ? String(paymentResult.id) : null;
-    const expiresAt = paymentResult?.date_of_expiration ?? new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    const providerExpiresAt = paymentResult?.date_of_expiration
+      ? new Date(paymentResult.date_of_expiration).toISOString()
+      : null;
+    const expiresAt = providerExpiresAt
+      ? (new Date(providerExpiresAt).getTime() > new Date(maxPixExpiryIso).getTime() ? maxPixExpiryIso : providerExpiresAt)
+      : maxPixExpiryIso;
 
     if (!brCode || !qrCodeBase64 || !paymentId) {
       return res.status(502).json({ error: "Resposta Pix sem dados de QR Code/ID do pagamento." });
@@ -88,7 +97,7 @@ export default async function handler(req: any, res: any) {
       user_email: userData.user.email || null,
       items: orderItems,
       subtotal,
-      grand_total: subtotal,
+      grand_total: grandTotal,
       status: "PENDING_PIX",
       payment_status: "pending_pix",
       payment_intent_id: paymentId,

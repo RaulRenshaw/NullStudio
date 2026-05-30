@@ -156,16 +156,16 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
       />
 
       {/* Drawer Container Panel: Bottom-Sheet on mobile, Side-Panel on Desktop */}
-      <div className={`absolute bottom-0 right-0 left-0 md:left-auto w-full md:max-w-md bg-surface-container rounded-t-3xl md:rounded-none border-t md:border-t-0 md:border-l border-outline-variant shadow-3xl flex flex-col focus:outline-none max-h-[88vh] md:max-h-full overflow-x-hidden transition-transform duration-300 ${isClosing ? "translate-y-full md:translate-y-0 md:translate-x-full" : "translate-y-0 md:translate-x-0"}`}>
+      <div className={`absolute bottom-0 right-0 left-0 md:left-auto w-full max-w-full md:max-w-md bg-surface-container rounded-t-3xl md:rounded-none border-t md:border-t-0 md:border-l border-outline-variant shadow-3xl flex flex-col focus:outline-none max-h-[88vh] md:max-h-full overflow-x-hidden transition-transform duration-300 ${isClosing ? "translate-y-full md:translate-y-0 md:translate-x-full" : "translate-y-0 md:translate-x-0"}`}>
         
         {/* Bottom sheet top grab handles for premium mobile aesthetics */}
         <div className="w-14 h-1.5 bg-outline-variant/60 rounded-full mx-auto mt-3.5 mb-1.5 md:hidden shrink-0" />
 
         {/* Drawer Header Controls */}
-        <div className="px-6 py-4 md:py-5 border-b border-outline-variant/60 flex items-center justify-between bg-surface-container-high shrink-0">
-          <div className="flex items-center gap-2">
+        <div className="px-4 py-4 md:px-6 md:py-5 border-b border-outline-variant/60 flex min-w-0 items-center justify-between bg-surface-container-high shrink-0">
+          <div className="flex min-w-0 items-center gap-2">
             <User className="w-4 h-4 text-primary" />
-            <h3 className="font-display text-sm font-black text-on-surface uppercase tracking-wider">Painel do Perfil</h3>
+            <h3 className="truncate font-display text-sm font-black text-on-surface uppercase tracking-wider">Painel do Perfil</h3>
           </div>
           <button 
             onClick={handleCloseAnimated}
@@ -179,7 +179,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
         {/* Scrollable Core Drawer Content */}
         <div
           ref={contentRef}
-          className="flex-1 overflow-y-auto overflow-x-hidden px-6 py-6 space-y-6"
+          className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden px-4 py-5 space-y-6 md:px-6 md:py-6"
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
@@ -190,12 +190,12 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
             <div className="space-y-6">
               
               {/* Profile Card Summary */}
-              <div className="bg-surface-container-low border border-outline-variant/60 p-5 rounded-2xl relative overflow-hidden space-y-4">
-                <div className="flex items-center gap-3">
+              <div className="bg-surface-container-low border border-outline-variant/60 p-4 md:p-5 rounded-2xl relative overflow-hidden space-y-4 min-w-0">
+                <div className="flex min-w-0 items-center gap-3">
                   <div className="w-12 h-12 bg-primary/10 border border-primary/20 text-primary font-display text-lg font-black flex items-center justify-center rounded-full">
                     {currentUser.name.charAt(0).toUpperCase()}
                   </div>
-                  <div className="max-w-[180px] min-w-0">
+                  <div className="min-w-0 flex-1">
                     <h4 className="font-extrabold text-on-surface text-sm truncate font-sans leading-tight">{currentUser.name}</h4>
                     <p className="text-[10px] text-outline font-mono truncate">{currentUser.email}</p>
                     {currentUser.phone && <p className="text-[11px] text-primary font-mono mt-1">📞 {currentUser.phone}</p>}

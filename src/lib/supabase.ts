@@ -2,8 +2,8 @@ import { createClient } from "@supabase/supabase-js";
 import { Product, Category, User, Order } from "../types";
 import { blobToFile, processImage } from "./imageProcessor";
 
-const supabaseUrl = (((import.meta as any).env?.SUPABASE_URL || "") as string).trim();
-const supabaseAnonKey = (((import.meta as any).env?.SUPABASE_ANON_KEY || "") as string).trim();
+const supabaseUrl = (((import.meta as any).env?.VITE_SUPABASE_URL || "") as string).trim();
+const supabaseAnonKey = (((import.meta as any).env?.VITE_SUPABASE_ANON_KEY || "") as string).trim();
 
 export const isSupabaseConfigured = !!(supabaseUrl && supabaseAnonKey && supabaseUrl !== "YOUR_SUPABASE_URL");
 export const supabase = isSupabaseConfigured ? createClient(supabaseUrl, supabaseAnonKey) : null;
@@ -53,7 +53,7 @@ export const supabaseDb = {
     if (!supabase) return null;
     const { data, error } = await supabase
       .from("products")
-      .select("id, name, category, price, stock, original_price, discount, tag, description, subtitle, image, gallery, rating, specs, reviews_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured")
+      .select("id, name, category, price, stock, original_price, discount, tag, description, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured")
       .order("price", { ascending: false });
     if (error || !data) return null;
     return data.map((item: any) => ({
@@ -61,6 +61,7 @@ export const supabaseDb = {
       stock: Number.isFinite(Number(item.stock)) ? Math.max(0, Math.floor(Number(item.stock))) : undefined,
       originalPrice: item.original_price ?? item.originalPrice,
       reviewsCount: item.reviews_count ?? item.reviewsCount,
+      soldCount: item.sold_count ?? item.soldCount ?? 0,
       hoverVideoUrl: item.hover_video_url ?? item.hoverVideoUrl,
       mobileImageUrl: item.mobile_image_url ?? item.mobileImageUrl,
       showcaseSubtitle: item.showcase_subtitle ?? item.showcaseSubtitle,
@@ -87,6 +88,7 @@ export const supabaseDb = {
       tag: product.tag,
       rating: product.rating,
       reviews_count: product.reviewsCount,
+      sold_count: product.soldCount ?? 0,
       description: product.description,
       image: product.image,
       gallery: product.gallery ?? null,
@@ -117,6 +119,7 @@ export const supabaseDb = {
         tag: product.tag,
         rating: product.rating,
         reviews_count: product.reviewsCount,
+        sold_count: product.soldCount ?? 0,
         description: product.description,
         image: product.image,
         gallery: product.gallery ?? null,
@@ -147,6 +150,7 @@ export const supabaseDb = {
       tag: product.tag,
       rating: product.rating,
       reviews_count: product.reviewsCount,
+      sold_count: product.soldCount ?? 0,
       description: product.description,
       image: product.image,
       gallery: product.gallery ?? null,
@@ -222,12 +226,9 @@ export const supabaseDb = {
       items: typeof item.items === "string" ? JSON.parse(item.items) : (item.items || []),
       subtotal: Number(item.subtotal || 0),
       grandTotal: Number(item.grand_total || item.subtotal || 0),
-      grand_total: Number(item.grand_total || item.subtotal || 0),
       status: item.status,
       userId: item.user_id || undefined,
-      user_id: item.user_id || undefined,
       userEmail: item.user_email || undefined,
-      user_email: item.user_email || undefined,
       stripeSessionId: item.stripe_session_id || undefined,
       paymentIntentId: item.payment_intent_id || undefined,
     })) as Order[];
@@ -243,8 +244,8 @@ export const supabaseDb = {
       subtotal: order.subtotal,
       grand_total: order.grandTotal ?? order.subtotal,
       status: order.status,
-      user_id: order.userId || order.user_id || null,
-      user_email: order.userEmail || order.user_email || null,
+      user_id: order.userId || null,
+      user_email: order.userEmail || null,
       stripe_session_id: order.stripeSessionId || null,
       payment_intent_id: order.paymentIntentId || null,
     };
@@ -258,8 +259,8 @@ export const supabaseDb = {
       subtotal: order.subtotal,
       grand_total: order.grandTotal ?? order.subtotal,
       status: order.status,
-      user_id: order.userId || order.user_id || null,
-      user_email: order.userEmail || order.user_email || null,
+      user_id: order.userId || null,
+      user_email: order.userEmail || null,
     };
     const fallback = await supabase.from("orders").upsert(fallbackPayload);
     return !fallback.error;

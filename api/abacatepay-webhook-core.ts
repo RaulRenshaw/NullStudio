@@ -165,7 +165,7 @@ export async function handleAbacatePayWebhook(input: HandlerInput): Promise<Hand
   }
 
   const supabaseUrl = asText(process.env.VITE_SUPABASE_URL);
-  const serviceRole = asText(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const serviceRole = asText(process.env.VITE_SUPABASE_SERVICE_ROLE_KEY);
   if (!supabaseUrl || !serviceRole) {
     return { status: 500, body: { error: "Supabase server config missing" } };
   }

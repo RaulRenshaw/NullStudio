@@ -36,7 +36,7 @@ export async function handleMercadoPagoWebhook(input: HandlerInput): Promise<Han
 
   const accessToken = asText(process.env.MP_ACCESS_TOKEN);
   const supabaseUrl = asText(process.env.VITE_SUPABASE_URL);
-  const serviceRole = asText(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const serviceRole = asText(process.env.VITE_SUPABASE_SERVICE_ROLE_KEY);
   if (!accessToken || !supabaseUrl || !serviceRole) {
     return { status: 500, body: { error: "Configuracao de servidor incompleta." } };
   }

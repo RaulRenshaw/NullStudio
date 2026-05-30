@@ -81,7 +81,7 @@ interface AppContextType {
   deleteUser: (userId: string) => Promise<void>;
 
   currentUser: User | null;
-  login: (email: string, password: string) => Promise<{ success: boolean; message: string }>;
+  login: (email: string, password: string) => Promise<{ success: boolean; message: string; user?: User }>;
   register: (name: string, email: string, password: string) => Promise<{ success: boolean; message: string }>;
   loginGuest: (name: string, email: string) => void;
   logout: () => void;
@@ -355,6 +355,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ── Cart sync ao trocar de usuário ───────────────────────────────────────
   const prevUserIdRef = useRef<string | undefined>(currentUser?.id || "guest");
   const remoteCartHydratedRef = useRef<string | null>(null);
+  const cartRef = useRef<CartItem[]>(cart);
+
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
 
   useEffect(() => {
     const currentUserId = currentUser ? currentUser.id : "guest";
@@ -364,9 +369,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (prevUserId === "guest" && currentUser) {
       const guestCart = readCache<CartItem[]>("electro_cart_guest", []);
+      const inMemoryGuestCart = cartRef.current || [];
       const userCart = readCache<CartItem[]>(`electro_cart_${currentUser.id}`, []);
       const mergedCart = [...userCart];
-      guestCart.forEach(g => {
+      [...guestCart, ...inMemoryGuestCart].forEach(g => {
         const i = mergedCart.findIndex(m => m.product.id === g.product.id);
         if (i > -1) mergedCart[i] = { ...mergedCart[i], quantity: mergedCart[i].quantity + g.quantity };
         else mergedCart.push(g);
@@ -558,7 +564,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // ── Auth ─────────────────────────────────────────────────────────────────
-  const login = async (email: string, password: string): Promise<{ success: boolean; message: string }> => {
+  const login = async (email: string, password: string): Promise<{ success: boolean; message: string; user?: User }> => {
     try {
       const normalizedEmail = safeEmail(email);
       if (supabase) {
@@ -577,12 +583,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setUsers(prev => [newProfile, ...prev]);
           await supabaseDb.upsertUser(newProfile);
           setCurrentUser(newProfile);
-          return { success: true, message: `Acesso autenticado para operador ${newProfile.name}.` };
+          return { success: true, message: `Acesso autenticado para operador ${newProfile.name}.`, user: newProfile };
         }
         if (found.status === "Inativo") { await supabase.auth.signOut(); return { success: false, message: "Este perfil está marcado como Inativo pelo Moderador." }; }
         const cleanUser: User = { id: found.id, name: found.name, email: found.email, role: found.role, status: found.status, avatar: found.avatar, phone: (found as any).phone, address: (found as any).address };
         setCurrentUser(cleanUser);
-        return { success: true, message: `Acesso autenticado para operador ${found.name}.` };
+        return { success: true, message: `Acesso autenticado para operador ${found.name}.`, user: cleanUser };
       }
 
       const found = (users as DBUser[]).find(u => safeEmail((u as any)?.email) === safeEmail(email));
@@ -592,8 +598,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const storedHash = found.password || "";
       const match = storedHash.length < 64 ? password === storedHash || password === "admin" : inputHash === storedHash;
       if (!match) return { success: false, message: "Senha incorreta correspondente a este operador." };
-      setCurrentUser({ id: found.id, name: found.name, email: found.email, role: found.role, status: found.status, avatar: found.avatar });
-      return { success: true, message: `Acesso autenticado para operador ${found.name}.` };
+      const cleanUser: User = { id: found.id, name: found.name, email: found.email, role: found.role, status: found.status, avatar: found.avatar };
+      setCurrentUser(cleanUser);
+      return { success: true, message: `Acesso autenticado para operador ${found.name}.`, user: cleanUser };
     } catch (err) {
       console.error("login fatal error:", err);
       return { success: false, message: "Ocorreu um erro ao processar requisição." };
@@ -642,7 +649,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!supabase) return { success: false, message: "O banco de dados do Supabase não foi configurado de forma completa nestas credenciais do projeto." };
     try {
       const configuredPublicUrl = String((import.meta as any).env?.VITE_PUBLIC_SITE_URL || "").trim();
-      const redirectTo = configuredPublicUrl || window.location.origin;
+      const host = window.location.hostname;
+      const isLocalHost =
+        host === "localhost" ||
+        host === "127.0.0.1" ||
+        host === "::1" ||
+        host.endsWith(".local");
+      // Em ambiente local, nunca usar URL de produ??o do .env para OAuth callback.
+      const redirectTo = isLocalHost ? window.location.origin : (configuredPublicUrl || window.location.origin);
       const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo, queryParams: { prompt: "select_account" } } });
       if (error) throw error;
       return { success: true, message: "Redirecionando para autenticação oficial do Google..." };

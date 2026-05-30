@@ -1,0 +1,1174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoidShop Codex Security Scan</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #fff;
+      --bg-elev: #fafafa;
+      --bg-muted: #f5f5f7;
+      --fg: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #2563eb;
+      --code: #f3f4f6;
+      --shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0f14;
+        --bg-elev: #0f141b;
+        --bg-muted: #121923;
+        --fg: #e5e7eb;
+        --muted: #9ca3af;
+        --border: #243040;
+        --accent: #60a5fa;
+        --code: #111827;
+        --shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    body.sidebar-collapsed .layout { grid-template-columns: 44px minmax(0, 1fr); }
+
+    .sidebar {
+      min-height: 100vh;
+      border-right: 1px solid var(--border);
+      background: var(--bg-muted);
+    }
+
+    .toc-inner {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: auto;
+      padding: 10px 8px;
+    }
+
+    .nav-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      margin: 0 0 8px;
+      text-transform: uppercase;
+    }
+
+    .nav-toggle {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 5px;
+    }
+
+    .nav-toggle:hover { box-shadow: var(--shadow); }
+    .nav-meta { color: var(--muted); font-size: 12px; margin: 0 0 12px; padding: 0 4px; }
+
+    body.sidebar-collapsed .toc-inner {
+      display: flex;
+      align-items: center;
+      padding: 8px 6px;
+    }
+
+    body.sidebar-collapsed .nav-title span,
+    body.sidebar-collapsed .nav-meta,
+    body.sidebar-collapsed .toc { display: none; }
+
+    main { max-width: 1040px; padding: 32px 44px 80px; }
+    h1, h2, h3 { line-height: 1.2; margin-top: 1.7em; }
+    h1:first-child { margin-top: 0; }
+    h2 { border-top: 1px solid var(--border); padding-top: 1em; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { background: var(--code); border-radius: 4px; padding: 0.1em 0.3em; }
+    pre { background: var(--code); border: 1px solid var(--border); border-radius: 8px; overflow: auto; padding: 16px; }
+    pre code { background: transparent; padding: 0; }
+    table { border-collapse: collapse; width: 100%; margin: 18px 0; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; vertical-align: top; }
+    th { text-align: left; background: var(--code); }
+
+    main h3[id^="0-"] + table,
+    main h3[id^="1-"] + table,
+    main h3[id^="2-"] + table,
+    main h3[id^="3-"] + table,
+    main h3[id^="4-"] + table,
+    main h3[id^="5-"] + table,
+    main h3[id^="6-"] + table,
+    main h3[id^="7-"] + table,
+    main h3[id^="8-"] + table,
+    main h3[id^="9-"] + table {
+      margin: 10px 0 24px;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      background: var(--bg-elev);
+      box-shadow: var(--shadow);
+    }
+
+    main h3[id^="0-"] + table th,
+    main h3[id^="1-"] + table th,
+    main h3[id^="2-"] + table th,
+    main h3[id^="3-"] + table th,
+    main h3[id^="4-"] + table th,
+    main h3[id^="5-"] + table th,
+    main h3[id^="6-"] + table th,
+    main h3[id^="7-"] + table th,
+    main h3[id^="8-"] + table th,
+    main h3[id^="9-"] + table th { display: none; }
+
+    main h3[id^="0-"] + table td:first-child,
+    main h3[id^="1-"] + table td:first-child,
+    main h3[id^="2-"] + table td:first-child,
+    main h3[id^="3-"] + table td:first-child,
+    main h3[id^="4-"] + table td:first-child,
+    main h3[id^="5-"] + table td:first-child,
+    main h3[id^="6-"] + table td:first-child,
+    main h3[id^="7-"] + table td:first-child,
+    main h3[id^="8-"] + table td:first-child,
+    main h3[id^="9-"] + table td:first-child {
+      width: 170px;
+      color: var(--muted);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    main h3[id^="0-"] + table td,
+    main h3[id^="1-"] + table td,
+    main h3[id^="2-"] + table td,
+    main h3[id^="3-"] + table td,
+    main h3[id^="4-"] + table td,
+    main h3[id^="5-"] + table td,
+    main h3[id^="6-"] + table td,
+    main h3[id^="7-"] + table td,
+    main h3[id^="8-"] + table td,
+    main h3[id^="9-"] + table td { border-left: 0; border-right: 0; }
+
+    .toc { list-style: none; padding: 0; margin: 0; }
+    .toc a {
+      display: block;
+      border-radius: 6px;
+      color: var(--fg);
+      font-size: 13px;
+      line-height: 1.3;
+      padding: 4px 6px;
+      position: relative;
+      transition: background 160ms ease, color 160ms ease, padding-left 160ms ease;
+    }
+
+    .toc a:hover { background: var(--bg-elev); text-decoration: none; }
+    .toc-item { list-style: none; margin: 1px 0; }
+    .toc-item.depth-1 > a { font-weight: 700; }
+    .toc-item.depth-2 { padding-left: 14px; }
+    .toc-item.depth-3 { padding-left: 28px; }
+
+    .toc-item.active > a {
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      font-weight: 700;
+      padding-left: 10px;
+    }
+
+    .toc-item.active > a::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 4px;
+      bottom: 4px;
+      width: 3px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    @media (max-width: 900px) {
+      .layout { display: block; }
+      .sidebar { min-height: 0; border-right: 0; border-bottom: 1px solid var(--border); }
+      .toc-inner { position: static; height: auto; max-height: 45vh; }
+      main { padding: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Table of contents">
+      <div class="toc-inner">
+        <div class="nav-title">
+          <span>Outline</span>
+          <button id="navToggle" class="nav-toggle" aria-pressed="false" aria-label="Collapse sidebar" title="Collapse sidebar">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path id="navToggleIcon" d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="nav-meta">VoidShop Codex Security Scan</div>
+        <ul class="toc">
+          <li class="toc-item depth-1"><a href="#security-review-voidshop">Security Review: VoidShop</a></li>
+<li class="toc-item depth-2"><a href="#scope">Scope</a></li>
+<li class="toc-item depth-3"><a href="#scan-summary">Scan Summary</a></li>
+<li class="toc-item depth-2"><a href="#threat-model">Threat Model</a></li>
+<li class="toc-item depth-1"><a href="#voidshop-repository-threat-model">VoidShop Repository Threat Model</a></li>
+<li class="toc-item depth-2"><a href="#overview">Overview</a></li>
+<li class="toc-item depth-2"><a href="#threat-model-trust-boundaries-and-assumptions">Threat Model, Trust Boundaries, and Assumptions</a></li>
+<li class="toc-item depth-2"><a href="#attack-surface-mitigations-and-attacker-stories">Attack Surface, Mitigations, and Attacker Stories</a></li>
+<li class="toc-item depth-2"><a href="#severity-calibration-critical-high-medium-low">Severity Calibration (Critical, High, Medium, Low)</a></li>
+<li class="toc-item depth-2"><a href="#findings">Findings</a></li>
+<li class="toc-item depth-3"><a href="#confidence-scale">Confidence Scale</a></li>
+<li class="toc-item depth-3"><a href="#1-authenticated-users-can-self-promote-through-profiles-role">[1] Authenticated users can self-promote through profiles.role</a></li>
+<li class="toc-item depth-3"><a href="#2-stale-permissive-rls-policies-keep-users-orders-and-storage-public">[2] Stale permissive RLS policies keep users, orders, and storage public</a></li>
+<li class="toc-item depth-3"><a href="#3-hero-config-is-browser-writable-without-rls-policies">[3] hero_config is browser-writable without RLS policies</a></li>
+<li class="toc-item depth-3"><a href="#4-unauthenticated-abacatepay-simulation-endpoint-proxies-privileged-provider-action">[4] Unauthenticated AbacatePay simulation endpoint proxies privileged provider action</a></li>
+<li class="toc-item depth-3"><a href="#5-mercado-pago-webhook-lacks-local-authenticity-verification">[5] Mercado Pago webhook lacks local authenticity verification</a></li>
+<li class="toc-item depth-3"><a href="#6-public-support-email-endpoint-allows-unauthenticated-server-side-email-abuse-and-html-injection">[6] Public support email endpoint allows unauthenticated server-side email abuse and HTML injection</a></li>
+<li class="toc-item depth-3"><a href="#7-supabase-bearer-token-is-sent-in-the-pix-polling-url">[7] Supabase bearer token is sent in the Pix polling URL</a></li>
+<li class="toc-item depth-3"><a href="#8-client-controlled-stripe-checkout-redirect-urls-allow-arbitrary-post-checkout-redirects">[8] Client-controlled Stripe checkout redirect URLs allow arbitrary post-checkout redirects</a></li>
+<li class="toc-item depth-3"><a href="#9-order-stock-payment-invariants-are-not-enforced-transactionally">[9] Order stock/payment invariants are not enforced transactionally</a></li>
+<li class="toc-item depth-3"><a href="#10-mercadopago-dependency-pulls-vulnerable-uuid-versions">[10] mercadopago dependency pulls vulnerable uuid versions</a></li>
+<li class="toc-item depth-2"><a href="#reviewed-surfaces">Reviewed Surfaces</a></li>
+<li class="toc-item depth-1"><a href="#reviewed-surfaces">Reviewed Surfaces</a></li>
+<li class="toc-item depth-2"><a href="#open-questions-and-follow-up">Open Questions And Follow Up</a></li>
+        </ul>
+      </div>
+    </aside>
+    <main>
+      <h1 id="security-review-voidshop">Security Review: VoidShop</h1>
+
+<h2 id="scope">Scope</h2>
+
+<ul><li>Scan mode: repository-wide Codex Security scan of C:\Users\raulr\Documents\projetos\Site\VoidShop.</li><li>Scan id: e4352d6_20260530021646.</li><li>In-scope code: server.ts, api/*.ts, src/**/*, SQL migrations, package/build/deployment config, and deterministic inventory rows listed in artifacts/02_discovery/deep_review_input.csv.</li><li>Explicit exclusions: node_modules, dist build output, zip archives, ignored .env secrets, and dev/reference assets closed as not applicable where not part of VoidShop runtime.</li><li>Runtime/test status: static source review plus TypeScript/build/audit checks listed in final response; no live Supabase/payment provider calls were made.</li><li>Threat model: generated during Phase 1 from repository evidence and copied to artifacts/01_context/threat_model.md.</li><li>Primary artifact bundle: C:\Users\raulr\Documents\projetos\Site\VoidShop\.codex-security-scans\VoidShop\e4352d6_20260530021646.</li></ul>
+
+<h3 id="scan-summary">Scan Summary</h3>
+
+<table>
+<thead><tr>
+<th>Field</th>
+<th>Value</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Reportable findings</td>
+<td>10</td>
+</tr>
+<tr>
+<td>Severity mix</td>
+<td>4 high, 5 medium, 1 low</td>
+</tr>
+<tr>
+<td>Confidence mix</td>
+<td>9 high, 1 medium</td>
+</tr>
+<tr>
+<td>Coverage</td>
+<td>63 deep-review rows with completion or not-applicable receipts in artifacts/02_discovery/work_ledger.jsonl</td>
+</tr>
+<tr>
+<td>Validation mode</td>
+<td>Source review, migration/RLS policy reconciliation, subagent review, parent dedupe, candidate-ledger receipts</td>
+</tr>
+</tbody></table>
+
+<h2 id="threat-model">Threat Model</h2>
+
+<h1 id="voidshop-repository-threat-model">VoidShop Repository Threat Model</h1>
+
+<h2 id="overview">Overview</h2>
+
+<p>VoidShop is a React/Vite storefront with Node/Express local runtime and Vercel-style API handlers. It sells products, manages carts, orders, support email, product media, editorial/home content, and payment flows through Stripe, Mercado Pago, AbacatePay, Supabase, and Resend.</p>
+
+<p>Primary runtime surfaces are:</p>
+
+<ul><li>Browser app under src/ using a public Supabase anon client.</li><li>Server/API handlers in server.ts and api/*.ts.</li><li>Supabase migrations and RLS policies in *.sql.</li><li>Public storage bucket for product/review/home media.</li><li>Payment webhooks and checkout/Pix creation endpoints.</li></ul>
+
+<h2 id="threat-model-trust-boundaries-and-assumptions">Threat Model, Trust Boundaries, and Assumptions</h2>
+
+<p>Assets and privileges that matter:</p>
+
+<ul><li>Supabase service role key and payment provider API keys.</li><li>Customer identity, profile, address, order history, and payment status.</li><li>Admin-only catalog, content, user, support-email, and order controls.</li><li>Product stock and order/payment integrity.</li><li>Public brand/site integrity through product, hero, home, editorial, and media content.</li></ul>
+
+<p>Trust boundaries:</p>
+
+<ul><li>Anonymous browsers and authenticated customers cross into Supabase through the anon key; RLS must be the enforcement boundary.</li><li>API handlers cross from public HTTP requests to service-role database writes and provider APIs.</li><li>Payment webhooks cross from provider-controlled events to privileged order mutations.</li><li>Admin UI state crosses into backend admin mutations; client state is not a security boundary.</li><li>Uploaded media crosses from browser-controlled files to public storage and public rendering contexts.</li></ul>
+
+<p>Attacker-controlled inputs include HTTP body/query/header values, Supabase access tokens supplied by the browser, product/cart IDs and quantities, support form fields, profile/address fields, uploaded media, localStorage state, Stripe return session IDs, provider webhook payloads, and public URL origins. Operator-controlled inputs include environment variables, provider dashboard settings, Supabase migrations, and deployment origins. Developer-controlled inputs include static assets, package versions, and build configuration.</p>
+
+<p>Assumptions:</p>
+
+<ul><li>The checked-in migrations are representative of intended production schema setup.</li><li>The public Supabase anon key is intentionally visible to the browser.</li><li>Service role keys are only intended to run on server/API paths.</li><li>Payment providers are authoritative only after local webhook authenticity checks or provider API verification.</li></ul>
+
+<h2 id="attack-surface-mitigations-and-attacker-stories">Attack Surface, Mitigations, and Attacker Stories</h2>
+
+<p>Relevant attack stories:</p>
+
+<ul><li>A customer or anonymous user calls Supabase REST/JS APIs directly with the anon key and attempts to bypass UI-only admin controls.</li><li>An authenticated user updates profile/user role fields to gain admin privileges if RLS permits sensitive columns.</li><li>An attacker calls public API handlers to trigger payment-provider actions, payment state changes, or outbound email sends with server secrets.</li><li>An attacker submits webhook payloads with chosen provider payment IDs to cause provider lookups and order status changes.</li><li>An attacker abuses storage/media policies to upload or delete public content.</li><li>A bearer token in a URL leaks through request logs, browser history, proxies, or monitoring.</li></ul>
+
+<p>Existing controls observed:</p>
+
+<ul><li>Stripe webhook uses raw body signature verification.</li><li>Stripe checkout and most Pix creation paths derive product prices from the database instead of client-supplied prices.</li><li>AbacatePay webhook has query-secret/HMAC support with timing-safe comparison.</li><li>React generally renders user content as text or media URLs rather than direct DOM HTML.</li></ul>
+
+<p>Controls that are security-critical:</p>
+
+<ul><li>Supabase RLS must protect all privileged and PII-bearing tables.</li><li>Admin decisions must be enforced server-side or by RLS policies based on immutable trusted roles.</li><li>Webhooks and privileged provider proxy endpoints must authenticate the provider or caller before using server credentials.</li><li>Payment and stock invariants should be enforced atomically in the database or a server transaction.</li></ul>
+
+<h2 id="severity-calibration-critical-high-medium-low">Severity Calibration (Critical, High, Medium, Low)</h2>
+
+<p>Critical examples: direct unauthenticated service-role arbitrary database write, payment forgery that marks unpaid orders paid without provider validation, or leakage of service-role/payment provider secrets.</p>
+
+<p>High examples: RLS role escalation to admin, stale public policies exposing orders/users/storage writes, unauthenticated privileged provider actions that can complete or simulate payments, or public mutation of storefront content.</p>
+
+<p>Medium examples: unauthenticated webhook triggers that still verify provider state before writing, support email abuse through a server email key, bearer tokens in URLs, HTML injection into emails, or non-atomic order/stock integrity flaws.</p>
+
+<p>Low examples: same-site open redirect/checkout redirect abuse, public support email address disclosure, missing hardening on SECURITY DEFINER search_path where direct exploitability is not evident, or admin-only content injection.</p>
+
+
+<h2 id="findings">Findings</h2>
+
+<table>
+<thead><tr>
+<th>#</th>
+<th>Finding</th>
+<th>Severity</th>
+<th>Confidence</th>
+<th>Category</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="#1-authenticated-users-can-self-promote-through-profiles-role">Authenticated users can self-promote through profiles.role</a></td>
+<td>High</td>
+<td>High</td>
+<td>Authorization bypass / privilege escalation</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="#2-stale-permissive-rls-policies-keep-users-orders-and-storage-public">Stale permissive RLS policies keep users, orders, and storage public</a></td>
+<td>High</td>
+<td>High</td>
+<td>Broken access control / insecure RLS</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="#3-hero-config-is-browser-writable-without-rls-policies">hero_config is browser-writable without RLS policies</a></td>
+<td>High</td>
+<td>High</td>
+<td>Missing authorization on content configuration</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="#4-unauthenticated-abacatepay-simulation-endpoint-proxies-privileged-provider-action">Unauthenticated AbacatePay simulation endpoint proxies privileged provider action</a></td>
+<td>High</td>
+<td>High</td>
+<td>Missing authentication on privileged provider action</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="#5-mercado-pago-webhook-lacks-local-authenticity-verification">Mercado Pago webhook lacks local authenticity verification</a></td>
+<td>Medium</td>
+<td>High</td>
+<td>Webhook authentication bypass / service-role state trigger</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="#6-public-support-email-endpoint-allows-unauthenticated-server-side-email-abuse-and-html-injection">Public support email endpoint allows unauthenticated server-side email abuse and HTML injection</a></td>
+<td>Medium</td>
+<td>High</td>
+<td>Email abuse / HTML injection</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="#7-supabase-bearer-token-is-sent-in-the-pix-polling-url">Supabase bearer token is sent in the Pix polling URL</a></td>
+<td>Medium</td>
+<td>High</td>
+<td>Sensitive token exposure in URL</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="#8-client-controlled-stripe-checkout-redirect-urls-allow-arbitrary-post-checkout-redirects">Client-controlled Stripe checkout redirect URLs allow arbitrary post-checkout redirects</a></td>
+<td>Low</td>
+<td>High</td>
+<td>Open redirect / untrusted redirect target</td>
+</tr>
+<tr>
+<td>9</td>
+<td><a href="#9-order-stock-payment-invariants-are-not-enforced-transactionally">Order stock/payment invariants are not enforced transactionally</a></td>
+<td>Medium</td>
+<td>Medium</td>
+<td>Business logic integrity / race condition</td>
+</tr>
+<tr>
+<td>10</td>
+<td><a href="#10-mercadopago-dependency-pulls-vulnerable-uuid-versions">mercadopago dependency pulls vulnerable uuid versions</a></td>
+<td>Medium</td>
+<td>High</td>
+<td>Vulnerable dependency</td>
+</tr>
+</tbody></table>
+
+<h3 id="confidence-scale">Confidence Scale</h3>
+
+<table>
+<thead><tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>high</td>
+<td>Direct source, configuration, or runtime evidence supports the finding, with no material unresolved reachability or exploitability blocker.</td>
+</tr>
+<tr>
+<td>medium</td>
+<td>Source evidence supports a plausible issue, but runtime behavior, deployment configuration, role reachability, type constraints, or exploit reliability still need proof.</td>
+</tr>
+<tr>
+<td>low</td>
+<td>Weak or incomplete evidence; included only for follow-up candidates.</td>
+</tr>
+</tbody></table>
+
+<h3 id="1-authenticated-users-can-self-promote-through-profiles-role">[1] Authenticated users can self-promote through profiles.role</h3>
+
+<table>
+<thead><tr>
+<th>Field</th>
+<th>Value</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Severity</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Confidence</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Confidence rationale</td>
+<td>Direct source or migration evidence supports the finding with no material repository-local counterevidence.</td>
+</tr>
+<tr>
+<td>Category</td>
+<td>Authorization bypass / privilege escalation</td>
+</tr>
+<tr>
+<td>CWE</td>
+<td>CWE-266 Incorrect Privilege Assignment; CWE-862 Missing Authorization</td>
+</tr>
+<tr>
+<td>Affected lines</td>
+<td>migration_profiles_cleanup.sql:6-13&lt;br&gt;migration_profiles_cleanup.sql:97-99&lt;br&gt;migration_security_hardening.sql:74-76&lt;br&gt;migration_home_config.sql:40-85&lt;br&gt;src/context.tsx:481</td>
+</tr>
+</tbody></table>
+
+<h4 id="summary">Summary</h4>
+
+<p>The profiles self-update policy permits a user to update their own full row while the row contains role and status fields. Other policies and app code trust role = Administrador for admin actions.</p>
+
+<h4 id="validation">Validation</h4>
+
+<p>Direct SQL evidence shows role/status columns and self-update policy with only auth.uid() = id. No column-level restriction, trigger, or policy preventing role changes was found.</p>
+
+<h4 id="dataflow">Dataflow</h4>
+
+<p>authenticated user -&gt; Supabase anon client -&gt; update public.profiles set role/status -&gt; admin policies/UI/API trust profiles.role -&gt; privileged content/user/order actions</p>
+
+<h4 id="reachability">Reachability</h4>
+
+<p>Any authenticated user with the anon key can attempt the update through Supabase REST/JS if migrations are applied as written.</p>
+
+<h4 id="severity">Severity</h4>
+
+<p>Final severity: high. The severity reflects the exposed boundary, attacker role, and concrete impact described above. Additional production evidence about applied migrations, provider environment, infrastructure rate limits, and Supabase grants could raise or lower this rating.</p>
+
+<h4 id="remediation">Remediation</h4>
+
+<p>Split mutable profile fields from authorization fields, revoke client update of role/status, create admin-only role-management RPC/policies, and add tests that users cannot update role/status.</p>
+<h3 id="2-stale-permissive-rls-policies-keep-users-orders-and-storage-public">[2] Stale permissive RLS policies keep users, orders, and storage public</h3>
+
+<table>
+<thead><tr>
+<th>Field</th>
+<th>Value</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Severity</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Confidence</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Confidence rationale</td>
+<td>Direct source or migration evidence supports the finding with no material repository-local counterevidence.</td>
+</tr>
+<tr>
+<td>Category</td>
+<td>Broken access control / insecure RLS</td>
+</tr>
+<tr>
+<td>CWE</td>
+<td>CWE-284 Improper Access Control; CWE-639 Authorization Bypass Through User-Controlled Key</td>
+</tr>
+<tr>
+<td>Affected lines</td>
+<td>supabase_migration.sql:66-70&lt;br&gt;supabase_migration.sql:80-92&lt;br&gt;supabase_migration.sql:128-132&lt;br&gt;migration_security_hardening.sql:78-84&lt;br&gt;migration_profiles_cleanup.sql:79-90</td>
+</tr>
+</tbody></table>
+
+<h4 id="summary">Summary</h4>
+
+<p>Base migrations create public read/write policies for users, orders, and storage. Later hardening adds narrower policies but does not drop the original permissive policy names, and Postgres RLS policies combine with OR.</p>
+
+<h4 id="validation">Validation</h4>
+
+<p>Reviewed migration drop/create policy statements. Product/category broad policies are dropped, but legacy users, orders, and storage policies are not removed.</p>
+
+<h4 id="dataflow">Dataflow</h4>
+
+<p>anonymous/authenticated client with anon key -&gt; Supabase REST/JS -&gt; public.users/orders/storage.objects policies USING true WITH CHECK true -&gt; read/write/delete protected data and media</p>
+
+<h4 id="reachability">Reachability</h4>
+
+<p>If the base migration ran before hardening, any holder of the anon key can bypass UI controls and operate directly against these tables/bucket.</p>
+
+<h4 id="severity">Severity</h4>
+
+<p>Final severity: high. The severity reflects the exposed boundary, attacker role, and concrete impact described above. Additional production evidence about applied migrations, provider environment, infrastructure rate limits, and Supabase grants could raise or lower this rating.</p>
+
+<h4 id="remediation">Remediation</h4>
+
+<p>Drop every legacy permissive policy by exact name, recreate least-privilege policies, audit pg_policies in production, and add migration tests asserting no USING true write policies remain.</p>
+<h3 id="3-hero-config-is-browser-writable-without-rls-policies">[3] hero_config is browser-writable without RLS policies</h3>
+
+<table>
+<thead><tr>
+<th>Field</th>
+<th>Value</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Severity</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Confidence</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Confidence rationale</td>
+<td>Direct source or migration evidence supports the finding with no material repository-local counterevidence.</td>
+</tr>
+<tr>
+<td>Category</td>
+<td>Missing authorization on content configuration</td>
+</tr>
+<tr>
+<td>CWE</td>
+<td>CWE-862 Missing Authorization</td>
+</tr>
+<tr>
+<td>Affected lines</td>
+<td>migration_hero_config.sql:1-23&lt;br&gt;migration_hero_config_ui_fields.sql:1-6&lt;br&gt;src/hooks/useHeroConfig.ts:70-99</td>
+</tr>
+</tbody></table>
+
+<h4 id="summary">Summary</h4>
+
+<p>hero_config is created without enabling RLS or defining admin-only policies, while the browser hook reads and updates it directly through the anon Supabase client.</p>
+
+<h4 id="validation">Validation</h4>
+
+<p>No ALTER TABLE hero_config ENABLE ROW LEVEL SECURITY or policy definitions were found. The hook updates hero_config from client code.</p>
+
+<h4 id="dataflow">Dataflow</h4>
+
+<p>browser anon Supabase client -&gt; useHeroConfig save path -&gt; public.hero_config update -&gt; first-viewport storefront hero content changed</p>
+
+<h4 id="reachability">Reachability</h4>
+
+<p>Any client able to access the table through Supabase API grants can mutate storefront hero content unless production has out-of-band grants not represented by migrations.</p>
+
+<h4 id="severity">Severity</h4>
+
+<p>Final severity: high. The severity reflects the exposed boundary, attacker role, and concrete impact described above. Additional production evidence about applied migrations, provider environment, infrastructure rate limits, and Supabase grants could raise or lower this rating.</p>
+
+<h4 id="remediation">Remediation</h4>
+
+<p>Enable RLS for hero_config, add public read and admin-only write policies tied to a trusted immutable admin claim/table, and test anonymous/authenticated non-admin update denial.</p>
+<h3 id="4-unauthenticated-abacatepay-simulation-endpoint-proxies-privileged-provider-action">[4] Unauthenticated AbacatePay simulation endpoint proxies privileged provider action</h3>
+
+<table>
+<thead><tr>
+<th>Field</th>
+<th>Value</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Severity</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Confidence</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Confidence rationale</td>
+<td>Direct source or migration evidence supports the finding with no material repository-local counterevidence.</td>
+</tr>
+<tr>
+<td>Category</td>
+<td>Missing authentication on privileged provider action</td>
+</tr>
+<tr>
+<td>CWE</td>
+<td>CWE-306 Missing Authentication for Critical Function</td>
+</tr>
+<tr>
+<td>Affected lines</td>
+<td>api/abacatepay-simulate-payment.ts:18-32&lt;br&gt;server.ts:461-476&lt;br&gt;api/abacatepay-webhook-core.ts:151-198</td>
+</tr>
+</tbody></table>
+
+<h4 id="summary">Summary</h4>
+
+<p>The simulate-payment endpoint accepts any pixId and calls AbacatePay with the server API key. CORS/origin is the only visible gate in the serverless handler and the Express route has no auth guard.</p>
+
+<h4 id="validation">Validation</h4>
+
+<p>Direct source review found no user/admin auth, environment guard, ownership check, or test-only restriction before the provider call.</p>
+
+<h4 id="dataflow">Dataflow</h4>
+
+<p>public POST pixId -&gt; server endpoint -&gt; AbacatePay simulate-payment API with server bearer key -&gt; provider-side payment simulation -&gt; possible paid webhook/order update</p>
+
+<h4 id="reachability">Reachability</h4>
+
+<p>A remote non-browser client can call the endpoint directly when deployed with an AbacatePay key. Impact depends on provider behavior and environment.</p>
+
+<h4 id="severity">Severity</h4>
+
+<p>Final severity: high. The severity reflects the exposed boundary, attacker role, and concrete impact described above. Additional production evidence about applied migrations, provider environment, infrastructure rate limits, and Supabase grants could raise or lower this rating.</p>
+
+<h4 id="remediation">Remediation</h4>
+
+<p>Remove the endpoint from production, gate it behind NODE_ENV/test-only checks and admin auth, verify payment ownership, and add an automated assertion that production returns 404/403.</p>
+<h3 id="5-mercado-pago-webhook-lacks-local-authenticity-verification">[5] Mercado Pago webhook lacks local authenticity verification</h3>
+
+<table>
+<thead><tr>
+<th>Field</th>
+<th>Value</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Severity</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Confidence</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Confidence rationale</td>
+<td>Direct source or migration evidence supports the finding with no material repository-local counterevidence.</td>
+</tr>
+<tr>
+<td>Category</td>
+<td>Webhook authentication bypass / service-role state trigger</td>
+</tr>
+<tr>
+<td>CWE</td>
+<td>CWE-345 Insufficient Verification of Data Authenticity</td>
+</tr>
+<tr>
+<td>Affected lines</td>
+<td>api/mercadopago-webhook-core.ts:21-34&lt;br&gt;api/mercadopago-webhook-core.ts:37-58&lt;br&gt;api/mercadopago-webhook.ts:17-23&lt;br&gt;server.ts:187-195</td>
+</tr>
+</tbody></table>
+
+<h4 id="summary">Summary</h4>
+
+<p>The webhook trusts an unauthenticated payload to select a payment ID, then uses server credentials to fetch provider state and update orders by payment_intent_id.</p>
+
+<h4 id="validation">Validation</h4>
+
+<p>Provider lookup prevents pure forged-paid updates, but no signature/shared secret/IP allowlist/event authenticity check exists before privileged provider/API work.</p>
+
+<h4 id="dataflow">Dataflow</h4>
+
+<p>public webhook JSON -&gt; payload.data.id -&gt; Mercado Pago API lookup with MP_ACCESS_TOKEN -&gt; service-role Supabase update orders where payment_intent_id matches</p>
+
+<h4 id="reachability">Reachability</h4>
+
+<p>Anyone who can reach the endpoint can trigger provider lookups and state transitions for known valid payment IDs.</p>
+
+<h4 id="severity">Severity</h4>
+
+<p>Final severity: medium. The severity reflects the exposed boundary, attacker role, and concrete impact described above. Additional production evidence about applied migrations, provider environment, infrastructure rate limits, and Supabase grants could raise or lower this rating.</p>
+
+<h4 id="remediation">Remediation</h4>
+
+<p>Implement Mercado Pago webhook signature validation, reject unsigned events before provider/database work, add replay/idempotency tracking, and rate-limit unauthenticated failures.</p>
+<h3 id="6-public-support-email-endpoint-allows-unauthenticated-server-side-email-abuse-and-html-injection">[6] Public support email endpoint allows unauthenticated server-side email abuse and HTML injection</h3>
+
+<table>
+<thead><tr>
+<th>Field</th>
+<th>Value</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Severity</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Confidence</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Confidence rationale</td>
+<td>Direct source or migration evidence supports the finding with no material repository-local counterevidence.</td>
+</tr>
+<tr>
+<td>Category</td>
+<td>Email abuse / HTML injection</td>
+</tr>
+<tr>
+<td>CWE</td>
+<td>CWE-20 Improper Input Validation; CWE-79 Improper Neutralization of Input During Web Page Generation</td>
+</tr>
+<tr>
+<td>Affected lines</td>
+<td>api/send-email.ts:88-109&lt;br&gt;api/send-email.ts:127-132&lt;br&gt;api/send-email.ts:203-207&lt;br&gt;src/components/SupportView.tsx:33-43</td>
+</tr>
+</tbody></table>
+
+<h4 id="summary">Summary</h4>
+
+<p>The support email path is public, reflects any origin for CORS, and interpolates sender-controlled fields directly into HTML email sent with the Resend API key.</p>
+
+<h4 id="validation">Validation</h4>
+
+<p>Direct code evidence shows no auth, CAPTCHA, rate limit, allowlisted origin, or HTML escaping before sendViaResend.</p>
+
+<h4 id="dataflow">Dataflow</h4>
+
+<p>public support form/body -&gt; supportEmailHtml template interpolation -&gt; Resend API with server key -&gt; support inbox receives attacker-controlled HTML</p>
+
+<h4 id="reachability">Reachability</h4>
+
+<p>Any remote caller can invoke the endpoint. Browser CORS is permissive and non-browser clients do not need CORS.</p>
+
+<h4 id="severity">Severity</h4>
+
+<p>Final severity: medium. The severity reflects the exposed boundary, attacker role, and concrete impact described above. Additional production evidence about applied migrations, provider environment, infrastructure rate limits, and Supabase grants could raise or lower this rating.</p>
+
+<h4 id="remediation">Remediation</h4>
+
+<p>Add rate limiting/CAPTCHA or authenticated throttling, restrict origins if browser-only, HTML-escape all fields, validate email addresses, and log/alert abuse.</p>
+<h3 id="7-supabase-bearer-token-is-sent-in-the-pix-polling-url">[7] Supabase bearer token is sent in the Pix polling URL</h3>
+
+<table>
+<thead><tr>
+<th>Field</th>
+<th>Value</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Severity</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Confidence</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Confidence rationale</td>
+<td>Direct source or migration evidence supports the finding with no material repository-local counterevidence.</td>
+</tr>
+<tr>
+<td>Category</td>
+<td>Sensitive token exposure in URL</td>
+</tr>
+<tr>
+<td>CWE</td>
+<td>CWE-598 Use of GET Request Method With Sensitive Query Strings</td>
+</tr>
+<tr>
+<td>Affected lines</td>
+<td>src/components/CartView.tsx:66-70&lt;br&gt;server.ts:322-335</td>
+</tr>
+</tbody></table>
+
+<h4 id="summary">Summary</h4>
+
+<p>CartView places the Supabase access token in the check-pix-charge query string and the server reads it from req.query.</p>
+
+<h4 id="validation">Validation</h4>
+
+<p>Direct source evidence shows token construction in a URL. URLs commonly enter logs, history, proxies, monitoring, and referrer chains.</p>
+
+<h4 id="dataflow">Dataflow</h4>
+
+<p>browser session.access_token -&gt; URL query accessToken -&gt; server req.query -&gt; Supabase auth.getUser</p>
+
+<h4 id="reachability">Reachability</h4>
+
+<p>Any user using Pix polling sends their bearer token through URL-bearing infrastructure until token expiry.</p>
+
+<h4 id="severity">Severity</h4>
+
+<p>Final severity: medium. The severity reflects the exposed boundary, attacker role, and concrete impact described above. Additional production evidence about applied migrations, provider environment, infrastructure rate limits, and Supabase grants could raise or lower this rating.</p>
+
+<h4 id="remediation">Remediation</h4>
+
+<p>Change the endpoint to POST or use Authorization: Bearer, avoid logging auth headers/query, and add tests ensuring accessToken is not present in URLs.</p>
+<h3 id="8-client-controlled-stripe-checkout-redirect-urls-allow-arbitrary-post-checkout-redirects">[8] Client-controlled Stripe checkout redirect URLs allow arbitrary post-checkout redirects</h3>
+
+<table>
+<thead><tr>
+<th>Field</th>
+<th>Value</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Severity</td>
+<td>Low</td>
+</tr>
+<tr>
+<td>Confidence</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Confidence rationale</td>
+<td>Direct source or migration evidence supports the finding with no material repository-local counterevidence.</td>
+</tr>
+<tr>
+<td>Category</td>
+<td>Open redirect / untrusted redirect target</td>
+</tr>
+<tr>
+<td>CWE</td>
+<td>CWE-601 URL Redirection to Untrusted Site</td>
+</tr>
+<tr>
+<td>Affected lines</td>
+<td>api/create-checkout-session.ts:35&lt;br&gt;api/create-checkout-session.ts:123-124&lt;br&gt;server.ts:385&lt;br&gt;server.ts:440-441</td>
+</tr>
+</tbody></table>
+
+<h4 id="summary">Summary</h4>
+
+<p>Authenticated clients can provide successUrl and cancelUrl, and the server passes them directly to Stripe Checkout.</p>
+
+<h4 id="validation">Validation</h4>
+
+<p>Checkout pricing is server-derived, so this does not affect amount integrity. The remaining issue is brand/phishing abuse after a legitimate Stripe-hosted checkout.</p>
+
+<h4 id="dataflow">Dataflow</h4>
+
+<p>authenticated checkout body successUrl/cancelUrl -&gt; Stripe checkout session create -&gt; Stripe redirects buyer to attacker-chosen URL after payment/cancel</p>
+
+<h4 id="reachability">Reachability</h4>
+
+<p>Any authenticated user able to create a checkout session can choose arbitrary redirect destinations.</p>
+
+<h4 id="severity">Severity</h4>
+
+<p>Final severity: low. The severity reflects the exposed boundary, attacker role, and concrete impact described above. Additional production evidence about applied migrations, provider environment, infrastructure rate limits, and Supabase grants could raise or lower this rating.</p>
+
+<h4 id="remediation">Remediation</h4>
+
+<p>Ignore client-supplied URLs or allowlist same-origin paths, construct redirects server-side, and test rejection of external origins.</p>
+<h3 id="9-order-stock-payment-invariants-are-not-enforced-transactionally">[9] Order stock/payment invariants are not enforced transactionally</h3>
+
+<table>
+<thead><tr>
+<th>Field</th>
+<th>Value</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Severity</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Confidence</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Confidence rationale</td>
+<td>Source evidence supports the issue, but production deployment and concurrency behavior affect exploitability.</td>
+</tr>
+<tr>
+<td>Category</td>
+<td>Business logic integrity / race condition</td>
+</tr>
+<tr>
+<td>CWE</td>
+<td>CWE-362 Race Condition; CWE-840 Business Logic Errors</td>
+</tr>
+<tr>
+<td>Affected lines</td>
+<td>api/create-pix-charge.ts:50-84&lt;br&gt;api/stripe-webhook.ts:104-115&lt;br&gt;server.ts:138-143</td>
+</tr>
+</tbody></table>
+
+<h4 id="summary">Summary</h4>
+
+<p>Pix order creation does not check stock, Stripe webhook order creation in the serverless path does not decrement stock, and the Express path decrements stock after inserting the order with separate updates.</p>
+
+<h4 id="validation">Validation</h4>
+
+<p>Source review shows no DB trigger/RPC/transaction lock enforcing stock decrement. Severity depends on production deployment path and inventory requirements.</p>
+
+<h4 id="dataflow">Dataflow</h4>
+
+<p>checkout/Pix order creation -&gt; read product/order data -&gt; insert paid/pending order -&gt; non-atomic or missing product stock decrement</p>
+
+<h4 id="reachability">Reachability</h4>
+
+<p>Concurrent buyers or Pix buyers can create orders that do not reliably reserve inventory.</p>
+
+<h4 id="severity">Severity</h4>
+
+<p>Final severity: medium. The severity reflects the exposed boundary, attacker role, and concrete impact described above. Additional production evidence about applied migrations, provider environment, infrastructure rate limits, and Supabase grants could raise or lower this rating.</p>
+
+<h4 id="remediation">Remediation</h4>
+
+<p>Move order creation and stock decrement into a single database RPC/transaction using row locks, enforce nonnegative stock constraints, and add concurrency tests.</p>
+<h3 id="10-mercadopago-dependency-pulls-vulnerable-uuid-versions">[10] mercadopago dependency pulls vulnerable uuid versions</h3>
+
+<table>
+<thead><tr>
+<th>Field</th>
+<th>Value</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Severity</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Confidence</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Confidence rationale</td>
+<td>Direct source or migration evidence supports the finding with no material repository-local counterevidence.</td>
+</tr>
+<tr>
+<td>Category</td>
+<td>Vulnerable dependency</td>
+</tr>
+<tr>
+<td>CWE</td>
+<td>CWE-1395 Dependency on Vulnerable Third-Party Component</td>
+</tr>
+<tr>
+<td>Affected lines</td>
+<td>package.json:21&lt;br&gt;package-lock.json</td>
+</tr>
+</tbody></table>
+
+<h4 id="summary">Summary</h4>
+
+<p>npm audit reports that mercadopago depends on uuid &lt;11.1.1, which is affected by GHSA-w5hq-g745-h8pq for missing buffer bounds checks when buf is provided.</p>
+
+<h4 id="validation">Validation</h4>
+
+<p>The dependency audit completed against the npm registry and reported two moderate instances through node_modules/mercadopago -&gt; uuid. npm&#x27;s suggested automatic fix would force mercadopago@0.5.0, a breaking downgrade, so remediation should be reviewed manually.</p>
+
+<h4 id="dataflow">Dataflow</h4>
+
+<p>package.json mercadopago dependency -&gt; package-lock resolved transitive uuid version -&gt; vulnerable uuid API surface if reachable through library code</p>
+
+<h4 id="reachability">Reachability</h4>
+
+<p>Exploitability depends on whether application or mercadopago code reaches the affected uuid API mode with attacker-influenced buffer arguments. The dependency is present in payment runtime paths.</p>
+
+<h4 id="severity">Severity</h4>
+
+<p>Final severity: medium. The severity reflects the exposed boundary, attacker role, and concrete impact described above. Additional production evidence about applied migrations, provider environment, infrastructure rate limits, and Supabase grants could raise or lower this rating.</p>
+
+<h4 id="remediation">Remediation</h4>
+
+<p>Check for an upstream mercadopago release that depends on uuid &gt;=11.1.1, avoid npm audit fix --force without review, and add dependency audit gating once a compatible fixed version is available.</p>
+
+<h2 id="reviewed-surfaces">Reviewed Surfaces</h2>
+
+<h1 id="reviewed-surfaces">Reviewed Surfaces</h1>
+
+<table>
+<thead><tr>
+<th>Surface</th>
+<th>Risk Area</th>
+<th>Outcome</th>
+<th>Notes</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>profiles role/admin RLS</td>
+<td>Authorization / privilege escalation</td>
+<td>Reported</td>
+<td>VS-001. profiles_update_own allows full-row self update while role/status are trusted for admin decisions.</td>
+</tr>
+<tr>
+<td>legacy users/orders/storage policies</td>
+<td>RLS object isolation and public media writes</td>
+<td>Reported</td>
+<td>VS-002. Base permissive policies are not dropped by later migrations.</td>
+</tr>
+<tr>
+<td>hero_config</td>
+<td>Admin-only storefront content</td>
+<td>Reported</td>
+<td>VS-003. Table lacks RLS/policies while browser updates it.</td>
+</tr>
+<tr>
+<td>AbacatePay simulate payment</td>
+<td>Privileged provider action</td>
+<td>Reported</td>
+<td>VS-004. Public endpoint proxies simulate-payment with server key.</td>
+</tr>
+<tr>
+<td>Mercado Pago webhook</td>
+<td>Webhook authenticity and service-role state mutation</td>
+<td>Reported</td>
+<td>VS-005. Provider lookup exists but no local signature/secret check.</td>
+</tr>
+<tr>
+<td>Support email</td>
+<td>Email abuse and HTML injection</td>
+<td>Reported</td>
+<td>VS-006. Public send path and unescaped HTML.</td>
+</tr>
+<tr>
+<td>Pix status polling</td>
+<td>Bearer token transport</td>
+<td>Reported</td>
+<td>VS-007. accessToken is sent in query string.</td>
+</tr>
+<tr>
+<td>Stripe checkout redirect</td>
+<td>Post-checkout redirect abuse</td>
+<td>Reported</td>
+<td>VS-008. successUrl/cancelUrl are client-controlled.</td>
+</tr>
+<tr>
+<td>Order/stock integrity</td>
+<td>Race/business invariant</td>
+<td>Reported</td>
+<td>VS-009. Missing transaction/stock checks across payment flows.</td>
+</tr>
+<tr>
+<td>npm dependencies</td>
+<td>Vulnerable dependency</td>
+<td>Reported</td>
+<td>VS-010. npm audit reports mercadopago depends on vulnerable uuid versions.</td>
+</tr>
+<tr>
+<td>Stripe webhook</td>
+<td>Webhook authenticity</td>
+<td>No issue found</td>
+<td>Raw body signature verification is used before trusting event data.</td>
+</tr>
+<tr>
+<td>Stripe checkout pricing</td>
+<td>Payment amount tampering</td>
+<td>No issue found</td>
+<td>Line items use database product prices and server-side stock checks before creating sessions.</td>
+</tr>
+<tr>
+<td>AbacatePay webhook</td>
+<td>Webhook authenticity</td>
+<td>No issue found</td>
+<td>Core handler supports secret/HMAC validation before processing trusted event data.</td>
+</tr>
+<tr>
+<td>React rendering</td>
+<td>Browser XSS from user content</td>
+<td>No issue found</td>
+<td>No concrete dangerouslySetInnerHTML/DOM sink found in reviewed src; email HTML remains separate.</td>
+</tr>
+<tr>
+<td>cart_items schema</td>
+<td>Cart RLS</td>
+<td>Needs follow-up</td>
+<td>Client uses cart_items, but no migration/schema/policies were found in reviewed SQL.</td>
+</tr>
+<tr>
+<td>.ai generated reference assets</td>
+<td>Runtime product surface</td>
+<td>Not applicable</td>
+<td>Generated/dev reference assets were in deterministic inventory but are not VoidShop runtime code.</td>
+</tr>
+</tbody></table>
+
+
+<h2 id="open-questions-and-follow-up">Open Questions And Follow Up</h2>
+
+<ul><li>Verify the live Supabase project&#x27;s pg_policies output against supabase_migration.sql, migration_security_hardening.sql, and migration_profiles_cleanup.sql to confirm whether stale permissive policies are present in production.</li><li>Run a focused fix review on the RLS/admin role model across public.profiles, public.users, home_config, editorial_sections, hero_config, and storage.objects.</li><li>Review payment flows after fixes for AbacatePay simulate-payment, Mercado Pago webhook signatures, and stock decrement transactions using provider sandbox events.</li><li>Add a cart_items migration/RLS review because src/lib/supabase.ts uses cart_items but no schema/policies were present in the reviewed migrations.</li></ul>
+    </main>
+  </div>
+  <script>
+    const toggle = document.getElementById('navToggle');
+    const icon = document.getElementById('navToggleIcon');
+    const collapsedKey = 'codex-security-report:sidebar-collapsed';
+
+    function setCollapsed(collapsed) {
+      document.body.classList.toggle('sidebar-collapsed', collapsed);
+      if (toggle) {
+        toggle.setAttribute('aria-pressed', collapsed ? 'true' : 'false');
+        toggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+        toggle.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      }
+      if (icon) icon.setAttribute('d', collapsed ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6');
+      try { localStorage.setItem(collapsedKey, collapsed ? '1' : '0'); } catch {}
+    }
+
+    try { setCollapsed(localStorage.getItem(collapsedKey) === '1'); } catch {}
+    if (toggle) toggle.addEventListener('click', () => setCollapsed(!document.body.classList.contains('sidebar-collapsed')));
+
+    const tocLinks = Array.from(document.querySelectorAll('.toc a'));
+    const sections = tocLinks.map((link) => {
+      const id = decodeURIComponent(link.getAttribute('href').slice(1));
+      return [link, document.getElementById(id)];
+    }).filter((pair) => pair[1]);
+
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (!visible) return;
+      tocLinks.forEach((link) => link.parentElement.classList.remove('active'));
+      const active = tocLinks.find((link) => link.getAttribute('href') === '#' + visible.target.id);
+      if (active) active.parentElement.classList.add('active');
+    }, { rootMargin: '-10% 0px -75% 0px', threshold: [0, 1] });
+
+    sections.forEach(([, section]) => observer.observe(section));
+  </script>
+</body>
+</html>

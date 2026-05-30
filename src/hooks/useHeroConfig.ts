@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { HeroConfig } from "../types";
+import { HeroConfig, HeroSlide } from "../types";
 import { supabase } from "../lib/supabase";
 
 const HERO_CONFIG_ID = "00000000-0000-0000-0000-000000000001";
@@ -23,15 +23,73 @@ const defaultHeroConfig: HeroConfig = {
   cta_text_color: "#000000",
   cta_secondary_bg_color: "transparent",
   cta_secondary_text_color: "#ffffff",
+  hero_items: [],
   updated_at: null,
 };
 
 type HeroConfigPartial = Partial<Omit<HeroConfig, "id">>;
+const MAX_HERO_ITEMS = 3;
+
+function makeDefaultSlide(seed = "1"): HeroSlide {
+  return {
+    id: `slide-${seed}`,
+    bg_type: "color",
+    bg_value: "#1832d4",
+    product_id: null,
+    product_name: null,
+    product_url: "/",
+    product_image_url: null,
+    product_images: [],
+    headline: "Don't sweat it",
+    subtext: null,
+    cta_label: "Shop now",
+    cta_secondary_label: "Learn more",
+    text_color: "#ffffff",
+    cta_bg_color: "#1A5335",
+    cta_text_color: "#ffffff",
+    cta_secondary_bg_color: "rgba(255,255,255,0.06)",
+    cta_secondary_text_color: "rgba(255,255,255,0.84)",
+  };
+}
+
+function normalizeSlide(raw: any, fallbackId: string): HeroSlide {
+  const base = makeDefaultSlide(fallbackId);
+  const images = Array.isArray(raw?.product_images)
+    ? raw.product_images.filter((value: unknown): value is string => typeof value === "string")
+    : [];
+  return {
+    ...base,
+    id: typeof raw?.id === "string" && raw.id.trim() ? raw.id : base.id,
+    bg_type: raw?.bg_type === "image" ? "image" : "color",
+    bg_value: typeof raw?.bg_value === "string" ? raw.bg_value : base.bg_value,
+    product_id: raw?.product_id ?? null,
+    product_name: raw?.product_name ?? null,
+    product_url: raw?.product_url || "/",
+    product_image_url: raw?.product_image_url ?? null,
+    product_images: images,
+    headline: raw?.headline || base.headline,
+    subtext: raw?.subtext ?? null,
+    cta_label: raw?.cta_label ?? base.cta_label,
+    cta_secondary_label: raw?.cta_secondary_label ?? base.cta_secondary_label,
+    text_color: typeof raw?.text_color === "string" ? raw.text_color : base.text_color,
+    cta_bg_color: typeof raw?.cta_bg_color === "string" ? raw.cta_bg_color : base.cta_bg_color,
+    cta_text_color: typeof raw?.cta_text_color === "string" ? raw.cta_text_color : base.cta_text_color,
+    cta_secondary_bg_color: typeof raw?.cta_secondary_bg_color === "string" ? raw.cta_secondary_bg_color : base.cta_secondary_bg_color,
+    cta_secondary_text_color: typeof raw?.cta_secondary_text_color === "string" ? raw.cta_secondary_text_color : base.cta_secondary_text_color,
+  };
+}
 
 function normalizeConfig(raw: any): HeroConfig {
   const images = Array.isArray(raw?.product_images)
     ? raw.product_images.filter((value: unknown): value is string => typeof value === "string")
     : [];
+
+  const legacySlide = normalizeSlide(raw, "1");
+  const sourceItems = Array.isArray(raw?.hero_items) ? raw.hero_items : [];
+  const normalizedItems = sourceItems
+    .slice(0, MAX_HERO_ITEMS)
+    .map((item: any, index: number) => normalizeSlide(item, String(index + 1)));
+  const heroItems = normalizedItems.length > 0 ? normalizedItems : [legacySlide];
 
   return {
     id: raw?.id || HERO_CONFIG_ID,
@@ -51,6 +109,7 @@ function normalizeConfig(raw: any): HeroConfig {
     cta_text_color: typeof raw?.cta_text_color === "string" ? raw.cta_text_color : defaultHeroConfig.cta_text_color,
     cta_secondary_bg_color: typeof raw?.cta_secondary_bg_color === "string" ? raw.cta_secondary_bg_color : defaultHeroConfig.cta_secondary_bg_color,
     cta_secondary_text_color: typeof raw?.cta_secondary_text_color === "string" ? raw.cta_secondary_text_color : defaultHeroConfig.cta_secondary_text_color,
+    hero_items: heroItems,
     updated_at: raw?.updated_at ?? null,
   };
 }
@@ -93,7 +152,19 @@ export function useHeroConfig() {
   const updateConfig = useCallback(async (partial: HeroConfigPartial) => {
     if (!supabase) return false;
 
-    const nextPayload = { ...config, ...partial, id: HERO_CONFIG_ID, updated_at: new Date().toISOString() };
+    const merged = { ...config, ...partial } as HeroConfig;
+    const rawItems = Array.isArray(merged.hero_items) ? merged.hero_items : [];
+    const safeItems = rawItems
+      .slice(0, MAX_HERO_ITEMS)
+      .map((item, index) => normalizeSlide(item, String(index + 1)));
+    const lead = safeItems[0] || normalizeSlide(merged, "1");
+    const nextPayload = {
+      ...merged,
+      ...lead,
+      hero_items: safeItems,
+      id: HERO_CONFIG_ID,
+      updated_at: new Date().toISOString(),
+    };
     const updated = await supabase.from("hero_config").update(nextPayload).eq("id", HERO_CONFIG_ID);
     if (updated.error) {
       setErrorMessage(updated.error.message || "Falha ao salvar hero_config.");
