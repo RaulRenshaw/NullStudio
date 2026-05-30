@@ -108,6 +108,22 @@ const defaultHomeConfig: HomePageConfig = {
       caption: "Comunidade VOID em setups reais",
     },
   ],
+  home_reviews: [
+    {
+      id: "review-1",
+      name: "Lucas M.",
+      role: "Gamer competitivo",
+      rating: 5,
+      text: "Entrega rápida e qualidade acima do esperado. Setup ficou impecável.",
+    },
+    {
+      id: "review-2",
+      name: "Fernanda A.",
+      role: "Criadora de conteúdo",
+      rating: 5,
+      text: "Os produtos chegaram muito bem embalados e o acabamento é premium mesmo.",
+    },
+  ],
   product_gallery: {},
   updated_at: null,
 };
@@ -139,6 +155,8 @@ function normalizeProductGallery(raw: any): HomePageConfig["product_gallery"] {
           : [],
         hover_image: typeof value?.hover_image === "string" ? value.hover_image : "",
         setup_image: typeof value?.setup_image === "string" ? value.setup_image : "",
+        featured_image: typeof value?.featured_image === "string" ? value.featured_image : "",
+        hover_video: typeof value?.hover_video === "string" ? value.hover_video : "",
       },
     ])
   );
@@ -160,6 +178,15 @@ function normalizeConfig(raw: any): HomePageConfig {
         : defaultHomeConfig.featured_product.benefits,
     },
     social_gallery: Array.isArray(raw?.social_gallery) ? raw.social_gallery : defaultHomeConfig.social_gallery,
+    home_reviews: Array.isArray(raw?.home_reviews)
+      ? raw.home_reviews.map((item: any) => ({
+          id: String(item?.id || crypto.randomUUID()),
+          name: String(item?.name || ""),
+          role: String(item?.role || ""),
+          rating: Math.min(5, Math.max(1, Number(item?.rating || 5))),
+          text: String(item?.text || ""),
+        }))
+      : defaultHomeConfig.home_reviews,
     product_gallery: normalizeProductGallery(raw?.product_gallery),
     updated_at: raw?.updated_at ?? null,
   };
@@ -309,6 +336,7 @@ export function useHomeConfig() {
           id: HOME_CONFIG_ID,
           featured_product: nextPayload.featured_product,
           social_gallery: nextPayload.social_gallery,
+          home_reviews: nextPayload.home_reviews,
           product_gallery: nextPayload.product_gallery,
           category_cards: nextPayload.category_cards,
           editorial_sections: nextPayload.editorial_sections,

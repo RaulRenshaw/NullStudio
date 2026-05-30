@@ -26,6 +26,13 @@ export interface Product {
   description: string;
   image: string;
   gallery?: string[];
+  hoverVideoUrl?: string;
+  mobileImageUrl?: string;
+  showcaseSubtitle?: string;
+  showcaseBadge?: string;
+  showcaseAccent?: string;
+  featuredOrder?: number;
+  isFeatured?: boolean;
   specs?: TechSpec;
 }
 
@@ -63,6 +70,7 @@ export interface OrderItem {
 
 export type OrderStatus = 
   | "PENDING"
+  | "PENDING_PIX"
   | "PAID"
   | "PROCESSING"
   | "SHIPPED"
@@ -90,6 +98,10 @@ export interface Order {
   user_id?: string;
   userEmail?: string;
   user_email?: string;
+  customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  customerAddress?: string;
   stripeSessionId?: string;
   paymentIntentId?: string;
 }
@@ -154,10 +166,20 @@ export interface SocialProofItem {
   caption: string;
 }
 
+export interface HomeReviewItem {
+  id: string;
+  name: string;
+  role: string;
+  rating: number;
+  text: string;
+}
+
 export interface ProductGalleryConfig {
   images: string[];
   hover_image: string;
   setup_image: string;
+  featured_image?: string;
+  hover_video?: string;
 }
 
 export interface EditorialSection {
@@ -177,6 +199,7 @@ export interface HomePageConfig {
   editorial_sections: EditorialSection[];
   featured_product: FeaturedProductConfig;
   social_gallery: SocialProofItem[];
+  home_reviews: HomeReviewItem[];
   product_gallery: Record<string, ProductGalleryConfig>;
   updated_at: string | null;
 }

@@ -18,6 +18,7 @@ interface HeroBannerProps {
   currentPrice?: number | null;
   originalPrice?: number | null;
   productImages?: string[];
+  bottomFadeColor?: string;
   onCtaClick?: (url: string) => void;
   onSecondaryCtaClick?: (url: string) => void;
 }
@@ -39,6 +40,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   currentPrice,
   originalPrice,
   productImages,
+  bottomFadeColor,
   onCtaClick,
   onSecondaryCtaClick,
 }) => {
@@ -58,10 +60,10 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
 
   const backgroundStyle = bgType === "image"
     ? { backgroundImage: `url(${bgValue})`, backgroundSize: "cover", backgroundPosition: "center" as const }
-    : { backgroundColor: bgValue || "#2d32f0" };
+    : { backgroundColor: bgValue || "#11161b" };
   const overlayClass = bgType === "image"
     ? "absolute inset-0 bg-black/20"
-    : "absolute inset-0 bg-gradient-to-r from-[#2f33f6]/95 via-[#342df3]/90 to-[#2d2adf]/85";
+    : "absolute inset-0 bg-gradient-to-r from-[#11161b]/95 via-[#182028]/90 to-[#101720]/88";
 
   const hasPromotion = typeof currentPrice === "number" && typeof originalPrice === "number" && originalPrice > currentPrice;
   const discountPercent = hasPromotion ? Math.round(((originalPrice - currentPrice) / originalPrice) * 100) : 0;
@@ -74,6 +76,11 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     <section className="relative w-full overflow-hidden min-h-[78svh] md:min-h-[75svh]" style={backgroundStyle}>
       <div className={overlayClass} />
       <div className="hero-tech-grid" aria-hidden />
+      <div
+        className="pointer-events-none absolute bottom-0 left-0 z-[2] h-32 w-full"
+        style={{ background: `linear-gradient(to bottom, transparent, ${bottomFadeColor || "#0f5458"})` }}
+        aria-hidden
+      />
       {!isMobile && (
         <div className="hero-particles" aria-hidden>
           <span />
@@ -132,19 +139,19 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             <button
               type="button"
               onClick={() => onSecondaryCtaClick?.(productUrl)}
-              className="order-1 cta-btn cta-btn-secondary inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-extrabold text-xs uppercase tracking-wide border"
-              style={{ backgroundColor: ctaSecondaryBgColor || "transparent", color: ctaSecondaryTextColor || "#ffffff", borderColor: ctaSecondaryTextColor || "#ffffff" }}
+              className="order-1 cta-btn cta-btn-secondary h-12 md:h-14 min-w-[150px] md:min-w-[180px] inline-flex items-center justify-center gap-2 px-5 md:px-6 rounded-2xl font-bold text-[11px] md:text-xs uppercase tracking-[0.1em] border"
+              style={{ backgroundColor: ctaSecondaryBgColor || "rgba(255,255,255,0.06)", color: ctaSecondaryTextColor || "rgba(255,255,255,0.84)", borderColor: "rgba(255,255,255,0.22)" }}
             >
               {ctaSecondaryLabel || "Learn more"}
             </button>
             <button
               type="button"
               onClick={() => onCtaClick?.(productUrl)}
-              className="order-2 cta-btn cta-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-extrabold text-xs uppercase tracking-wide transition-colors"
-              style={{ backgroundColor: ctaBgColor || "#ffffff", color: ctaTextColor || "#000000" }}
+              className="order-2 cta-btn cta-btn-primary h-14 md:h-14 min-w-[220px] md:min-w-[252px] inline-flex items-center justify-center gap-2 px-7 md:px-8 rounded-2xl font-bold text-xs md:text-sm uppercase tracking-[0.11em]"
+              style={{ backgroundColor: ctaBgColor || "#1A5335", color: ctaTextColor || "#ffffff" }}
             >
               {ctaLabel || "Shop now"}
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
           <button

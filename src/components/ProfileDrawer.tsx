@@ -32,6 +32,10 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
   });
   const [statusMsg, setStatusMsg] = useState("");
   const [loadingCep, setLoadingCep] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+  const contentRef = React.useRef<HTMLDivElement | null>(null);
+  const touchStartYRef = React.useRef<number | null>(null);
+  const touchStartXRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     if (currentUser) {
@@ -43,7 +47,46 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
     }
   }, [currentUser]);
 
+  React.useEffect(() => {
+    if (isOpen) setIsClosing(false);
+  }, [isOpen]);
+
   if (!isOpen) return null;
+
+  const handleCloseAnimated = () => {
+    if (isClosing) return;
+    setIsClosing(true);
+    window.setTimeout(() => onClose(), 260);
+  };
+
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    touchStartYRef.current = event.touches[0]?.clientY ?? null;
+    touchStartXRef.current = event.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (!contentRef.current || touchStartYRef.current === null || touchStartXRef.current === null) return;
+    const currentY = event.touches[0]?.clientY ?? touchStartYRef.current;
+    const currentX = event.touches[0]?.clientX ?? touchStartXRef.current;
+    const deltaY = currentY - touchStartYRef.current;
+    const deltaX = currentX - touchStartXRef.current;
+    if (deltaX > 72 && Math.abs(deltaX) > Math.abs(deltaY)) {
+      touchStartYRef.current = null;
+      touchStartXRef.current = null;
+      handleCloseAnimated();
+      return;
+    }
+    if (contentRef.current.scrollTop <= 0 && deltaY > 72) {
+      touchStartYRef.current = null;
+      touchStartXRef.current = null;
+      handleCloseAnimated();
+    }
+  };
+
+  const handleTouchEnd = () => {
+    touchStartYRef.current = null;
+    touchStartXRef.current = null;
+  };
 
   const handleCepLookup = async (cepVal: string) => {
     const cleanCep = cepVal.replace(/\D/g, "");
@@ -95,7 +138,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
 
   const handleActionClick = (targetView: "auth" | "admin" | "catalog") => {
     setView(targetView);
-    onClose();
+    handleCloseAnimated();
   };
 
   const activeOrders = orders.filter(o => {
@@ -108,12 +151,12 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
       
       {/* Backdrop blur overlay click to close */}
       <div 
-        className="absolute inset-0 bg-black/80 backdrop-blur-xs transition-opacity cursor-pointer animate-fade-in"
-        onClick={onClose}
+        className={`absolute inset-0 cursor-pointer bg-black/55 backdrop-blur-[2px] transition-opacity duration-300 ${isClosing ? "opacity-0" : "opacity-100"}`}
+        onClick={handleCloseAnimated}
       />
 
       {/* Drawer Container Panel: Bottom-Sheet on mobile, Side-Panel on Desktop */}
-      <div className="absolute bottom-0 md:top-0 md:bottom-auto md:inset-y-0 right-0 left-0 md:left-auto w-full md:max-w-md bg-surface-container rounded-t-3xl md:rounded-none border-t md:border-t-0 md:border-l border-outline-variant shadow-3xl flex flex-col focus:outline-none max-h-[88vh] md:max-h-full animate-slide-up md:animate-slide-in-right">
+      <div className={`absolute bottom-0 right-0 left-0 md:left-auto w-full md:max-w-md bg-surface-container rounded-t-3xl md:rounded-none border-t md:border-t-0 md:border-l border-outline-variant shadow-3xl flex flex-col focus:outline-none max-h-[88vh] md:max-h-full overflow-x-hidden transition-transform duration-300 ${isClosing ? "translate-y-full md:translate-y-0 md:translate-x-full" : "translate-y-0 md:translate-x-0"}`}>
         
         {/* Bottom sheet top grab handles for premium mobile aesthetics */}
         <div className="w-14 h-1.5 bg-outline-variant/60 rounded-full mx-auto mt-3.5 mb-1.5 md:hidden shrink-0" />
@@ -122,11 +165,11 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
         <div className="px-6 py-4 md:py-5 border-b border-outline-variant/60 flex items-center justify-between bg-surface-container-high shrink-0">
           <div className="flex items-center gap-2">
             <User className="w-4 h-4 text-primary" />
-            <h3 className="font-display text-sm font-black text-white uppercase tracking-wider">Painel do Perfil</h3>
+            <h3 className="font-display text-sm font-black text-on-surface uppercase tracking-wider">Painel do Perfil</h3>
           </div>
           <button 
-            onClick={onClose}
-            className="p-1.5 hover:bg-[#1f1f1f] border border-outline-variant/50 rounded-lg text-outline hover:text-white transition-all cursor-pointer"
+            onClick={handleCloseAnimated}
+            className="p-1.5 hover:bg-surface-container border border-outline-variant/50 rounded-lg text-outline hover:text-on-surface transition-all cursor-pointer"
             title="Fechar menu"
           >
             <X className="w-4 h-4" />
@@ -134,7 +177,13 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
         </div>
 
         {/* Scrollable Core Drawer Content */}
-        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+        <div
+          ref={contentRef}
+          className="flex-1 overflow-y-auto overflow-x-hidden px-6 py-6 space-y-6"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
           
           {/* USER STATEMENT PROFILE VIEW */}
           {currentUser ? (
@@ -146,12 +195,12 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                   <div className="w-12 h-12 bg-primary/10 border border-primary/20 text-primary font-display text-lg font-black flex items-center justify-center rounded-full">
                     {currentUser.name.charAt(0).toUpperCase()}
                   </div>
-                  <div className="max-w-[180px]">
-                    <h4 className="font-extrabold text-white text-sm truncate font-sans leading-tight">{currentUser.name}</h4>
+                  <div className="max-w-[180px] min-w-0">
+                    <h4 className="font-extrabold text-on-surface text-sm truncate font-sans leading-tight">{currentUser.name}</h4>
                     <p className="text-[10px] text-outline font-mono truncate">{currentUser.email}</p>
                     {currentUser.phone && <p className="text-[11px] text-primary font-mono mt-1">📞 {currentUser.phone}</p>}
                     {currentUser.address && (
-                      <p className="text-[11px] text-outline font-sans mt-0.5 max-h-[60px] overflow-hidden text-ellipsis line-clamp-2">
+                      <p className="text-[11px] text-outline font-sans mt-0.5 max-h-[60px] overflow-hidden text-ellipsis line-clamp-2 break-words">
                         📍 {formatAddressForDisplay(parseAddress(currentUser.address))}
                       </p>
                     )}
@@ -166,7 +215,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                       setEditEmail(currentUser.email);
                       setIsEditing(true);
                     }}
-                    className="w-full py-1.5 bg-white/5 border border-outline-variant/40 hover:bg-white/10 hover:border-outline-variant text-[11px] font-mono font-bold text-white uppercase tracking-wider rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    className="w-full py-1.5 bg-white/5 border border-outline-variant/40 hover:bg-white/10 hover:border-outline-variant text-[11px] font-mono font-bold text-on-surface uppercase tracking-wider rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5 text-primary" /> Editar Perfil
                   </button>
@@ -178,7 +227,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                         type="text"
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
-                        className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
+                        className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary"
                         required
                       />
                     </div>
@@ -189,7 +238,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                         type="email"
                         value={editEmail}
                         onChange={(e) => setEditEmail(e.target.value)}
-                        className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary font-mono text-xs"
+                        className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary font-mono text-xs"
                         required
                       />
                     </div>
@@ -201,7 +250,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                         value={editPhone}
                         onChange={(e) => setEditPhone(e.target.value)}
                         placeholder="Ex: (11) 99999-9999"
-                        className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary font-mono text-xs"
+                        className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary font-mono text-xs"
                       />
                     </div>
 
@@ -209,17 +258,17 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                     <div className="border-t border-outline-variant/30 pt-3 space-y-2.5">
                       <span className="text-[10px] font-mono text-primary font-bold uppercase tracking-wider block">🗺️ Dados de Entrega</span>
                       
-                      <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-3 gap-2 min-w-0">
                         <div className="space-y-0.5 col-span-2">
                           <label className="text-[9px] font-mono text-outline block uppercase">CEP *</label>
-                          <div className="relative">
+                        <div className="relative min-w-0">
                             <input 
                               type="text"
                               maxLength={9}
                               value={addressObj.cep}
                               onChange={(e) => handleCepLookup(e.target.value)}
                               placeholder="Ex: 01310-100"
-                              className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 pr-7 text-xs text-white focus:outline-none focus:border-primary font-mono"
+                              className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 pr-7 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary font-mono"
                               required
                             />
                             {loadingCep && (
@@ -236,13 +285,13 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                             value={addressObj.uf}
                             onChange={(e) => setAddressObj({ ...addressObj, uf: e.target.value.toUpperCase() })}
                             placeholder="SP"
-                            className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary font-mono text-center uppercase"
+                            className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary font-mono text-center uppercase"
                             required
                           />
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-2">
+                      <div className="grid grid-cols-4 gap-2 min-w-0">
                         <div className="space-y-0.5 col-span-3">
                           <label className="text-[9px] font-mono text-outline block uppercase">Rua *</label>
                           <input 
@@ -250,7 +299,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                             value={addressObj.rua}
                             onChange={(e) => setAddressObj({ ...addressObj, rua: e.target.value })}
                             placeholder="Ex: Avenida Paulista"
-                            className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
+                            className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary"
                             required
                           />
                         </div>
@@ -262,13 +311,13 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                             value={addressObj.numero}
                             onChange={(e) => setAddressObj({ ...addressObj, numero: e.target.value })}
                             placeholder="1000"
-                            className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary font-mono text-center"
+                            className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary font-mono text-center"
                             required
                           />
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-2 gap-2 min-w-0">
                         <div className="space-y-0.5">
                           <label className="text-[9px] font-mono text-outline block uppercase">Complemento</label>
                           <input 
@@ -276,7 +325,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                             value={addressObj.complemento}
                             onChange={(e) => setAddressObj({ ...addressObj, complemento: e.target.value })}
                             placeholder="Apt 24"
-                            className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
+                            className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary"
                           />
                         </div>
 
@@ -287,7 +336,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                             value={addressObj.bairro}
                             onChange={(e) => setAddressObj({ ...addressObj, bairro: e.target.value })}
                             placeholder="Ex: Bela Vista"
-                            className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
+                            className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary"
                             required
                           />
                         </div>
@@ -300,7 +349,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                           value={addressObj.cidade}
                           onChange={(e) => setAddressObj({ ...addressObj, cidade: e.target.value })}
                           placeholder="São Paulo"
-                          className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
+                          className="w-full bg-surface-container-high border border-outline-variant/60 rounded px-2.5 py-1.5 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary"
                           required
                         />
                       </div>
@@ -320,7 +369,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                       <button
                         type="button"
                         onClick={() => { setIsEditing(false); setStatusMsg(""); }}
-                        className="py-1.5 bg-surface-container-high border border-outline-variant text-[10px] font-mono font-bold text-outline rounded hover:text-white transition-colors"
+                        className="py-1.5 bg-surface-container-high border border-outline-variant text-[10px] font-mono font-bold text-on-surface rounded hover:opacity-85 transition-colors"
                       >
                         CANCELAR
                       </button>
@@ -339,7 +388,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                     <Shield className="w-4 h-4 text-secondary" />
                     <div>
                       <span className="font-mono text-[9px] text-secondary font-bold block uppercase tracking-widest">Nível Diretor</span>
-                      <span className="text-white font-extrabold">Acessar Console Admin</span>
+                      <span className="text-on-surface font-extrabold">Acessar Console Admin</span>
                     </div>
                   </div>
                   <ArrowRight className="w-4 h-4 text-secondary" />
@@ -351,15 +400,15 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                 <button
                   onClick={() => {
                     setView("orders-history");
-                    onClose();
+                    handleCloseAnimated();
                   }}
-                  className="w-full p-4 bg-primary/10 border border-primary/25 hover:bg-primary/20 hover:border-primary/50 text-primary hover:text-white rounded-xl flex items-center justify-between text-left transition-all cursor-pointer text-xs"
+                  className="w-full p-4 bg-primary/10 border border-primary/25 hover:bg-primary/20 hover:border-primary/50 text-primary rounded-xl flex items-center justify-between text-left transition-all cursor-pointer text-xs"
                 >
                   <div className="flex items-center gap-2.5">
                     <ShoppingBag className="w-4 h-4 text-primary" />
                     <div>
                       <span className="font-mono text-[9px] text-primary font-bold block uppercase tracking-widest">Acompanhar Compras</span>
-                      <span className="text-white font-extrabold">Histórico de Pedidos ({activeOrders.length})</span>
+                      <span className="text-on-surface font-extrabold">Histórico de Pedidos ({activeOrders.length})</span>
                     </div>
                   </div>
                   <ArrowRight className="w-4 h-4 text-primary animate-pulse" />
@@ -371,7 +420,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
                 <button
                   onClick={() => {
                     logout();
-                    onClose();
+                    handleCloseAnimated();
                   }}
                   className="w-full py-2.5 bg-red-600/10 hover:bg-red-600/20 text-red-400 border border-red-500/25 rounded-xl font-mono text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                 >
@@ -388,8 +437,8 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
               </div>
 
               <div className="space-y-2">
-                <h4 className="text-base font-bold text-white uppercase tracking-tight">Perfil Desconectado</h4>
-                <p className="text-xs text-on-surface-variant max-w-xs mx-auto leading-relaxed">
+                <h4 className="text-base font-bold text-on-surface uppercase tracking-tight">Perfil Desconectado</h4>
+                <p className="text-sm text-on-surface-variant max-w-xs mx-auto leading-relaxed">
                   Para registrar novas modificações, ver especificações e acompanhar seus pedidos, autentique seu perfil.
                 </p>
               </div>

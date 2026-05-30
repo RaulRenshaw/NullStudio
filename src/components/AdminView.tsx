@@ -17,12 +17,14 @@ export const AdminView: React.FC = () => {
     updateCategory,
     deleteCategory,
     orders,
+    users,
     updateOrderStatus,
     setView,
     isSupabaseConnected
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<"products" | "categories" | "orders" | "hero" | "home-media" | "settings">("products");
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [supportEmail, setSupportEmail] = React.useState("");
   const [supportEmailInput, setSupportEmailInput] = React.useState("");
   const [settingsMsg, setSettingsMsg] = React.useState<{type:"success"|"error";text:string}|null>(null);
@@ -68,7 +70,15 @@ export const AdminView: React.FC = () => {
   const [prodTag, setProdTag] = useState("");
   const [prodDesc, setProdDesc] = useState("");
   const [prodImage, setProdImage] = useState("");
+  const [prodGallery, setProdGallery] = useState<string[]>([]);
+  const [prodHoverVideoUrl, setProdHoverVideoUrl] = useState("");
+  const [prodMobileImageUrl, setProdMobileImageUrl] = useState("");
+  const [prodShowcaseSubtitle, setProdShowcaseSubtitle] = useState("");
+  const [prodShowcaseBadge, setProdShowcaseBadge] = useState("");
+  const [prodFeaturedOrder, setProdFeaturedOrder] = useState<number | "">("");
+  const [prodIsFeatured, setProdIsFeatured] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [savingProduct, setSavingProduct] = useState(false);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -133,7 +143,41 @@ export const AdminView: React.FC = () => {
   
   const triggerAlert = (text: string, type: "success" | "error" = "success") => {
     setAlertMsg({ text, type });
-    setTimeout(() => setAlertMsg(null), 3500);
+    setTimeout(() => setAlertMsg(null), 3000);
+  };
+
+  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const publicUrl = isSupabaseConfigured ? await supabaseDb.uploadReviewVideo(file) : null;
+      if (publicUrl) {
+        setProdHoverVideoUrl(publicUrl);
+        triggerAlert("Video enviado com sucesso para o Supabase Storage!");
+      } else {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          if (typeof reader.result === "string") {
+            setProdHoverVideoUrl(reader.result);
+            triggerAlert("Video carregado localmente com sucesso! (Modo sandbox)");
+          } else {
+            triggerAlert("Falha ao analisar arquivo do video.", "error");
+          }
+          setUploading(false);
+        };
+        reader.onerror = () => {
+          triggerAlert("Erro de leitura do arquivo de video.", "error");
+          setUploading(false);
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+    } catch {
+      triggerAlert("Falha no envio do video.", "error");
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleOpenProductForm = (product?: Product) => {
@@ -147,6 +191,13 @@ export const AdminView: React.FC = () => {
       setProdTag(product.tag || "");
       setProdDesc(product.description);
       setProdImage(product.image);
+      setProdGallery(product.gallery || []);
+      setProdHoverVideoUrl(product.hoverVideoUrl || "");
+      setProdMobileImageUrl(product.mobileImageUrl || "");
+      setProdShowcaseSubtitle(product.showcaseSubtitle || "");
+      setProdShowcaseBadge(product.showcaseBadge || "");
+      setProdFeaturedOrder(typeof product.featuredOrder === "number" ? product.featuredOrder : "");
+      setProdIsFeatured(Boolean(product.isFeatured));
       
       // Parse current specs into array list
       if (product.specs && typeof product.specs === "object") {
@@ -169,6 +220,13 @@ export const AdminView: React.FC = () => {
       setProdTag("NOVO");
       setProdDesc("");
       setProdImage("https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=1470&auto=format&fit=crop");
+      setProdGallery([]);
+      setProdHoverVideoUrl("");
+      setProdMobileImageUrl("");
+      setProdShowcaseSubtitle("");
+      setProdShowcaseBadge("");
+      setProdFeaturedOrder("");
+      setProdIsFeatured(false);
       
       // Default specs for custom hardware guidance
       setSpecPairs([
@@ -223,21 +281,31 @@ export const AdminView: React.FC = () => {
       tag: prodTag || undefined,
       description: prodDesc,
       image: prodImage,
+      gallery: prodGallery.filter(Boolean),
+      hoverVideoUrl: prodHoverVideoUrl || undefined,
+      mobileImageUrl: prodMobileImageUrl || undefined,
+      showcaseSubtitle: prodShowcaseSubtitle || undefined,
+      showcaseBadge: prodShowcaseBadge || undefined,
+      featuredOrder: prodFeaturedOrder === "" ? undefined : Number(prodFeaturedOrder),
+      isFeatured: prodIsFeatured,
       specs: finalSpecs
     };
 
+    setSavingProduct(true);
     try {
       if (editingProduct) {
-        await updateProduct({ ...payload, id: editingProduct.id });
+        await updateProduct({ ...payload, id: editingProduct.id, gallery: prodGallery.filter(Boolean) });
         triggerAlert(`Produto "${prodName}" atualizado com sucesso!`);
         setEditingProduct(null);
       } else {
-        await addProduct(payload);
+        await addProduct({ ...payload, gallery: prodGallery.filter(Boolean) });
         triggerAlert(`Produto "${prodName}" adicionado com sucesso!`);
         setIsAddingProduct(false);
       }
     } catch (err: any) {
       triggerAlert(err?.message || "Falha ao salvar produto.", "error");
+    } finally {
+      setSavingProduct(false);
     }
   };
 
@@ -392,7 +460,7 @@ export const AdminView: React.FC = () => {
             activeTab === "home-media" ? "text-primary border-primary bg-primary/5" : "text-outline border-transparent hover:text-on-surface"
           }`}
         >
-          <Upload className="w-4 h-4" /> HOME MÍDIA
+          <Upload className="w-4 h-4" /> HOME SHOWCASE / CARRO-CHEFE / AVALIAÇÕES
         </button>
           <button
           onClick={() => { setActiveTab("settings"); }}
@@ -495,6 +563,48 @@ export const AdminView: React.FC = () => {
                     className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono"
                   />
                 </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-mono text-outline block">SHOWCASE SUBTÍTULO</label>
+                  <input
+                    type="text"
+                    value={prodShowcaseSubtitle}
+                    onChange={(e) => setProdShowcaseSubtitle(e.target.value)}
+                    placeholder="Ex: Precisão sem distrações."
+                    className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-mono text-outline block">SHOWCASE BADGE</label>
+                  <input
+                    type="text"
+                    value={prodShowcaseBadge}
+                    onChange={(e) => setProdShowcaseBadge(e.target.value)}
+                    placeholder="Ex: -8% OFF"
+                    className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-mono text-outline block">SHOWCASE ORDEM</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={prodFeaturedOrder}
+                    onChange={(e) => setProdFeaturedOrder(e.target.value ? Number(e.target.value) : "")}
+                    placeholder="Ex: 1"
+                    className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-mono text-outline block">SHOWCASE DESTACADO</label>
+                  <label className="inline-flex items-center gap-2 rounded-lg border border-outline-variant/80 bg-surface-container-low px-3 py-2.5 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={prodIsFeatured}
+                      onChange={(e) => setProdIsFeatured(e.target.checked)}
+                    />
+                    Exibir no VOID Showcase Deck
+                  </label>
+                </div>
 
                 <div className="space-y-1 md:col-span-2">
                   <label className="text-xs font-mono text-outline block font-bold">IMAGEM DO PRODUTO (URL OU UPLOAD DE FOTO) *</label>
@@ -525,6 +635,74 @@ export const AdminView: React.FC = () => {
                       </label>
                     </div>
                   </div>
+                </div>
+                <div className="space-y-1 md:col-span-2">
+                  <label className="text-xs font-mono text-outline block font-bold">VIDEO DEMO DO SHOWCASE (URL)</label>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="text"
+                      value={prodHoverVideoUrl}
+                      onChange={(e) => setProdHoverVideoUrl(e.target.value)}
+                      placeholder="https://.../demo.mp4"
+                      className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono text-xs"
+                    />
+                    <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-outline-variant px-3 py-2 text-[11px] font-mono font-bold text-outline hover:border-primary hover:text-primary">
+                      <Upload className="h-3.5 w-3.5" />
+                      ENVIAR VIDEO
+                      <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
+                    </label>
+                  </div>
+                </div>
+                <div className="space-y-1 md:col-span-2">
+                  <label className="text-xs font-mono text-outline block font-bold">IMAGEM MOBILE SHOWCASE (URL - OPCIONAL)</label>
+                  <input
+                    type="text"
+                    value={prodMobileImageUrl}
+                    onChange={(e) => setProdMobileImageUrl(e.target.value)}
+                    placeholder="https://.../mobile-image.jpg"
+                    className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-2 md:col-span-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-mono text-outline block font-bold">GALERIA DE FOTOS</label>
+                    <button
+                      type="button"
+                      onClick={() => setProdGallery((prev) => [...prev, ""])}
+                      className="rounded border border-outline-variant px-2 py-1 text-[11px] font-mono hover:border-primary hover:text-primary"
+                    >
+                      + nova foto
+                    </button>
+                  </div>
+                  <div className="space-y-2">
+                    {prodGallery.map((photo, index) => (
+                      <div key={`gallery-${index}`} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={photo}
+                          onChange={(e) => setProdGallery((prev) => prev.map((item, idx) => idx === index ? e.target.value : item))}
+                          placeholder={`URL da foto ${index + 2}`}
+                          className="w-full rounded-lg border border-outline-variant/80 bg-surface-container-low p-2 text-xs text-on-surface"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setProdGallery((prev) => prev.filter((_, idx) => idx !== index))}
+                          className="rounded border border-outline-variant px-2 py-2 text-xs hover:border-error hover:text-error"
+                        >
+                          X
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  {prodGallery.length > 0 ? (
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                      {prodGallery.filter(Boolean).map((img, index) => (
+                        <div key={`preview-${index}`} className="aspect-square overflow-hidden rounded border border-outline-variant bg-surface-container">
+                          <img src={img} alt={`preview-${index}`} className="h-full w-full object-cover" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
 
                 <div className="space-y-1 md:col-span-2">
@@ -593,9 +771,10 @@ export const AdminView: React.FC = () => {
                 <div className="md:col-span-2 pt-4 border-t border-outline-variant/50">
                   <button 
                     type="submit" 
+                    disabled={savingProduct}
                     className="w-full py-3 bg-primary text-on-primary border border-transparent font-bold text-xs rounded-lg cursor-pointer hover:bg-opacity-95 font-mono uppercase tracking-wider"
                   >
-                    CONCLUIR E SALVAR PRODUTO
+                    {savingProduct ? "Salvando..." : "CONCLUIR E SALVAR PRODUTO"}
                   </button>
                 </div>
               </form>
@@ -795,6 +974,17 @@ export const AdminView: React.FC = () => {
                   </thead>
                   <tbody className="divide-y divide-outline-variant/40">
                     {orders.map((order) => {
+                      const linkedUser = users.find((u) =>
+                        (order.userId && u.id === order.userId) ||
+                        (order.user_id && u.id === order.user_id) ||
+                        (order.userEmail && u.email.toLowerCase() === order.userEmail.toLowerCase()) ||
+                        (order.user_email && u.email.toLowerCase() === order.user_email.toLowerCase())
+                      );
+                      const customerName = order.customerName || linkedUser?.name || "Nao informado";
+                      const customerEmail = order.customerEmail || order.userEmail || order.user_email || linkedUser?.email || "Nao informado";
+                      const customerPhone = order.customerPhone || linkedUser?.phone || "Nao informado";
+                      const customerAddress = order.customerAddress || linkedUser?.address || "Nao informado";
+                      const isExpanded = expandedOrderId === order.id;
                       // Status colors helper
                       let statusBadgeClass = "bg-primary/10 text-primary border-primary/20";
                       if (order.status === "Recebido") {
@@ -808,7 +998,8 @@ export const AdminView: React.FC = () => {
                       }
 
                       return (
-                        <tr key={order.id} className="hover:bg-surface-container-low/40 transition-colors">
+                        <React.Fragment key={order.id}>
+                        <tr className="hover:bg-surface-container-low/40 transition-colors">
                           <td className="p-4 pl-6 font-mono font-bold text-white">
                             {order.id}
                           </td>
@@ -834,24 +1025,45 @@ export const AdminView: React.FC = () => {
                             </span>
                           </td>
                           <td className="p-4 pr-6 text-right">
-                            <select
-                              value={order.status}
-                              onChange={(e) => {
-                                updateOrderStatus(order.id, e.target.value);
-                                triggerAlert(`Pedido ${order.id} atualizado para "${e.target.value}"!`);
-                              }}
-                              className="bg-surface-container-high border border-outline-variant/80 hover:border-primary rounded px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-primary cursor-pointer transition-colors"
-                            >
-                              <option value="Recebido">Recebido</option>
-                              <option value="Preparando">Preparando</option>
-                              <option value="A caminho">A caminho</option>
-                              <option value="Entregue">Entregue</option>
-                              <option value="Pendente">Pendente</option>
-                              <option value="Confirmado">Confirmado</option>
-                              <option value="Despachado">Despachado</option>
-                            </select>
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
+                                className="px-2.5 py-1.5 border border-outline-variant/80 hover:border-primary rounded text-[10px] text-black font-mono uppercase tracking-wider cursor-pointer transition-colors"
+                              >
+                                {isExpanded ? "Ocultar detalhes" : "Exibir detalhes"}
+                              </button>
+                              <select
+                                value={order.status}
+                                onChange={(e) => {
+                                  updateOrderStatus(order.id, e.target.value);
+                                  triggerAlert(`Pedido ${order.id} atualizado para "${e.target.value}"!`);
+                                }}
+                                className="bg-surface-container-high border border-outline-variant/80 hover:border-primary rounded px-2.5 py-1.5 text-xs text-black font-mono focus:outline-none focus:border-primary cursor-pointer transition-colors"
+                              >
+                                <option value="Recebido">Recebido</option>
+                                <option value="Preparando">Preparando</option>
+                                <option value="A caminho">A caminho</option>
+                                <option value="Entregue">Entregue</option>
+                                <option value="Pendente">Pendente</option>
+                                <option value="Confirmado">Confirmado</option>
+                                <option value="Despachado">Despachado</option>
+                              </select>
+                            </div>
                           </td>
                         </tr>
+                        {isExpanded && (
+                          <tr className="bg-surface-container-low/30">
+                            <td colSpan={6} className="px-6 pb-4">
+                              <div className="mt-2 border border-outline-variant/50 rounded-lg p-3 grid grid-cols-1 md:grid-cols-2 gap-2 text-xs font-mono">
+                                <div><span className="text-black">Nome:</span> <span className="text-black">{customerName}</span></div>
+                                <div><span className="text-black">Email:</span> <span className="text-black">{customerEmail}</span></div>
+                                <div><span className="text-black">Celular:</span> <span className="text-black">{customerPhone}</span></div>
+                                <div><span className="text-black">Endereco:</span> <span className="text-black">{customerAddress}</span></div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                        </React.Fragment>
                       );
                     })}
                   </tbody>

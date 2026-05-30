@@ -75,8 +75,8 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
         </div>
         <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-6 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-outline-variant/30 shrink-0">
           <div className="text-right font-mono">
-            {product.originalPrice && <span className="text-[10px] text-outline line-through block leading-none mb-0.5">R${product.originalPrice.toFixed(2).replace('.', ',')}</span>}
-            <span className="font-bold text-sm sm:text-base text-white leading-none">R${product.price.toFixed(2).replace('.', ',')}</span>
+            {product.originalPrice && <span className="text-[10px] text-on-surface-variant line-through block leading-none mb-0.5">R${product.originalPrice.toFixed(2).replace('.', ',')}</span>}
+            <span className="font-bold text-sm sm:text-base text-on-surface leading-none">R${product.price.toFixed(2).replace('.', ',')}</span>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={(e) => { e.stopPropagation(); onSelect(product); }}
@@ -173,8 +173,8 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
 
       <div className="flex items-center justify-between px-2.5 sm:px-3 pb-2.5 pt-2 mt-auto border-t border-outline-variant/20 min-w-0 gap-2">
         <div className="font-mono min-w-0">
-          {product.originalPrice && <span className="text-[10px] text-outline line-through block leading-none mb-0.5">R${product.originalPrice.toFixed(2).replace('.', ',')}</span>}
-          <span className="font-bold text-sm sm:text-base text-white leading-none">R${product.price.toFixed(2).replace('.', ',')}</span>
+          {product.originalPrice && <span className="text-[10px] text-on-surface-variant line-through block leading-none mb-0.5">R${product.originalPrice.toFixed(2).replace('.', ',')}</span>}
+          <span className="font-bold text-sm sm:text-base text-on-surface leading-none">R${product.price.toFixed(2).replace('.', ',')}</span>
         </div>
         <button onClick={(e) => { e.stopPropagation(); onAddToCart(product); onToast(`🛒 ${product.name} adicionado ao carrinho!`); }}
           className="shrink-0 flex items-center gap-1 px-2.5 sm:px-3 py-2 bg-primary text-on-primary rounded-xl cursor-pointer hover:bg-opacity-90 active:scale-95 transition-all text-[10px] sm:text-[11px] font-bold font-mono">

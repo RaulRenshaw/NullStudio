@@ -28,12 +28,12 @@ const DIMENSIONS: Record<ImageType, ImageDimensions> = {
   product: { width: 1200, height: 1200 },
   thumbnail: { width: 400, height: 400 },
   category: { width: 800, height: 800 },
-  banner: { width: 1920, height: 1080 },
+  banner: { width: 1200, height: 675 },
 };
 
 const MEDIUM_SIZE = 600;
 const THUMB_SIZE = 200;
-const QUALITY = 0.80; // 80% — dentro do range 75–85%
+const QUALITY = 0.85;
 
 /**
  * Redimensiona e converte uma imagem para WebP usando Canvas

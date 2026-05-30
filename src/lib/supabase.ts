@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { Product, Category, User, Order } from "../types";
+import { blobToFile, processImage } from "./imageProcessor";
 
 const supabaseUrl = (((import.meta as any).env?.VITE_SUPABASE_URL || "") as string).trim();
 const supabaseAnonKey = (((import.meta as any).env?.VITE_SUPABASE_ANON_KEY || "") as string).trim();
@@ -52,7 +53,7 @@ export const supabaseDb = {
     if (!supabase) return null;
     const { data, error } = await supabase
       .from("products")
-      .select("id, name, category, price, stock, original_price, discount, tag, description, subtitle, image, gallery, rating, specs, reviews_count")
+      .select("id, name, category, price, stock, original_price, discount, tag, description, subtitle, image, gallery, rating, specs, reviews_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured")
       .order("price", { ascending: false });
     if (error || !data) return null;
     return data.map((item: any) => ({
@@ -60,6 +61,13 @@ export const supabaseDb = {
       stock: Number.isFinite(Number(item.stock)) ? Math.max(0, Math.floor(Number(item.stock))) : undefined,
       originalPrice: item.original_price ?? item.originalPrice,
       reviewsCount: item.reviews_count ?? item.reviewsCount,
+      hoverVideoUrl: item.hover_video_url ?? item.hoverVideoUrl,
+      mobileImageUrl: item.mobile_image_url ?? item.mobileImageUrl,
+      showcaseSubtitle: item.showcase_subtitle ?? item.showcaseSubtitle,
+      showcaseBadge: item.showcase_badge ?? item.showcaseBadge,
+      showcaseAccent: item.showcase_accent ?? item.showcaseAccent,
+      featuredOrder: item.featured_order ?? item.featuredOrder,
+      isFeatured: item.is_featured ?? item.isFeatured,
       specs: typeof item.specs === "string" ? JSON.parse(item.specs) : item.specs,
       gallery: typeof item.gallery === "string" ? JSON.parse(item.gallery) : item.gallery,
     })) as Product[];
@@ -82,6 +90,13 @@ export const supabaseDb = {
       description: product.description,
       image: product.image,
       gallery: product.gallery ?? null,
+      hover_video_url: product.hoverVideoUrl ?? null,
+      mobile_image_url: product.mobileImageUrl ?? null,
+      showcase_subtitle: product.showcaseSubtitle ?? null,
+      showcase_badge: product.showcaseBadge ?? null,
+      showcase_accent: product.showcaseAccent ?? null,
+      featured_order: product.featuredOrder ?? null,
+      is_featured: product.isFeatured ?? false,
       specs: product.specs ?? null,
     });
     return !error;
@@ -105,6 +120,13 @@ export const supabaseDb = {
         description: product.description,
         image: product.image,
         gallery: product.gallery ?? null,
+        hover_video_url: product.hoverVideoUrl ?? null,
+        mobile_image_url: product.mobileImageUrl ?? null,
+        showcase_subtitle: product.showcaseSubtitle ?? null,
+        showcase_badge: product.showcaseBadge ?? null,
+        showcase_accent: product.showcaseAccent ?? null,
+        featured_order: product.featuredOrder ?? null,
+        is_featured: product.isFeatured ?? false,
         specs: product.specs ?? null,
       })
       .eq("id", product.id);
@@ -128,6 +150,13 @@ export const supabaseDb = {
       description: product.description,
       image: product.image,
       gallery: product.gallery ?? null,
+      hover_video_url: product.hoverVideoUrl ?? null,
+      mobile_image_url: product.mobileImageUrl ?? null,
+      showcase_subtitle: product.showcaseSubtitle ?? null,
+      showcase_badge: product.showcaseBadge ?? null,
+      showcase_accent: product.showcaseAccent ?? null,
+      featured_order: product.featuredOrder ?? null,
+      is_featured: product.isFeatured ?? false,
       specs: product.specs ?? null,
     });
     return !error;
@@ -241,7 +270,42 @@ export const supabaseDb = {
     const fileExt = file.name.split(".").pop() || "png";
     const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${fileExt}`;
     const filePath = `products/${fileName}`;
-    const { error } = await supabase.storage.from("products").upload(filePath, file, { cacheControl: "3600", upsert: false });
+    const { error } = await supabase.storage.from("products").upload(filePath, file, { cacheControl: "no-store", upsert: false });
+    if (error) return null;
+    const { data } = supabase.storage.from("products").getPublicUrl(filePath);
+    return data.publicUrl;
+  },
+
+  async uploadReviewImage(file: File): Promise<string | null> {
+    if (!supabase) return null;
+    try {
+      const processed = await processImage(file, "product");
+      const webpFile = blobToFile(processed.original, file.name.replace(/\.[^.]+$/, ""));
+      const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.webp`;
+      const filePath = `reviews/images/${fileName}`;
+      const { error } = await supabase.storage.from("products").upload(filePath, webpFile, {
+        cacheControl: "no-store",
+        upsert: false,
+        contentType: "image/webp",
+      });
+      if (error) return null;
+      const { data } = supabase.storage.from("products").getPublicUrl(filePath);
+      return data.publicUrl;
+    } catch {
+      return null;
+    }
+  },
+
+  async uploadReviewVideo(file: File): Promise<string | null> {
+    if (!supabase) return null;
+    const extension = file.name.split(".").pop() || "mp4";
+    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${extension}`;
+    const filePath = `reviews/videos/${fileName}`;
+    const { error } = await supabase.storage.from("products").upload(filePath, file, {
+      cacheControl: "no-store",
+      upsert: false,
+      contentType: file.type || "video/mp4",
+    });
     if (error) return null;
     const { data } = supabase.storage.from("products").getPublicUrl(filePath);
     return data.publicUrl;
