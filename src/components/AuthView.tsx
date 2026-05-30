@@ -186,7 +186,7 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
               <div className="inline-block p-2 bg-gradient-to-tr from-primary/10 to-amber-500/15 border border-primary/20 rounded-full text-primary shadow-inner mb-1">
                 <ShieldCheck className="w-7 h-7 text-primary shrink-0" />
               </div>
-              <h2 className="text-xl font-black font-display text-white uppercase tracking-tight">
+              <h2 className="text-xl font-black font-display text-on-surface uppercase tracking-tight">
                 Identificação de Perfil
               </h2>
             </div>
@@ -203,7 +203,7 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
                 className={`py-2 text-xs font-mono font-bold uppercase rounded-lg transition-all ${
                   !isRegister 
                     ? "bg-primary text-on-primary shadow-md" 
-                    : "text-outline hover:text-white"
+                    : "text-outline hover:text-on-surface"
                 }`}
               >
                 Entrar
@@ -218,7 +218,7 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
                 className={`py-2 text-xs font-mono font-bold uppercase rounded-lg transition-all ${
                   isRegister 
                     ? "bg-primary text-on-primary shadow-md" 
-                    : "text-outline hover:text-white"
+                    : "text-outline hover:text-on-surface"
                 }`}
               >
                 Cadastrar
@@ -245,14 +245,14 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
                 <div className="space-y-1">
                   <label className="text-[10px] font-mono text-outline block uppercase tracking-wider">Nome Completo</label>
                   <div className="relative flex items-center">
-                    <User className="absolute left-3 w-4 h-4 text-outline" />
+                    <User className="absolute left-3 w-4 h-4 text-on-surface-variant" />
                     <input 
                       type="text" 
                       required
                       placeholder="Ex: Raul Renshaw"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="w-full bg-surface-container-low border border-outline-variant/60 rounded-lg pl-10 pr-4 py-2.5 text-xs text-white placeholder:text-outline focus:outline-none focus:border-primary transition-colors"
+                      className="w-full bg-surface-container-low border border-outline-variant/60 rounded-lg pl-10 pr-4 py-2.5 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary transition-colors"
                     />
                   </div>
                 </div>
@@ -261,14 +261,14 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
               <div className="space-y-1">
                 <label className="text-[10px] font-mono text-outline block uppercase tracking-wider font-bold">Endereço de E-mail</label>
                 <div className="relative flex items-center">
-                   <Mail className="absolute left-3 w-4 h-4 text-outline" />
+                   <Mail className="absolute left-3 w-4 h-4 text-on-surface-variant" />
                   <input 
                     type="email" 
                     required
                     placeholder="cliente@electropro.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-surface-container-low border border-outline-variant/60 rounded-lg pl-10 pr-4 py-2.5 text-xs text-white placeholder:text-outline focus:outline-none focus:border-primary transition-colors"
+                    className="w-full bg-surface-container-low border border-outline-variant/60 rounded-lg pl-10 pr-4 py-2.5 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary transition-colors"
                   />
                 </div>
               </div>
@@ -278,19 +278,19 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
                   <label className="text-[10px] font-mono text-outline block uppercase tracking-wider font-bold">Senha de Acesso</label>
                 </div>
                 <div className="relative flex items-center">
-                  <Lock className="absolute left-3 w-4 h-4 text-outline" />
+                  <Lock className="absolute left-3 w-4 h-4 text-on-surface-variant" />
                   <input 
                     type={showPassword ? "text" : "password"} 
                     required
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-surface-container-low border border-outline-variant/60 rounded-lg pl-10 pr-10 py-2.5 text-xs text-white placeholder:text-outline focus:outline-none focus:border-primary transition-colors"
+                    className="w-full bg-surface-container-low border border-outline-variant/60 rounded-lg pl-10 pr-10 py-2.5 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary transition-colors"
                   />
                   <button 
                     type="button" 
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 p-1 text-outline hover:text-white transition-colors cursor-pointer"
+                    className="absolute right-3 p-1 text-outline hover:text-on-surface transition-colors cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>

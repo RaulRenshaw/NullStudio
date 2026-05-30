@@ -54,70 +54,56 @@ const Toast = memo(({ message, onClose }: ToastProps) => {
 Toast.displayName = "Toast";
 
 const Footer = memo(({ onNavigate }: { onNavigate: (view: string) => void }) => (
-  <footer className="bg-background border-t border-outline-variant/40 mt-auto cv-auto">
-    <div className="max-w-7xl mx-auto px-6 md:px-8 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
-      <div className="space-y-5">
-        <img src="/branding/voidx-logo-cropped.svg" alt="VoidX" className="w-12 h-12 object-contain" />
-        <p className="text-on-surface-variant text-sm leading-relaxed max-w-xs">
-          Elevando o padrão do hardware enthusiast no Brasil através de curadoria técnica e engenharia de excelência.
+  <footer className="mt-auto cv-auto border-t border-[#0f5a3f] bg-[#003f2d]">
+    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-8 py-14 md:grid-cols-4">
+      <div className="space-y-4">
+        <h4 className="text-2xl font-extrabold uppercase tracking-wide text-white">VOID TECH</h4>
+        <p className="max-w-xs text-sm leading-relaxed text-[#b7d7cb]">
+          Elevando o padr�o do hardware enthusiast no Brasil atrav�s de curadoria t�cnica e engenharia de excel�ncia.
         </p>
-        <div className="flex items-center gap-3">
-          <button className="w-10 h-10 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant flex items-center justify-center hover:border-primary hover:text-primary transition-colors">
-            <ShieldCheck className="w-4 h-4" />
-          </button>
-          <button className="w-10 h-10 rounded bg-surface-container-low border border-outline-variant text-on-surface-variant flex items-center justify-center hover:border-primary hover:text-primary transition-colors">
-            <Calendar className="w-4 h-4" />
-          </button>
+      </div>
+
+      <div className="space-y-3">
+        <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-[#d6efe6]">Support</h5>
+        <div className="space-y-2 text-sm text-[#d6efe6]">
+          <button onClick={() => onNavigate("shipping-policy")} className="block text-left hover:text-white">Shipping Info</button>
+          <button onClick={() => onNavigate("refund-policy")} className="block text-left hover:text-white">Returns</button>
+          <button onClick={() => onNavigate("security-data")} className="block text-left hover:text-white">FAQ</button>
         </div>
       </div>
 
-      <div className="space-y-4">
-        <h4 className="text-white font-black text-xs tracking-[0.16em] uppercase">Navegação</h4>
-        <div className="space-y-3 text-on-surface text-sm">
-          <button onClick={() => onNavigate("catalog")} className="block hover:text-primary transition-colors text-left">Catálogo Completo</button>
-          <button onClick={() => onNavigate("catalog")} className="block hover:text-primary transition-colors text-left">Lançamentos</button>
-          <button onClick={() => onNavigate("auth")} className="block hover:text-primary transition-colors text-left">Meu Perfil</button>
-          <button onClick={() => onNavigate("orders-history")} className="block hover:text-primary transition-colors text-left">Rastreio</button>
+      <div className="space-y-3">
+        <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-[#d6efe6]">Company</h5>
+        <div className="space-y-2 text-sm text-[#d6efe6]">
+          <button onClick={() => onNavigate("shipping-policy")} className="block text-left hover:text-white">Privacy Policy</button>
+          <button onClick={() => onNavigate("terms")} className="block text-left hover:text-white">Terms of Service</button>
+          <button onClick={() => onNavigate("about")} className="block text-left hover:text-white">Affiliates</button>
         </div>
       </div>
 
-      <div className="space-y-4">
-        <h4 className="text-white font-black text-xs tracking-[0.16em] uppercase">Institucional</h4>
-        <div className="space-y-3 text-on-surface text-sm">
-          <button onClick={() => onNavigate("about")} className="block hover:text-primary transition-colors text-left">Sobre a VoidX</button>
-          <button onClick={() => onNavigate("shipping-policy")} className="block hover:text-primary transition-colors text-left">Políticas de Envio</button>
-          <button onClick={() => onNavigate("security-data")} className="block hover:text-primary transition-colors text-left">Segurança & Dados</button>
-          <button onClick={() => onNavigate("terms")} className="block hover:text-primary transition-colors text-left">Termos de Uso</button>
-          <button onClick={() => onNavigate("refund-policy")} className="block hover:text-primary transition-colors text-left">Estorno e Reembolso</button>
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        <h4 className="text-white font-black text-xs tracking-[0.16em] uppercase">Newsletter</h4>
-        <p className="text-on-surface text-sm leading-relaxed">
-          Receba drops exclusivos e descontos técnicos direto no seu e-mail.
-        </p>
-        <div className="space-y-2">
+      <div className="space-y-3">
+        <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-[#d6efe6]">Newsletter</h5>
+        <div className="flex w-full max-w-xs overflow-hidden rounded">
           <input
             type="email"
-            placeholder="seu@email.com"
-            className="w-full h-11 rounded bg-surface-container-low border border-outline-variant px-4 text-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary"
+            placeholder="Email address"
+            className="h-10 flex-1 border border-[#1f5f4a] bg-[#124b3a] px-3 text-sm text-white placeholder:text-[#81ab9d] focus:outline-none"
           />
-          <button className="w-full h-10 rounded bg-primary text-on-primary font-bold text-sm hover:bg-primary/90 transition-colors">
-            Inscrever-se
+          <button className="h-10 bg-[#B7F34B] px-4 text-xs font-extrabold uppercase tracking-wide text-[#113b2d] hover:brightness-95">
+            Join
+          </button>
+        </div>
+        <div className="flex items-center gap-3 pt-1 text-[#b7d7cb]">
+          <button className="flex h-6 w-6 items-center justify-center rounded-full border border-[#2a6b55] text-[10px]">
+            @
           </button>
         </div>
       </div>
     </div>
 
-    <div className="border-t border-outline-variant/40">
-      <div className="max-w-7xl mx-auto px-6 md:px-8 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <p className="text-on-surface-variant text-xs sm:text-sm">© 2024 VoidX. Engineering Excellence. All rights reserved.</p>
-        <div className="flex items-center gap-5 text-outline">
-          <span>◉</span>
-          <span>◎</span>
-          <span>▭</span>
-        </div>
+    <div className="border-t border-[#0f5a3f]">
+      <div className="mx-auto max-w-7xl px-8 py-6 text-center text-xs text-[#b7d7cb]">
+        � 2024 VoidX. Engineering Excellence. All rights reserved.
       </div>
     </div>
   </footer>
@@ -226,3 +212,5 @@ export default function App() {
     </AppProvider>
   );
 }
+
+

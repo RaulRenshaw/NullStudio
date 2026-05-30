@@ -1,14 +1,17 @@
-import express from "express";
+﻿import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import compression from "compression";
+import { MercadoPagoConfig, Payment } from "mercadopago";
+import { handleMercadoPagoWebhook } from "./api/mercadopago-webhook-core";
 
 dotenv.config();
 
 let stripeClient: Stripe | null = null;
+let mercadoPagoPaymentClient: Payment | null = null;
 const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
 const FROM_EMAIL = process.env.FROM_EMAIL || "VOID Store <noreply@voidstore.com>";
 
@@ -17,6 +20,16 @@ function getStripe() {
   if (!key) return null;
   if (!stripeClient) stripeClient = new Stripe(key, { apiVersion: "2025-01-27.acacia" as any });
   return stripeClient;
+}
+
+function getMercadoPagoPayment() {
+  const token = process.env.MP_ACCESS_TOKEN || "";
+  if (!token) return null;
+  if (!mercadoPagoPaymentClient) {
+    const mpClient = new MercadoPagoConfig({ accessToken: token });
+    mercadoPagoPaymentClient = new Payment(mpClient);
+  }
+  return mercadoPagoPaymentClient;
 }
 
 async function sendViaResend(to: string, subject: string, html: string): Promise<void> {
@@ -171,7 +184,201 @@ async function startServer() {
     }
   });
 
+  app.post("/api/mercadopago-webhook", express.raw({ type: "application/json" }), async (req, res) => {
+    try {
+      const result = await handleMercadoPagoWebhook({
+        method: String(req.method || ""),
+        rawBody: req.body,
+        query: req.query as any,
+        headers: req.headers as any,
+      });
+      return res.status(result.status).json(result.body);
+    } catch (err: any) {
+      console.error("mercadopago-webhook error:", err?.message || err);
+      return res.status(500).json({ error: "Erro interno no webhook do Mercado Pago." });
+    }
+  });
+
   app.use(express.json());
+
+  // Mercado Pago: criar cobranca Pix QR Code
+  app.post("/api/create-pix-charge", async (req, res) => {
+    try {
+      const { createClient } = await import("@supabase/supabase-js");
+      const cryptoMod = await import("node:crypto");
+      const { accessToken, items } = req.body || {};
+      if (!Array.isArray(items) || !items.length)
+        return res.status(400).json({ error: "Carrinho vazio." });
+
+      const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
+      const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
+      const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+      const mpPayment = getMercadoPagoPayment();
+
+      if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey || !mpPayment)
+        return res.status(500).json({ error: "ConfiguraÃ§Ã£o de servidor incompleta." });
+
+      const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);
+      const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey);
+
+      const { data: userData, error: userError } = await supabaseAuth.auth.getUser(accessToken);
+      if (userError || !userData?.user?.id)
+        return res.status(401).json({ error: "Token invÃ¡lido." });
+      const existingPending = await supabaseAdmin
+        .from("orders")
+        .select("id,status,payment_status")
+        .eq("user_id", userData.user.id)
+        .in("status", ["PENDING_PIX", "AWAITING_PAYMENT"])
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!existingPending.error && existingPending.data?.id) {
+        return res.status(409).json({
+          error: "Já existe um pedido Pix pendente para este usuário. Finalize ou aguarde expirar.",
+          existingOrderId: existingPending.data.id,
+        });
+      }
+
+      const sanitized = items
+        .map((item: any) => ({
+          productId: String(item.productId || "").trim(),
+          quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)),
+        }))
+        .filter((it: any) => !!it.productId);
+      if (!sanitized.length) return res.status(400).json({ error: "Itens invÃ¡lidos." });
+
+      const ids = [...new Set(sanitized.map((i: any) => i.productId))];
+      const productsResult = await supabaseAdmin
+        .from("products")
+        .select("id,name,price,image")
+        .in("id", ids);
+      if (productsResult.error)
+        return res.status(500).json({ error: "Falha ao consultar produtos." });
+
+      const productMap = new Map(
+        (productsResult.data || []).map((p: any) => [String(p.id), p])
+      );
+      const orderItems = sanitized.map((item: any) => {
+        const p = productMap.get(item.productId);
+        if (!p) throw new Error(`Produto nÃ£o encontrado: ${item.productId}`);
+        return { id: p.id, name: p.name, image: p.image, price: Number(p.price) || 0, quantity: item.quantity };
+      });
+
+      const subtotal = orderItems.reduce((acc: number, item: any) => acc + item.price * item.quantity, 0);
+      const orderId = cryptoMod.default.randomUUID();
+      const displayId = `PIX-${Date.now()}`;
+
+      const paymentResult: any = await mpPayment.create({
+        body: {
+          transaction_amount: Number(subtotal.toFixed(2)),
+          description: `Pedido ${displayId}`,
+          payment_method_id: "pix",
+          payer: { email: userData.user.email || "cliente@example.com" },
+          external_reference: orderId,
+        },
+      });
+
+      const transactionData = paymentResult?.point_of_interaction?.transaction_data;
+      const brCode = transactionData?.qr_code;
+      const qrCodeBase64 = transactionData?.qr_code_base64;
+      const paymentId = paymentResult?.id ? String(paymentResult.id) : null;
+      const expiresAt = paymentResult?.date_of_expiration ?? new Date(Date.now() + 30 * 60 * 1000).toISOString();
+
+      if (!brCode || !qrCodeBase64 || !paymentId)
+        return res.status(502).json({ error: "Resposta Pix sem dados de QR Code/ID do pagamento." });
+
+      const insertOrder = await supabaseAdmin.from("orders").insert({
+        id: orderId,
+        display_id: displayId,
+        user_id: userData.user.id,
+        user_email: userData.user.email || null,
+        items: orderItems,
+        subtotal,
+        grand_total: subtotal,
+        status: "PENDING_PIX",
+        payment_status: "pending_pix",
+        payment_intent_id: paymentId,
+        date: new Date().toISOString().slice(0, 10),
+      });
+      if (insertOrder.error)
+        return res.status(500).json({ error: `Falha ao registrar pedido: ${insertOrder.error.message}` });
+
+      return res.status(200).json({
+        orderId,
+        brCode,
+        brCodeBase64: qrCodeBase64.startsWith("data:") ? qrCodeBase64 : `data:image/png;base64,${qrCodeBase64}`,
+        expiresAt,
+      });
+    } catch (err: any) {
+      console.error("create-pix-charge error:", err?.message || err);
+      return res.status(500).json({ error: err?.message || "Erro interno ao criar cobranÃ§a Pix." });
+    }
+  });
+
+  // Mercado Pago: verificar status do pagamento Pix (polling)
+  app.get("/api/check-pix-charge", async (req, res) => {
+    try {
+      const { createClient } = await import("@supabase/supabase-js");
+      const { orderId, accessToken } = req.query as Record<string, string>;
+      if (!orderId) return res.status(400).json({ error: "orderId obrigatÃ³rio." });
+
+      const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
+      const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
+      const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+      const mpPayment = getMercadoPagoPayment();
+
+      if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey || !mpPayment)
+        return res.status(500).json({ error: "ConfiguraÃ§Ã£o de servidor incompleta." });
+
+      // Valida o token do usuÃ¡rio
+      const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);
+      const { data: userData, error: userError } = await supabaseAuth.auth.getUser(accessToken);
+      if (userError || !userData?.user?.id)
+        return res.status(401).json({ error: "Token invÃ¡lido." });
+
+      const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey);
+      const { data: order, error: orderError } = await supabaseAdmin
+        .from("orders")
+        .select("id, status, payment_status, payment_intent_id")
+        .eq("id", orderId)
+        .eq("user_id", userData.user.id)
+        .maybeSingle();
+
+      if (orderError || !order)
+        return res.status(404).json({ error: "Pedido nÃ£o encontrado." });
+
+      // Se jÃ¡ estÃ¡ pago no DB (webhook jÃ¡ chegou), retorna direto
+      if (["PAID", "CANCELLED", "REFUNDED"].includes(order.status)) {
+        return res.status(200).json({ status: order.status, payment_status: order.payment_status });
+      }
+
+      if (order.payment_intent_id) {
+        const paymentInfo: any = await mpPayment.get({ id: String(order.payment_intent_id) });
+        const remoteStatus = String(paymentInfo?.status || "").toLowerCase();
+
+        if (remoteStatus === "approved") {
+          await supabaseAdmin
+            .from("orders")
+            .update({ status: "PAID", payment_status: "paid" })
+            .eq("id", orderId);
+          return res.status(200).json({ status: "PAID", payment_status: "paid" });
+        }
+        if (["cancelled", "rejected"].includes(remoteStatus)) {
+          await supabaseAdmin
+            .from("orders")
+            .update({ status: "CANCELLED", payment_status: "expired" })
+            .eq("id", orderId);
+          return res.status(200).json({ status: "CANCELLED", payment_status: "expired" });
+        }
+      }
+
+      return res.status(200).json({ status: order.status, payment_status: order.payment_status });
+    } catch (err: any) {
+      console.error("check-pix-charge error:", err?.message || err);
+      return res.status(500).json({ error: err?.message || "Erro interno ao verificar Pix." });
+    }
+  });
+
 
   app.post("/api/create-checkout-session", async (req, res) => {
     try {
@@ -251,6 +458,38 @@ async function startServer() {
     }
   });
 
+  app.post("/api/abacatepay-simulate-payment", async (req, res) => {
+    try {
+      const pixId = String(req.body?.pixId || req.query?.pixId || "").trim();
+      if (!pixId) return res.status(400).json({ error: "pixId obrigatorio." });
+
+      const apiKey = process.env.ABACATEPAY_API_KEY_V1 || process.env.ABACATEPAY_API_KEY || "";
+      if (!apiKey) return res.status(500).json({ error: "Chave ABACATEPAY_API_KEY_V1 nao configurada." });
+
+      const upstream = await fetch(`https://api.abacatepay.com/v1/pixQrCode/simulate-payment?id=${encodeURIComponent(pixId)}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ metadata: req.body?.metadata || {} }),
+      });
+
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        return res.status(upstream.status).json({
+          error: data?.error || "Falha ao simular pagamento PIX na AbacatePay.",
+          details: data,
+        });
+      }
+
+      return res.status(200).json(data);
+    } catch (err: any) {
+      console.error("abacatepay-simulate-payment error:", err?.message || err);
+      return res.status(500).json({ error: "Erro interno ao simular pagamento PIX." });
+    }
+  });
+
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({ server: { middlewareMode: true }, appType: "spa" });
     app.use(vite.middlewares);
@@ -264,3 +503,5 @@ async function startServer() {
 }
 
 startServer();
+
+

@@ -71,27 +71,29 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = memo(({
           <span>⚠</span>
         </div>
       ) : (
-        <img
-          src={optimizedSrc}
-          alt={alt}
-          width={width}
-          height={height}
-          loading={priority ? "eager" : "lazy"}
-          decoding="async"
-          // fetchpriority para LCP hero image
-          fetchPriority={priority ? "high" : "low"}
-          sizes={sizes}
-          onLoad={handleLoad}
-          onError={handleError}
-          onClick={onClick}
-          className={`
-            transition-opacity duration-300
-            ${loaded ? "opacity-100" : "opacity-0"}
-            ${objectFit === "cover" ? "object-cover" : objectFit === "contain" ? "object-contain" : "object-fill"}
-            ${className}
-          `}
-          style={style}
-        />
+        <picture>
+          <source srcSet={optimizedSrc} type="image/webp" />
+          <img
+            src={optimizedSrc}
+            alt={alt}
+            width={width}
+            height={height}
+            loading={priority ? "eager" : "lazy"}
+            decoding="async"
+            fetchPriority={priority ? "high" : "low"}
+            sizes={sizes}
+            onLoad={handleLoad}
+            onError={handleError}
+            onClick={onClick}
+            className={`
+              transition-opacity duration-300
+              ${loaded ? "opacity-100" : "opacity-0"}
+              ${objectFit === "cover" ? "object-cover" : objectFit === "contain" ? "object-contain" : "object-fill"}
+              ${className}
+            `}
+            style={style}
+          />
+        </picture>
       )}
     </div>
   );

@@ -1,434 +1,465 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Heart, ShoppingCart, Star } from "lucide-react";
 import { useApp } from "../context";
-import { Star, ShoppingCart, ShieldCheck, Heart, ArrowLeft, Layers, ChevronDown, ChevronUp, ZoomIn, ArrowRight } from "lucide-react";
+import { supabase, supabaseDb } from "../lib/supabase";
 
-// ─── RelatedProductCard com carousel automático ────────────────────────────────
-interface RelatedProductCardProps {
-  product: any;
-  idx: number;
-  onSelect: (p: any) => void;
+interface ProductReview {
+  id: string;
+  product_id: string;
+  user_id: string;
+  rating: number;
+  text: string;
+  image_url?: string | null;
+  image_urls?: string[] | null;
+  video_url?: string | null;
+  created_at: string;
 }
 
-const RelatedProductCard: React.FC<RelatedProductCardProps> = ({ product, idx, onSelect }) => {
-  const images = [product.image, ...(product.gallery || [])].filter(Boolean);
-  const [activeImg, setActiveImg] = useState(0);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+interface AccordionItem {
+  key: string;
+  title: string;
+  content: string;
+}
 
-  const startCycle = useCallback(() => {
-    if (images.length <= 1) return;
-    let i = 0;
-    timerRef.current = setInterval(() => {
-      i = (i + 1) % images.length;
-      setActiveImg(i);
-    }, 3000);
-  }, [images.length]);
-
-  const stopCycle = useCallback(() => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    setActiveImg(0);
-  }, []);
-
-  useEffect(() => () => { if (timerRef.current) clearInterval(timerRef.current); }, []);
-
-  const prevImg = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (timerRef.current) clearInterval(timerRef.current);
-    setActiveImg(prev => (prev - 1 + images.length) % images.length);
-  };
-
-  const nextImg = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (timerRef.current) clearInterval(timerRef.current);
-    setActiveImg(prev => (prev + 1) % images.length);
-  };
-
-  return (
-    <div
-      onClick={() => onSelect(product)}
-      onMouseEnter={startCycle}
-      onMouseLeave={stopCycle}
-      className="bg-surface border border-outline-variant/60 rounded-xl overflow-hidden cursor-pointer group hover:border-primary transition-all flex flex-col justify-between"
-    >
-      <div className="aspect-square bg-surface-container p-4 rounded-lg overflow-hidden relative flex items-center justify-center bg-[#131212]">
-        <img src={images[activeImg] || product.image} alt={product.name} className="max-w-full max-h-full object-contain group-hover:scale-103 transition-transform duration-300" />
-        
-        {/* Setas — sempre visíveis no mobile, hover no desktop */}
-        {images.length > 1 && (
-          <>
-            <button
-              onClick={prevImg}
-              className="absolute left-1 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-black/75 border border-white/10 text-white text-sm flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 hover:bg-black transition-all duration-200 z-20"
-            >‹</button>
-            <button
-              onClick={nextImg}
-              className="absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-black/75 border border-white/10 text-white text-sm flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 hover:bg-black transition-all duration-200 z-20"
-            >›</button>
-          </>
-        )}
-      </div>
-      <div className="p-4 space-y-2">
-        <h4 className="font-bold text-sm text-on-surface group-hover:text-primary transition-colors line-clamp-2 leading-tight">{product.name}</h4>
-        <p className="text-xs text-primary font-mono font-bold">R${product.price.toFixed(2).replace(".", ",")}</p>
-        <button
-          onClick={(e) => { e.stopPropagation(); onSelect(product); }}
-          className="w-full px-3 py-2 bg-primary/20 text-primary border border-primary/50 text-[10px] font-bold font-mono rounded-lg hover:bg-primary/30 transition-all flex items-center justify-center gap-1"
-        >
-          <ArrowRight className="w-3 h-3" /> VER PRODUTO
-        </button>
-      </div>
-    </div>
-  );
-};
+interface MediaItem {
+  type: "image" | "video";
+  src: string;
+  thumb: string;
+}
 
 export const ProductDetailsView: React.FC = () => {
-  const {
-    products,
-    selectedProduct,
-    addToCart,
-    selectProduct,
-    setView,
-    favorites,
-    toggleFavorite
-  } = useApp();
-
-  const currentId = selectedProduct?.id;
-  const product = products.find(p => p.id === currentId) || selectedProduct || products[0];
-
-  const allImages = product ? [product.image, ...(product.gallery || [])].filter(Boolean) : [];
-  const [activeImage, setActiveImage] = useState(allImages[0] || "");
+  const { products, selectedProduct, addToCart, setView, favorites, toggleFavorite, currentUser } = useApp();
+  const product = products.find((p) => p.id === selectedProduct?.id) || selectedProduct || products[0];
+  const mediaItems = useMemo<MediaItem[]>(() => {
+    if (!product) return [];
+    const imageItems = [product.image, ...(product.gallery || [])]
+      .filter(Boolean)
+      .map((src) => ({ type: "image" as const, src, thumb: src }));
+    const videoItems = product.hoverVideoUrl
+      ? [{ type: "video" as const, src: product.hoverVideoUrl, thumb: product.image }]
+      : [];
+    return [...imageItems, ...videoItems];
+  }, [product]);
+  const [activeMediaIndex, setActiveMediaIndex] = useState(0);
   const [qty, setQty] = useState(1);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [descExpanded, setDescExpanded] = useState(false);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [mobileImgIdx, setMobileImgIdx] = useState(0);
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
+  const [rating, setRating] = useState(5);
+  const [reviewText, setReviewText] = useState("");
+  const [reviewImages, setReviewImages] = useState<File[]>([]);
+  const [reviewVideo, setReviewVideo] = useState<File | null>(null);
+  const [savingReview, setSavingReview] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState<string | null>(null);
+  const [openAccordion, setOpenAccordion] = useState<string>("specs");
+  const [zoomOrigin, setZoomOrigin] = useState("50% 50%");
+  const [videoPaused, setVideoPaused] = useState(false);
 
   useEffect(() => {
-    if (product) {
-      const imgs = [product.image, ...(product.gallery || [])].filter(Boolean);
-      setActiveImage(imgs[0] || "");
-      setQty(1);
-      setDescExpanded(false);
-      setMobileImgIdx(0);
-    }
-  }, [product]);
+    setActiveMediaIndex(0);
+    setQty(1);
+  }, [mediaItems.length]);
+
+  useEffect(() => {
+    if (!mediaItems.length) return;
+    const current = mediaItems[activeMediaIndex];
+    if (current?.type === "video") return;
+    const timer = setTimeout(() => {
+      setActiveMediaIndex((prev) => (prev + 1) % mediaItems.length);
+    }, 3500);
+    return () => clearTimeout(timer);
+  }, [activeMediaIndex, mediaItems]);
+
+  useEffect(() => {
+    setVideoPaused(false);
+  }, [activeMediaIndex]);
+
+  useEffect(() => {
+    const run = async () => {
+      if (!supabase || !product?.id) return;
+      const { data } = await supabase
+        .from("product_reviews")
+        .select("id, product_id, user_id, rating, text, image_url, image_urls, video_url, created_at")
+        .eq("product_id", product.id)
+        .order("created_at", { ascending: false });
+      setReviews((data || []) as ProductReview[]);
+    };
+    run();
+  }, [product?.id]);
 
   if (!product) {
     return (
-      <div className="bg-background text-on-surface py-20 text-center space-y-4">
-        <h2 className="text-xl font-bold">Produto não encontrado</h2>
-        <button onClick={() => setView("catalog")} className="px-4 py-2 bg-primary text-on-primary rounded font-mono text-xs">
-          Voltar ao Catálogo
-        </button>
+      <div className="py-20 text-center">
+        <button onClick={() => setView("catalog")} className="rounded bg-primary px-4 py-2 text-on-primary">Voltar ao catalogo</button>
       </div>
     );
   }
 
-  const triggerToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3000);
-  };
+  const avgRating = reviews.length ? reviews.reduce((acc, r) => acc + Number(r.rating || 0), 0) / reviews.length : Number(product.rating || 0);
+  const ratingDisplay = avgRating ? avgRating.toFixed(1) : "4.9";
+  const installments = (product.price / 12).toFixed(2).replace(".", ",");
+  const urgencyStock = typeof product.stock === "number" ? Math.max(0, product.stock) : 8;
+  const activeViewers = 11 + (Number(product.id?.slice(-1)) || 0);
+  const related = products.filter((p) => p.id !== product.id && p.category === product.category).slice(0, 3);
 
-  const isFavorite = favorites.includes(product.id);
-  const relatedProducts = products.filter(p => p.category === product.category && p.id !== product.id).slice(0, 4);
-  const currentImages = [product.image, ...(product.gallery || [])].filter(Boolean);
+  const accordionItems: AccordionItem[] = [
+    {
+      key: "specs",
+      title: "Especificacoes",
+      content: product.specs && Object.keys(product.specs).length > 0
+        ? Object.entries(product.specs).filter(([, v]) => v).map(([k, v]) => `${k}: ${String(v)}`).join("\n")
+        : "Especificacoes detalhadas serao atualizadas em breve.",
+    },
+    {
+      key: "compat",
+      title: "Compatibilidade",
+      content: "Compativel com Windows, macOS e Linux. Funciona via USB/Bluetooth conforme o modelo.",
+    },
+    {
+      key: "box",
+      title: "Conteudo da caixa",
+      content: `${product.name}\nCabo/Adaptador (quando aplicavel)\nGuia rapido e garantia`,
+    },
+    {
+      key: "warranty",
+      title: "Garantia",
+      content: "Garantia nacional de 90 dias com suporte VOID.",
+    },
+  ];
 
-  // Mobile swipe
-  const handleMobileSwipe = (dir: "next" | "prev") => {
-    setMobileImgIdx(prev => {
-      if (dir === "next") return (prev + 1) % currentImages.length;
-      return (prev - 1 + currentImages.length) % currentImages.length;
+  const faq = [
+    { q: "Funciona no Mac?", a: "Sim. Compatibilidade com macOS nas funcoes principais." },
+    { q: "Tem garantia?", a: "Sim, garantia nacional de 90 dias." },
+    { q: "Qual o prazo de entrega?", a: "Varia por regiao e e calculado no checkout." },
+  ];
+
+  const submitReview = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!supabase || !currentUser || !product?.id || !reviewText.trim()) return;
+
+    setSavingReview(true);
+    setReviewFeedback("Otimizando e enviando midias...");
+    const uploadedImages = await Promise.all(reviewImages.map((file) => supabaseDb.uploadReviewImage(file)));
+    const imageUrls = uploadedImages.filter((url): url is string => Boolean(url));
+    const imageUrl = imageUrls[0] || null;
+    const videoUrl = reviewVideo ? await supabaseDb.uploadReviewVideo(reviewVideo) : null;
+
+    const { error } = await supabase.from("product_reviews").insert({
+      product_id: product.id,
+      user_id: currentUser.id,
+      rating,
+      text: reviewText.trim(),
+      image_url: imageUrl,
+      image_urls: imageUrls,
+      video_url: videoUrl,
     });
-    setActiveImage(currentImages[dir === "next" ? (mobileImgIdx + 1) % currentImages.length : (mobileImgIdx - 1 + currentImages.length) % currentImages.length]);
-  };
 
-  const descIsLong = product.description.length > 220;
+    setSavingReview(false);
+
+    if (!error) {
+      setReviewText("");
+      setReviewImages([]);
+      setReviewVideo(null);
+      setReviewFeedback("Avaliacao enviada com sucesso.");
+      const { data } = await supabase
+        .from("product_reviews")
+        .select("id, product_id, user_id, rating, text, image_url, image_urls, video_url, created_at")
+        .eq("product_id", product.id)
+        .order("created_at", { ascending: false });
+      setReviews((data || []) as ProductReview[]);
+    } else {
+      setReviewFeedback("Erro ao enviar avaliacao. Tente novamente.");
+    }
+  };
 
   return (
-    <div className="bg-background text-on-surface select-none pb-16 max-w-7xl mx-auto px-4 md:px-8 leading-relaxed">
+    <div className="mx-auto max-w-7xl overflow-x-hidden bg-background px-4 pb-24 pt-6 text-on-surface md:px-8">
+      <button onClick={() => setView("catalog")} className="mb-6 inline-flex items-center gap-1 rounded-lg border border-outline-variant px-3 py-1 text-xs font-mono hover:border-primary hover:text-primary">
+        <ArrowLeft className="h-3.5 w-3.5" /> VOLTAR AO CATALOGO
+      </button>
 
-      {/* Toast alert */}
-      {toastMsg && (
-        <div className="fixed bottom-6 right-6 z-50 bg-surface border border-primary text-primary px-5 py-3 rounded-lg shadow-xl flex items-center gap-2 animate-slide-in font-mono text-sm">
-          <ShieldCheck className="w-5 h-5 text-primary" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-
-      {/* Lightbox */}
-      {lightboxOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
-          onClick={() => setLightboxOpen(false)}
-        >
-          <img src={activeImage} alt={product.name} className="max-w-full max-h-full object-contain rounded-xl" />
-          <button className="absolute top-4 right-4 text-white text-2xl font-bold" onClick={() => setLightboxOpen(false)}>✕</button>
-        </div>
-      )}
-
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 py-6">
-        <button
-          onClick={() => setView("catalog")}
-          className="p-1 px-3 hover:bg-surface-container-high rounded-lg text-outline hover:text-primary border border-outline-variant font-mono text-xs flex items-center gap-1 cursor-pointer transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> VOLTAR AO CATÁLOGO
-        </button>
-        <span className="text-outline text-xs font-mono">/</span>
-        <span className="text-xs font-mono text-outline truncate">{product.category}</span>
-        <span className="text-outline text-xs font-mono">/</span>
-        <span className="text-xs font-mono text-on-surface-variant truncate max-w-[180px]">{product.name}</span>
-      </div>
-
-      {/* === GRID PRINCIPAL ALTERADA ===
-          Mudamos o gap de 6/10 para 4/6 e definimos proporções explícitas de colunas:
-          No desktop (lg), a imagem ocupa 1.3 partes do espaço e o texto ocupa 1 parte. 
-      */}
-      <div className="grid grid-cols-1 md:grid-cols-[auto_1.2fr_1fr] lg:grid-cols-[auto_1.3fr_1fr] gap-4 lg:gap-6 items-start mb-16">
-
-        {/* === VERTICAL THUMBNAIL RAIL (desktop) === */}
-        <div className="hidden md:flex flex-col gap-2 w-[72px] shrink-0">
-          {currentImages.slice(0, 5).map((img, idx) => (
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-[90px_1.05fr_0.95fr]">
+        <div className="hidden flex-col gap-2 lg:flex">
+          {mediaItems.map((item, idx) => (
             <button
-              key={idx}
-              onClick={() => { setActiveImage(img); setMobileImgIdx(idx); }}
-              className={`w-[72px] h-[72px] rounded-lg border overflow-hidden bg-[#131212] flex items-center justify-center p-1.5 transition-all cursor-pointer ${
-                activeImage === img
-                  ? "border-primary ring-1 ring-primary shadow-lg shadow-primary/20"
-                  : "border-outline-variant hover:border-outline"
-              }`}
+              key={`${item.type}-${idx}`}
+              onClick={() => setActiveMediaIndex(idx)}
+              className={`relative h-[72px] w-[72px] overflow-hidden rounded-lg border bg-surface-container p-1.5 ${activeMediaIndex === idx ? "border-primary" : "border-outline-variant"}`}
             >
-              <img src={img} alt={`thumb-${idx}`} className="max-w-full max-h-full object-contain" />
+              <img src={item.thumb} alt="thumb" className="h-full w-full object-cover" />
+              {item.type === "video" ? <span className="absolute inset-0 flex items-center justify-center text-xs font-bold text-white/95">VIDEO</span> : null}
             </button>
           ))}
-          {currentImages.length > 5 && (
-            <button
-              onClick={() => { setActiveImage(currentImages[5]); setMobileImgIdx(5); }}
-              className="w-[72px] h-[72px] rounded-lg border border-outline-variant overflow-hidden bg-[#131212] flex items-center justify-center relative cursor-pointer hover:border-outline transition-all"
-            >
-              <img src={currentImages[5]} alt="more" className="max-w-full max-h-full object-contain opacity-40" />
-              <span className="absolute inset-0 flex items-center justify-center font-mono font-bold text-xs text-white">+{currentImages.length - 5}</span>
-            </button>
-          )}
         </div>
 
-        {/* === MAIN IMAGE (Aumentada) === */}
-        <div className="md:col-span-1 relative w-full">
-          {/* Desktop main image - Removido o max-w-[480px] para deixar crescer na coluna maior */}
-          <div
-            className="hidden md:flex aspect-square w-full bg-[#131212] rounded-xl overflow-hidden relative items-center justify-center p-8 border border-outline-variant cursor-zoom-in group"
-            onClick={() => setLightboxOpen(true)}
-          >
-            {product.tag && (
-              <span className="absolute top-4 left-4 z-10 bg-primary text-on-primary font-mono text-[10px] font-bold px-2.5 py-1 rounded shadow-lg uppercase tracking-wider">
-                {product.tag}
-              </span>
-            )}
-            <img
-              alt={product.name}
-              className="max-w-full max-h-full object-contain transition-transform duration-300 group-hover:scale-105"
-              src={activeImage}
-            />
-            <div className="absolute bottom-3 right-3 bg-black/50 rounded-lg p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-              <ZoomIn className="w-4 h-4 text-white" />
-            </div>
-          </div>
-
-          {/* Mobile carousel */}
-          <div className="md:hidden relative">
-            <div className="aspect-square bg-[#131212] rounded-xl overflow-hidden relative flex items-center justify-center p-6 border border-outline-variant">
-              {product.tag && (
-                <span className="absolute top-4 left-4 z-10 bg-primary text-on-primary font-mono text-[10px] font-bold px-2.5 py-1 rounded shadow-lg uppercase tracking-wider">
-                  {product.tag}
-                </span>
-              )}
-              <img
-                alt={product.name}
-                className="max-w-full max-h-full object-contain"
-                src={currentImages[mobileImgIdx] || product.image}
-              />
-              {currentImages.length > 1 && (
-                <>
-                  <button
-                    onClick={() => handleMobileSwipe("prev")}
-                    className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 rounded-full w-8 h-8 flex items-center justify-center text-white text-lg font-bold cursor-pointer"
-                  >‹</button>
-                  <button
-                    onClick={() => handleMobileSwipe("next")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 rounded-full w-8 h-8 flex items-center justify-center text-white text-lg font-bold cursor-pointer"
-                  >›</button>
-                </>
-              )}
-            </div>
-            {currentImages.length > 1 && (
-              <div className="flex justify-center gap-1.5 mt-3">
-                {currentImages.map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={() => { setMobileImgIdx(i); setActiveImage(currentImages[i]); }}
-                    className={`rounded-full transition-all cursor-pointer ${i === mobileImgIdx ? 'w-5 h-1.5 bg-primary' : 'w-1.5 h-1.5 bg-outline'}`}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* === INFO PANEL (Aproximado com espaçamentos otimizados) === */}
-        <div className="space-y-4 lg:pl-2">
-          <div className="space-y-1.5">
-            <span className="font-mono text-xs text-primary font-bold tracking-widest block uppercase">{product.category}</span>
-            <h1 className="font-display-lg text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-on-surface leading-tight">
-              {product.name}
-            </h1>
-
-            <div className="flex items-center gap-2">
-              <div className="flex items-center text-secondary">
-                {[...Array(5)].map((_, i) => (
-                  <Star
-                    key={i}
-                    className={`w-4 h-4 fill-secondary text-transparent ${i < Math.floor(product.rating || 4.8) ? "" : "opacity-35"}`}
-                  />
-                ))}
-              </div>
-              <span className="font-mono text-xs text-on-surface-variant">
-                {product.rating?.toFixed(1) || "4.8"} ({product.reviewsCount || 42} avaliações)
-              </span>
-            </div>
-          </div>
-
-          {/* Price */}
-          <div className="bg-surface-container-low border border-outline-variant/50 rounded-xl p-3.5 space-y-0.5">
-            {product.originalPrice && (
-              <div className="flex items-center gap-2">
-                <span className="text-outline line-through text-sm font-mono">${product.originalPrice.toFixed(2)}</span>
-                {product.discount && (
-                  <span className="bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded font-mono">{product.discount}</span>
-                )}
-              </div>
-            )}
-            <span className="text-white font-mono text-2xl lg:text-3xl font-bold">R${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
-            <p className="text-[10px] font-mono text-outline">em até 12x sem juros no cartão</p>
-          </div>
-
-          {/* Description with ver mais */}
-          <div className="space-y-1.5">
-            <span className="text-xs font-mono text-outline uppercase tracking-wider block">Descrição</span>
-            <div className={`relative overflow-hidden transition-all duration-300 ${!descExpanded && descIsLong ? 'max-h-[70px]' : 'max-h-[800px]'}`}>
-              <p className="font-body-lg text-xs lg:text-sm text-on-surface-variant leading-relaxed">
-                {product.description}
-              </p>
-              {!descExpanded && descIsLong && (
-                <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-background to-transparent" />
-              )}
-            </div>
-            {descIsLong && (
-              <button
-                onClick={() => setDescExpanded(!descExpanded)}
-                className="flex items-center gap-1 text-primary text-xs font-mono font-bold cursor-pointer hover:underline"
-              >
-                {descExpanded ? <><ChevronUp className="w-3 h-3" /> VER MENOS</> : <><ChevronDown className="w-3 h-3" /> VER MAIS</>}
-              </button>
-            )}
-          </div>
-
-          {/* Qty and add to cart - Cores vibrantes com efeito de Glow */}
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-2.5">
-              {/* Qty */}
-              <div className="flex items-center gap-1.5 bg-surface border border-outline-variant p-1.5 rounded-lg">
-                <button 
-                  onClick={() => setQty(Math.max(1, qty - 1))} 
-                  className="px-3 py-1 hover:bg-surface-container-high rounded text-sm text-outline hover:text-on-surface cursor-pointer transition-colors"
-                >-</button>
-                <span className="font-mono font-bold text-sm w-8 text-center">{qty}</span>
-                <button 
-                  onClick={() => setQty(qty + 1)} 
-                  className="px-3 py-1 hover:bg-surface-container-high rounded text-sm text-outline hover:text-on-surface cursor-pointer transition-colors"
-                >+</button>
-              </div>
-
-              {/* Botão ADICIONAR - Azul Elétrico */}
-              <button
-                onClick={() => {
-                  addToCart(product, qty);
-                  triggerToast(`🛒 Adicionado: ${qty}x ${product.name}!`);
-                }}
-                className="flex-1 px-4 py-3 bg-blue-500 text-white border border-blue-500 font-bold text-xs rounded-lg cursor-pointer hover:bg-blue-500 hover:shadow-[0_0_15px_rgba(37,99,235,0.5)] active:scale-[0.98] transition-all duration-300 font-mono uppercase tracking-wider flex items-center justify-center gap-2 group"
-              >
-                <ShoppingCart className="w-4 h-4" /> ADICIONAR AO CARRINHO
-              </button>
-              
-              {/* Favoritos */}
-              <button
-                onClick={() => {
-                  toggleFavorite(product.id);
-                  triggerToast(isFavorite ? "Removido de favoritos" : "Adicionado aos favoritos");
-                }}
-                className={`p-3 border rounded-lg transition-all ${isFavorite ? "border-secondary text-secondary bg-secondary/10" : "border-outline-variant text-outline hover:text-secondary hover:border-secondary"}`}
-              >
-                <Heart className={`w-4 h-4 ${isFavorite ? "fill-current" : ""}`} />
-              </button>
-            </div>
-
-            {/* Botão COMPRAR AGORA - Rosa/Vermelho Neon */}
-            <button
-              onClick={() => {
-                addToCart(product, qty);
-                triggerToast(`🚀 Indo para o checkout: ${product.name}!`);
-                setView("cart");
+        <div
+          className="relative w-full overflow-hidden rounded-2xl border border-outline-variant bg-surface-container"
+          onMouseMove={(e) => {
+            if (window.innerWidth < 1024) return;
+            const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
+            const x = ((e.clientX - rect.left) / rect.width) * 100;
+            const y = ((e.clientY - rect.top) / rect.height) * 100;
+            setZoomOrigin(`${x}% ${y}%`);
+          }}
+          onMouseLeave={() => setZoomOrigin("50% 50%")}
+        >
+          {mediaItems[activeMediaIndex]?.type === "video" ? (
+            <video
+              key={mediaItems[activeMediaIndex].src}
+              src={mediaItems[activeMediaIndex].src}
+              autoPlay
+              muted
+              playsInline
+              disablePictureInPicture
+              controlsList="nodownload nofullscreen noremoteplayback noplaybackrate"
+              className="block h-[68vw] max-h-[420px] min-h-[240px] w-full object-cover lg:h-full lg:max-h-none"
+              onContextMenu={(e) => e.preventDefault()}
+              onClick={(e) => {
+                const video = e.currentTarget;
+                if (video.paused) {
+                  void video.play();
+                  setVideoPaused(false);
+                } else {
+                  video.pause();
+                  setVideoPaused(true);
+                }
               }}
-              className="w-full px-4 py-4 bg-red-500 text-white font-bold text-sm rounded-lg cursor-pointer hover:bg-rose-500 hover:shadow-[0_0_20px_rgba(225,29,72,0.6)] active:scale-[0.98] transition-all duration-300 font-mono uppercase tracking-wider flex items-center justify-center"
+              onEnded={() => setActiveMediaIndex((prev) => (prev + 1) % mediaItems.length)}
+            />
+          ) : (
+            <img
+              src={mediaItems[activeMediaIndex]?.src || product.image}
+              alt={product.name}
+              className="block h-[68vw] max-h-[420px] min-h-[240px] w-full object-cover transition duration-200 lg:h-full lg:max-h-none lg:hover:scale-[1.22]"
+              style={{ transformOrigin: zoomOrigin }}
+            />
+          )}
+          {mediaItems.length > 1 ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveMediaIndex((prev) => (prev - 1 + mediaItems.length) % mediaItems.length)}
+                className="absolute left-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/40 text-white lg:hidden"
+                aria-label="Mídia anterior"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveMediaIndex((prev) => (prev + 1) % mediaItems.length)}
+                className="absolute right-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/40 text-white lg:hidden"
+                aria-label="Próxima mídia"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </>
+          ) : null}
+          {mediaItems[activeMediaIndex]?.type === "video" && videoPaused ? (
+            <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm font-bold text-white">
+              Pausado
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex w-full gap-2 overflow-x-auto pb-1 lg:hidden">
+          {mediaItems.map((item, idx) => (
+            <button
+              key={`mobile-${item.type}-${idx}`}
+              onClick={() => setActiveMediaIndex(idx)}
+              className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border bg-surface-container p-1 ${activeMediaIndex === idx ? "border-primary" : "border-outline-variant"}`}
             >
-              COMPRAR AGORA
+              <img src={item.thumb} alt="thumb mobile" className="h-full w-full object-cover" />
+              {item.type === "video" ? <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white/95">VIDEO</span> : null}
+            </button>
+          ))}
+        </div>
+
+        <div className="space-y-5">
+          <p className="text-xs uppercase tracking-[0.18em] text-primary">{product.category}</p>
+          <h1 className="text-4xl font-extrabold leading-tight">{product.name}</h1>
+
+          <div className="flex items-center gap-2 text-sm text-on-surface-variant">
+            <span className="font-bold text-on-surface">{ratingDisplay}</span>
+            <div className="flex items-center text-primary">{[...Array(5)].map((_, i) => <Star key={i} className={`h-4 w-4 ${i < Math.round(avgRating || 5) ? "fill-current" : "opacity-25"}`} />)}</div>
+            <span>({reviews.length || product.reviewsCount || 248} avaliacoes)</span>
+          </div>
+
+          <div className="rounded-xl border border-outline-variant bg-surface p-4">
+            {product.originalPrice ? <p className="text-sm text-on-surface-variant line-through">R${product.originalPrice.toFixed(2).replace(".", ",")}</p> : null}
+            <p className="text-4xl font-extrabold text-primary">R${product.price.toFixed(2).replace(".", ",")}</p>
+            <p className="text-sm text-on-surface-variant">ou 12x de R${installments}</p>
+            <p className="mt-2 inline-flex rounded-full bg-primary/10 px-2 py-1 text-xs font-bold text-primary">Mais vendido da categoria</p>
+          </div>
+
+          <ul className="space-y-2 text-sm text-on-surface-variant">
+            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> Frete rapido</li>
+            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> Garantia 90 dias</li>
+            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> Compra segura</li>
+          </ul>
+
+          <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+            <p className="font-semibold text-primary">Alta procura</p>
+            <p className="text-on-surface-variant">Restam {urgencyStock} unidades • {activeViewers} pessoas visualizando agora</p>
+          </div>
+
+          <div className="flex gap-2">
+            <button onClick={() => { addToCart(product, qty); setView("cart"); }} className="flex-1 rounded-lg bg-primary px-4 py-3 text-sm font-bold uppercase tracking-wide text-on-primary">Comprar agora</button>
+            <button onClick={() => addToCart(product, qty)} className="flex-1 rounded-lg border border-outline-variant bg-surface px-4 py-3 text-sm font-bold uppercase tracking-wide">Adicionar ao carrinho</button>
+            <button onClick={() => toggleFavorite(product.id)} className={`rounded-lg border px-3 py-3 ${favorites.includes(product.id) ? "border-primary text-primary" : "border-outline-variant text-on-surface-variant"}`}>
+              <Heart className={`h-4 w-4 ${favorites.includes(product.id) ? "fill-current" : ""}`} />
             </button>
           </div>
         </div>
-      </div>
+      </section>
 
-       "{product.specs && Object.keys(product.specs).length > 0 && (
-          <section className="mb-12">
-            <div className="flex items-center gap-2 mb-4">
-              <Layers className="w-4 h-4 text-primary" />
-              <h2 className="font-mono text-sm font-bold text-primary uppercase tracking-wider">
-                Especificações Técnicas
-              </h2>
+      <section className="mt-12">
+        <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-primary">Por que escolher</p>
+        <div className="grid gap-3 md:grid-cols-4">
+          {[
+            "Sensor de alta precisao",
+            "Ate 70 horas de bateria",
+            "Baixa latencia",
+            "Garantia nacional",
+          ].map((item) => (
+            <div key={item} className="rounded-xl border border-outline-variant bg-surface p-4 text-sm font-semibold text-on-surface">{item}</div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-10 rounded-xl border border-outline-variant bg-surface">
+        {accordionItems.map((item) => {
+          const open = openAccordion === item.key;
+          return (
+            <div key={item.key} className="border-b border-outline-variant last:border-none">
+              <button
+                type="button"
+                onClick={() => setOpenAccordion(open ? "" : item.key)}
+                className="flex w-full items-center justify-between px-5 py-4 text-left"
+              >
+                <span className="text-sm font-bold uppercase tracking-wide">{item.title}</span>
+                <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
+              </button>
+              {open ? <pre className="whitespace-pre-wrap px-5 pb-5 text-sm text-on-surface-variant">{item.content}</pre> : null}
             </div>
+          );
+        })}
+      </section>
 
-            {/* Container com borda contínua para um look mais profissional */}
-            <div className="border border-outline-variant/30 rounded-lg overflow-hidden">
-              {Object.entries(product.specs).filter(([, v]) => v).map(([key, val], index, arr) => (
-                <div
-                  key={key}
-                  className={`flex justify-between items-center px-5 py-3.5 bg-surface-container-low ${
-                    index !== arr.length - 1 ? "border-b border-outline-variant/30" : ""
-                  }`}
+      <section className="mt-10 rounded-xl border border-outline-variant bg-surface p-6">
+        <h2 className="text-xl font-bold">FAQ</h2>
+        <div className="mt-4 space-y-4">
+          {faq.map((item) => (
+            <div key={item.q} className="rounded-lg border border-outline-variant p-4">
+              <p className="text-sm font-semibold">{item.q}</p>
+              <p className="mt-1 text-sm text-on-surface-variant">{item.a}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="text-xl font-bold">Produtos complementares</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {related.map((item) => (
+            <article key={item.id} className="rounded-xl border border-outline-variant bg-surface p-3">
+              <img src={item.image} alt={item.name} className="h-44 w-full rounded-lg object-cover" />
+              <p className="mt-3 line-clamp-1 text-sm font-semibold">{item.name}</p>
+              <p className="mt-1 text-lg font-bold text-primary">R${item.price.toFixed(2).replace(".", ",")}</p>
+              <button onClick={() => addToCart(item, 1)} className="mt-3 w-full rounded-lg bg-primary px-4 py-2 text-sm font-bold text-on-primary">Adicionar</button>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-12 rounded-xl border border-outline-variant bg-surface p-6">
+        <h2 className="text-xl font-bold">Enviar avaliacao</h2>
+        <p className="mt-1 text-sm text-on-surface-variant">Compartilhe sua experiencia com este produto.</p>
+        {currentUser ? (
+          <form onSubmit={submitReview} className="mt-6 space-y-3">
+            <div className="flex items-center gap-1">
+              {[1, 2, 3, 4, 5].map((value) => (
+                <button
+                  type="button"
+                  key={value}
+                  onClick={() => setRating(value)}
+                  className="rounded p-1"
+                  aria-label={`${value} estrela${value > 1 ? "s" : ""}`}
                 >
-                  <span className="text-outline uppercase font-mono text-[10px] tracking-wider">
-                    {key}
-                  </span>
-                  <span className="text-on-surface font-semibold text-xs text-right">
-                    {val}
-                  </span>
-                </div>
+                  <Star className={`h-6 w-6 ${value <= rating ? "fill-yellow-400 text-yellow-400" : "text-outline-variant"}`} />
+                </button>
               ))}
             </div>
-          </section>
-        )}"
+            <textarea value={reviewText} onChange={(e) => setReviewText(e.target.value)} required rows={4} className="w-full rounded-lg border border-outline-variant bg-surface-container px-3 py-2 text-sm" placeholder="Conte sua experiencia com o produto" />
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface-variant">
+                Fotos (WebP automatico, pode selecionar varias)
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={(e) => setReviewImages(Array.from(e.target.files || []))}
+                  className="rounded-lg border border-outline-variant bg-surface-container px-3 py-2 text-sm"
+                />
+                {reviewImages.length > 0 ? (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {reviewImages.map((file, index) => (
+                      <button
+                        type="button"
+                        key={`${file.name}-${index}`}
+                        onClick={() => setReviewImages((prev) => prev.filter((_, i) => i !== index))}
+                        className="rounded border border-outline-variant px-2 py-1 text-[10px]"
+                      >
+                        {file.name} ×
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface-variant">
+                Video (apenas 1)
+                <input type="file" accept="video/*" onChange={(e) => setReviewVideo(e.target.files?.[0] || null)} className="rounded-lg border border-outline-variant bg-surface-container px-3 py-2 text-sm" />
+              </label>
+            </div>
+            {reviewFeedback ? <p className="text-xs text-primary">{reviewFeedback}</p> : null}
+            <button disabled={savingReview} className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-70">{savingReview ? "Enviando..." : "Enviar avaliacao"}</button>
+          </form>
+        ) : (
+          <p className="mt-6 text-sm text-on-surface-variant">Faca login para deixar sua avaliacao.</p>
+        )}
+      </section>
 
-      {/* === Related products with carousel === */}
-      {relatedProducts.length > 0 && (
-        <section className="border-t border-outline-variant pt-12">
-          <span className="font-mono text-xs text-outline block mb-1 uppercase tracking-widest">Acompanhamentos recomendados</span>
-          <h2 className="font-headline text-xl font-bold mb-8 uppercase text-white tracking-tight">Outros Modelos Relevantes</h2>
+      <section className="mt-6 rounded-xl border border-outline-variant bg-surface p-6">
+        <h2 className="text-xl font-bold">Avaliacoes de clientes</h2>
+        <p className="mt-1 text-sm text-on-surface-variant">Baseado em {reviews.length || product.reviewsCount || 248} avaliacoes</p>
+        <div className="mt-6 space-y-4">
+          {reviews.length === 0 ? <p className="text-sm text-on-surface-variant">Este produto ainda nao recebeu avaliacoes.</p> : reviews.map((review) => (
+            <article key={review.id} className="rounded-lg border border-outline-variant/60 bg-surface-container p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-on-primary">{(review.user_id || "U").slice(0, 1).toUpperCase()}</span><span className="text-sm font-semibold">Usuario</span></div>
+                <span className="text-xs text-on-surface-variant">{new Date(review.created_at).toLocaleDateString("pt-BR")}</span>
+              </div>
+              <div className="mb-2 flex text-primary">{[...Array(5)].map((_, i) => <Star key={i} className={`h-4 w-4 ${i < review.rating ? "fill-current" : "opacity-25"}`} />)}</div>
+              <p className="text-sm text-on-surface-variant">{review.text}</p>
+              {((review.image_urls && review.image_urls.length > 0) || review.image_url) ? (
+                <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3">
+                  {((review.image_urls && review.image_urls.length > 0) ? review.image_urls : [review.image_url]).filter(Boolean).map((img, i) => (
+                    <img key={`${review.id}-img-${i}`} src={img as string} alt="Foto da avaliacao" className="h-28 w-full rounded-lg border border-outline-variant object-cover" />
+                  ))}
+                </div>
+              ) : null}
+              {review.video_url ? <video src={review.video_url} controls className="mt-3 max-h-72 w-full rounded-lg border border-outline-variant bg-black" /> : null}
+            </article>
+          ))}
+        </div>
+      </section>
 
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-4">
-            {relatedProducts.map((rel, idx) => (
-              <RelatedProductCard key={rel.id} product={rel} idx={idx} onSelect={selectProduct} />
-            ))}
+      <div className="fixed inset-x-0 top-0 z-40 border-b border-outline-variant bg-surface/95 px-4 py-2 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+          <div>
+            <p className="line-clamp-1 text-sm font-semibold">{product.name}</p>
+            <p className="text-sm font-bold text-primary">R${product.price.toFixed(2).replace(".", ",")}</p>
           </div>
-        </section>
-      )}
-
+          <button onClick={() => { addToCart(product, 1); setView("cart"); }} className="rounded-lg bg-primary px-4 py-2 text-xs font-bold uppercase tracking-wide text-on-primary">Comprar agora</button>
+        </div>
+      </div>
     </div>
   );
 };

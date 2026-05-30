@@ -4,7 +4,14 @@ export function optimizeImageUrl(src: string, width = 1200, quality = 70): strin
     const url = new URL(src);
 
     if (url.hostname.endsWith(".supabase.co") && url.pathname.includes("/storage/v1/object/public/")) {
-      return src;
+      const segments = url.pathname.split("/").filter(Boolean);
+      const fileName = segments[segments.length - 1] || "";
+      const versionHint = fileName.split("-")[0];
+      const numericVersion = Number(versionHint);
+      if (!url.searchParams.has("t")) {
+        url.searchParams.set("t", Number.isFinite(numericVersion) ? String(numericVersion) : String(Date.now()));
+      }
+      return url.toString();
     }
 
     // Unsplash supports dynamic optimization params
