@@ -6,8 +6,10 @@ import React, { useState, useEffect, lazy, Suspense, memo, useCallback } from "r
 import { AppProvider, useApp } from "./context";
 import { Header } from "./components/Header";
 import { ProfileDrawer } from "./components/ProfileDrawer";
-import { ShieldCheck, Calendar, CheckCircle2, AlertCircle } from "lucide-react";
+import { CheckCircle2, AlertCircle, ArrowRight } from "lucide-react";
 import { supabase } from "./lib/supabase";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { pathToView, slugify, viewToPath } from "./lib/routes";
 
 const HomeView = lazy(() => import("./components/HomeView").then((m) => ({ default: m.HomeView })));
 const CatalogView = lazy(() => import("./components/CatalogView").then((m) => ({ default: m.CatalogView })));
@@ -21,6 +23,7 @@ const SecurityDataView = lazy(() => import("./components/SecurityDataView").then
 const AboutView = lazy(() => import("./components/AboutView").then((m) => ({ default: m.AboutView })));
 const ShippingPolicyView = lazy(() => import("./components/ShippingPolicyView").then((m) => ({ default: m.ShippingPolicyView })));
 const RefundPolicyView = lazy(() => import("./components/RefundPolicyView").then((m) => ({ default: m.RefundPolicyView })));
+const SupportView = lazy(() => import("./components/SupportView").then((m) => ({ default: m.SupportView })));
 
 const preloadAllViews = () =>
   Promise.all([
@@ -36,6 +39,7 @@ const preloadAllViews = () =>
     import("./components/AboutView"),
     import("./components/ShippingPolicyView"),
     import("./components/RefundPolicyView"),
+    import("./components/SupportView"),
   ]);
 
 const waitWindowLoaded = () =>
@@ -93,65 +97,180 @@ const Toast = memo(({ message, onClose }: ToastProps) => {
 });
 Toast.displayName = "Toast";
 
-const Footer = memo(({ onNavigate }: { onNavigate: (view: string) => void }) => (
+const Footer = memo(() => (
   <footer className="mt-auto cv-auto border-t border-[#0f5a3f] bg-[#003f2d]">
     <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-8 py-14 md:grid-cols-4">
       <div className="space-y-4">
         <h4 className="text-2xl font-extrabold uppercase tracking-wide text-white">VOID TECH</h4>
-        <p className="max-w-xs text-sm leading-relaxed text-[#b7d7cb]">
-          Elevando o padrão do hardware enthusiast no Brasil através de curadoria técnica e engenharia de excelência.
-        </p>
+        <p className="max-w-xs text-sm leading-relaxed text-[#b7d7cb]">Elevando o padrão do hardware enthusiast no Brasil através de curadoria técnica e engenharia de excelência.</p>
       </div>
 
       <div className="space-y-3">
         <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-[#d6efe6]">Support</h5>
         <div className="space-y-2 text-sm text-[#d6efe6]">
-          <button onClick={() => onNavigate("shipping-policy")} className="block text-left hover:text-white">Shipping Info</button>
-          <button onClick={() => onNavigate("refund-policy")} className="block text-left hover:text-white">Returns</button>
-          <button onClick={() => onNavigate("security-data")} className="block text-left hover:text-white">FAQ</button>
+          <Link to="/entrega" className="block text-left hover:text-white">Shipping Info</Link>
+          <Link to="/reembolso" className="block text-left hover:text-white">Returns</Link>
+          <Link to="/seguranca" className="block text-left hover:text-white">FAQ</Link>
         </div>
       </div>
 
       <div className="space-y-3">
         <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-[#d6efe6]">Company</h5>
         <div className="space-y-2 text-sm text-[#d6efe6]">
-          <button onClick={() => onNavigate("shipping-policy")} className="block text-left hover:text-white">Privacy Policy</button>
-          <button onClick={() => onNavigate("terms")} className="block text-left hover:text-white">Terms of Service</button>
-          <button onClick={() => onNavigate("about")} className="block text-left hover:text-white">Affiliates</button>
+          <Link to="/entrega" className="block text-left hover:text-white">Privacy Policy</Link>
+          <Link to="/termos" className="block text-left hover:text-white">Terms of Service</Link>
+          <Link to="/sobre" className="block text-left hover:text-white">Affiliates</Link>
         </div>
       </div>
 
       <div className="space-y-3">
         <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-[#d6efe6]">Newsletter</h5>
         <div className="flex w-full max-w-xs overflow-hidden rounded">
-          <input
-            type="email"
-            placeholder="Email address"
-            className="h-10 flex-1 border border-[#1f5f4a] bg-[#124b3a] px-3 text-sm text-white placeholder:text-[#81ab9d] focus:outline-none"
-          />
-          <button className="h-10 bg-[#B7F34B] px-4 text-xs font-extrabold uppercase tracking-wide text-[#113b2d] hover:brightness-95">
-            Join
-          </button>
-        </div>
-        <div className="flex items-center gap-3 pt-1 text-[#b7d7cb]">
-          <button className="flex h-6 w-6 items-center justify-center rounded-full border border-[#2a6b55] text-[10px]">
-            @
-          </button>
+          <input type="email" placeholder="Email address" className="h-10 flex-1 border border-[#1f5f4a] bg-[#124b3a] px-3 text-sm text-white placeholder:text-[#81ab9d] focus:outline-none" />
+          <button className="h-10 bg-[#B7F34B] px-4 text-xs font-extrabold uppercase tracking-wide text-[#113b2d] hover:brightness-95">Join</button>
         </div>
       </div>
     </div>
 
     <div className="border-t border-[#0f5a3f]">
-      <div className="mx-auto max-w-7xl px-8 py-6 text-center text-xs text-[#b7d7cb]">
-        © 2024 VoidX. Engineering Excellence. All rights reserved.
-      </div>
+      <div className="mx-auto max-w-7xl px-8 py-6 text-center text-xs text-[#b7d7cb]">© 2024 VoidX. Engineering Excellence. All rights reserved.</div>
     </div>
   </footer>
 ));
 Footer.displayName = "Footer";
 
+const ScrollRestoration = () => {
+  const location = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  }, [location.pathname]);
+  return null;
+};
+
+const Breadcrumbs = () => {
+  const location = useLocation();
+  const parts = location.pathname.split("/").filter(Boolean);
+  if (parts.length === 0) return null;
+
+  const labelMap: Record<string, string> = {
+    catalogo: "Catálogo",
+    produto: "Produto",
+    carrinho: "Carrinho",
+    checkout: "Checkout",
+    sucesso: "Sucesso",
+    cancelado: "Cancelado",
+    "minha-conta": "Minha conta",
+    pedidos: "Pedidos",
+    login: "Login",
+    cadastro: "Cadastro",
+    favoritos: "Favoritos",
+    promocoes: "Promoções",
+    categoria: "Categoria",
+    busca: "Busca",
+    contato: "Contato",
+    sobre: "Sobre",
+    admin: "Admin",
+    termos: "Termos",
+    seguranca: "Segurança",
+    entrega: "Entrega",
+    reembolso: "Reembolso",
+    pedido: "Pedido",
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-7xl px-4 py-2 text-xs text-on-surface-variant md:px-8">
+      <div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap">
+        <Link to="/" className="hover:text-primary">Home</Link>
+        {parts.map((part, idx) => {
+          const path = `/${parts.slice(0, idx + 1).join("/")}`;
+          const label = labelMap[part] || decodeURIComponent(part);
+          const isLast = idx === parts.length - 1;
+          return (
+            <React.Fragment key={path}>
+              <span>/</span>
+              {isLast ? <span className="text-on-surface">{label}</span> : <Link to={path} className="hover:text-primary">{label}</Link>}
+            </React.Fragment>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+const NotFound = () => (
+  <div className="mx-auto max-w-3xl px-6 py-20 text-center">
+    <p className="text-sm uppercase tracking-[0.2em] text-primary">404</p>
+    <h1 className="mt-3 text-4xl font-extrabold text-on-surface">Página não encontrada</h1>
+    <p className="mt-3 text-on-surface-variant">A rota solicitada não existe.</p>
+    <Link to="/" className="mt-6 inline-flex items-center gap-2 rounded-lg border border-outline-variant px-4 py-2 text-sm hover:border-primary hover:text-primary">
+      Voltar ao início <ArrowRight className="h-4 w-4" />
+    </Link>
+  </div>
+);
+
+const RouteProductLoader = () => {
+  const { slug } = useParams();
+  const { products, selectProductFromRoute } = useApp();
+
+  useEffect(() => {
+    const match = products.find((p) => slugify(p.name) === String(slug || ""));
+    selectProductFromRoute(match || null);
+  }, [slug, products, selectProductFromRoute]);
+
+  return <ProductDetailsView />;
+};
+
+const RouteCategoryLoader = () => {
+  const { slug } = useParams();
+  const { categories, setCategoryFilter } = useApp();
+
+  useEffect(() => {
+    const match = categories.find((c) => c.slug === slug);
+    setCategoryFilter(match?.name || null);
+  }, [slug, categories, setCategoryFilter]);
+
+  return <CatalogView />;
+};
+
+const RouteSearchLoader = () => {
+  const { setSearchQuery } = useApp();
+  const location = useLocation();
+
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get("q") || "";
+    setSearchQuery(q);
+  }, [location.search, setSearchQuery]);
+
+  return <CatalogView />;
+};
+
+const CheckoutSuccessPage = () => (
+  <div className="mx-auto max-w-3xl px-6 py-16 text-center">
+    <h1 className="text-3xl font-extrabold text-on-surface">Pagamento confirmado</h1>
+    <p className="mt-3 text-on-surface-variant">Seu pedido foi confirmado com sucesso.</p>
+    <Link to="/minha-conta/pedidos" className="mt-6 inline-flex rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary">Ver pedidos</Link>
+  </div>
+);
+
+const CheckoutCanceledPage = () => (
+  <div className="mx-auto max-w-3xl px-6 py-16 text-center">
+    <h1 className="text-3xl font-extrabold text-on-surface">Pagamento cancelado</h1>
+    <p className="mt-3 text-on-surface-variant">Seu carrinho foi preservado para tentar novamente.</p>
+    <Link to="/carrinho" className="mt-6 inline-flex rounded-lg border border-outline-variant px-5 py-3 text-sm font-bold hover:border-primary hover:text-primary">Voltar ao carrinho</Link>
+  </div>
+);
+
+const PlaceholderPage = ({ title }: { title: string }) => (
+  <div className="mx-auto max-w-4xl px-6 py-16">
+    <h1 className="text-3xl font-extrabold text-on-surface">{title}</h1>
+    <p className="mt-2 text-on-surface-variant">Página em transição para roteamento completo.</p>
+  </div>
+);
+
 const AppContent: React.FC = () => {
-  const { currentView, currentUser, clearCart, reloadOrders, setView, isProfileOpen, setIsProfileOpen } = useApp();
+  const { currentUser, clearCart, reloadOrders, setView, syncViewFromRoute, selectedProduct, isProfileOpen, setIsProfileOpen } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "info"; text: string } | null>(null);
   const [appReady, setAppReady] = useState(false);
   const handleToastClose = useCallback(() => setToastMessage(null), []);
@@ -193,56 +312,42 @@ const AppContent: React.FC = () => {
             clearCart();
             await reloadOrders();
             setToastMessage({ type: "success", text: "Pedido confirmado com sucesso." });
-            setView("orders-history");
+            navigate("/minha-conta/pedidos");
           } catch (err: any) {
-            setToastMessage({ type: "info", text: err?.message || "Pagamento aprovado, mas a confirmacao do pedido falhou." });
+            setToastMessage({ type: "info", text: err?.message || "Pagamento aprovado, mas a confirmação do pedido falhou." });
           } finally {
             window.history.replaceState({}, document.title, window.location.pathname);
           }
-        } else {
-          setToastMessage({ type: "info", text: "Pagamento aprovado sem session_id na URL." });
         }
       } else if (status === "cancel") {
         setToastMessage({ type: "info", text: "Checkout cancelado. Seus itens continuam no carrinho." });
         window.history.replaceState({}, document.title, window.location.pathname);
       }
     };
-    run();
-  }, [clearCart, reloadOrders, setView]);
+    void run();
+  }, [clearCart, reloadOrders, navigate]);
+
+  useEffect(() => {
+    syncViewFromRoute(pathToView(location.pathname));
+  }, [location.pathname, syncViewFromRoute]);
 
   useEffect(() => {
     const handler = (e: Event) => {
-      const view = (e as CustomEvent).detail;
-      setView(view);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      const detail = (e as CustomEvent<{ view?: string; source?: string }>).detail;
+      const view = detail?.view;
+      if (!view) return;
+      const target = viewToPath(view as any, selectedProduct);
+      if (target !== location.pathname) navigate(target);
     };
-    window.addEventListener("voidnav", handler);
-    return () => window.removeEventListener("voidnav", handler);
-  }, [setView]);
+    window.addEventListener("voidnav", handler as EventListener);
+    return () => window.removeEventListener("voidnav", handler as EventListener);
+  }, [navigate, location.pathname, selectedProduct]);
 
   useEffect(() => {
     if (!toastMessage) return;
     const timer = setTimeout(handleToastClose, 7000);
     return () => clearTimeout(timer);
   }, [toastMessage, handleToastClose]);
-
-  const renderView = useCallback(() => {
-    switch (currentView) {
-      case "home": return <HomeView />;
-      case "catalog": return <CatalogView />;
-      case "cart": return <CartView />;
-      case "details": return <ProductDetailsView />;
-      case "auth": return <AuthView />;
-      case "orders-history": return <OrdersHistoryView />;
-      case "terms": return <TermsView />;
-      case "security-data": return <SecurityDataView />;
-      case "about": return <AboutView />;
-      case "shipping-policy": return <ShippingPolicyView />;
-      case "refund-policy": return <RefundPolicyView />;
-      case "admin": return currentUser?.role === "Administrador" ? <AdminView /> : <AuthView fallbackView="admin" />;
-      default: return <HomeView />;
-    }
-  }, [currentView, currentUser?.role]);
 
   if (!appReady) return <AppBootLoader />;
 
@@ -253,24 +358,51 @@ const AppContent: React.FC = () => {
         <Header />
         <div className="h-16" aria-hidden />
         <ProfileDrawer isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
+        <Breadcrumbs />
         <main className="relative">
+          <ScrollRestoration />
           <Suspense fallback={<ViewSkeleton />}>
-            {renderView()}
+            <Routes>
+              <Route path="/" element={<HomeView />} />
+              <Route path="/catalogo" element={<CatalogView />} />
+              <Route path="/categoria/:slug" element={<RouteCategoryLoader />} />
+              <Route path="/busca" element={<RouteSearchLoader />} />
+              <Route path="/produto/:slug" element={<RouteProductLoader />} />
+              <Route path="/carrinho" element={<CartView />} />
+              <Route path="/checkout" element={<CartView />} />
+              <Route path="/checkout/sucesso" element={<CheckoutSuccessPage />} />
+              <Route path="/checkout/cancelado" element={<CheckoutCanceledPage />} />
+              <Route path="/minha-conta" element={<AuthView />} />
+              <Route path="/minha-conta/pedidos" element={<OrdersHistoryView />} />
+              <Route path="/minha-conta/pedidos/:id" element={<PlaceholderPage title="Detalhes do pedido" />} />
+              <Route path="/pedido/:id" element={<PlaceholderPage title="Detalhes do pedido" />} />
+              <Route path="/login" element={<AuthView />} />
+              <Route path="/cadastro" element={<AuthView />} />
+              <Route path="/favoritos" element={<PlaceholderPage title="Favoritos" />} />
+              <Route path="/promocoes" element={<PlaceholderPage title="Promoções" />} />
+              <Route path="/contato" element={<SupportView />} />
+              <Route path="/sobre" element={<AboutView />} />
+              <Route path="/entrega" element={<ShippingPolicyView />} />
+              <Route path="/reembolso" element={<RefundPolicyView />} />
+              <Route path="/seguranca" element={<SecurityDataView />} />
+              <Route path="/termos" element={<TermsView />} />
+              <Route path="/admin" element={currentUser?.role === "Administrador" ? <AdminView /> : <Navigate to="/login" replace />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
           </Suspense>
         </main>
       </div>
-      <Footer onNavigate={(view) => setView(view as any)} />
+      <Footer />
     </div>
   );
 };
 
 export default function App() {
   return (
-    <AppProvider>
-      <AppContent />
-    </AppProvider>
+    <BrowserRouter>
+      <AppProvider>
+        <AppContent />
+      </AppProvider>
+    </BrowserRouter>
   );
 }
-
-
-
