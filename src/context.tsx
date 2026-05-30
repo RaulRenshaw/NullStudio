@@ -36,8 +36,10 @@ function readCache<T>(key: string, fallback: T): T {
 interface AppContextType {
   currentView: ViewType;
   setView: (view: ViewType) => void;
+  syncViewFromRoute: (view: ViewType) => void;
   selectedProduct: Product | null;
   selectProduct: (product: Product) => void;
+  selectProductFromRoute: (product: Product | null) => void;
 
   cart: CartItem[];
   addToCart: (product: Product, quantity?: number) => void;
@@ -136,7 +138,7 @@ export const formatAddressForDisplay = (addr: StructuredAddress): string => {
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const safeEmail = (value: any) => String(value || "").toLowerCase().trim();
 
-  const [currentView, setView] = useState<ViewType>("home");
+  const [currentView, setViewState] = useState<ViewType>("home");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   // ── Cart: leitura inicial do localStorage ────────────────────────────────
@@ -436,10 +438,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [cart, currentUser]);
 
   // ── Seletores e ações ────────────────────────────────────────────────────
+  const setView = useCallback((view: ViewType) => {
+    setViewState(view);
+    try {
+      window.dispatchEvent(new CustomEvent("voidnav", { detail: { view, source: "context" } }));
+    } catch {}
+  }, []);
+
+  const syncViewFromRoute = useCallback((view: ViewType) => {
+    setViewState(view);
+  }, []);
+
   const selectProduct = useCallback((product: Product) => {
     setSelectedProduct(product);
     setView("details");
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [setView]);
+
+  const selectProductFromRoute = useCallback((product: Product | null) => {
+    setSelectedProduct(product);
   }, []);
 
   const resolveStockLimit = (stock: unknown) => {
@@ -704,7 +721,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentUser(null);
     setCart([]);
     remoteCartHydratedRef.current = null;
-    setView("home");
+    setViewState("home");
   };
 
   // ── Orders ───────────────────────────────────────────────────────────────
@@ -783,7 +800,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider
       value={{
-        currentView, setView, selectedProduct, selectProduct,
+        currentView, setView, syncViewFromRoute, selectedProduct, selectProduct, selectProductFromRoute,
         cart, addToCart, removeFromCart, updateQuantity, clearCart,
         searchQuery, setSearchQuery, categoryFilter, setCategoryFilter,
         priceRange, setPriceRange, manufacturers, toggleManufacturer,
