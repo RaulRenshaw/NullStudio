@@ -2,8 +2,8 @@ import { createClient } from "@supabase/supabase-js";
 import { Product, Category, User, Order } from "../types";
 import { blobToFile, processImage } from "./imageProcessor";
 
-const supabaseUrl = (((import.meta as any).env?.SUPABASE_URL || "") as string).trim();
-const supabaseAnonKey = (((import.meta as any).env?.SUPABASE_ANON_KEY || "") as string).trim();
+const supabaseUrl = (((import.meta as any).env?.VITE_SUPABASE_URL || "") as string).trim();
+const supabaseAnonKey = (((import.meta as any).env?.VITE_SUPABASE_ANON_KEY || "") as string).trim();
 
 export const isSupabaseConfigured = !!(supabaseUrl && supabaseAnonKey && supabaseUrl !== "YOUR_SUPABASE_URL");
 export const supabase = isSupabaseConfigured ? createClient(supabaseUrl, supabaseAnonKey) : null;

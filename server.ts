@@ -63,7 +63,7 @@ function orderEmailHtml(order: any) {
 async function createOrderFromSession(sessionId: string) {
   const stripe = getStripe();
   const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
-  const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  const serviceRole = process.env.VITE_SUPABASE_SERVICE_ROLE_KEY || "";
   if (!stripe) throw new Error("Stripe not configured");
   if (!supabaseUrl || !serviceRole) throw new Error("Supabase server config missing");
 
@@ -210,9 +210,9 @@ async function startServer() {
       if (!Array.isArray(items) || !items.length)
         return res.status(400).json({ error: "Carrinho vazio." });
 
-      const supabaseUrl = process.env.SUPABASE_URL || "";
-      const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || "";
-      const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+      const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
+      const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
+      const supabaseServiceRoleKey = process.env.VITE_SUPABASE_SERVICE_ROLE_KEY || "";
       const mpPayment = getMercadoPagoPayment();
 
       if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey || !mpPayment)
@@ -322,9 +322,9 @@ async function startServer() {
       const { orderId, accessToken } = req.query as Record<string, string>;
       if (!orderId) return res.status(400).json({ error: "orderId obrigatÃ³rio." });
 
-      const supabaseUrl = process.env.SUPABASE_URL || "";
-      const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || "";
-      const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+      const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
+      const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
+      const supabaseServiceRoleKey = process.env.VITE_SUPABASE_SERVICE_ROLE_KEY || "";
       const mpPayment = getMercadoPagoPayment();
 
       if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey || !mpPayment)
@@ -386,9 +386,9 @@ async function startServer() {
       if (!items || !Array.isArray(items) || !items.length) return res.status(400).json({ error: "Carrinho vazio ou invalido." });
       if (!accessToken) return res.status(401).json({ error: "Sessao de autenticacao ausente." });
 
-      const supabaseUrl = process.env.SUPABASE_URL || "";
-      const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || "";
-      const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+      const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
+      const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
+      const supabaseServiceRoleKey = process.env.VITE_SUPABASE_SERVICE_ROLE_KEY || "";
       if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey) return res.status(500).json({ error: "Configuracao Supabase incompleta no servidor." });
 
       const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);

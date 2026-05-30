@@ -49,7 +49,7 @@ export default async function handler(req: any, res: any) {
       if (!userId || !session.id) return res.status(200).json({ ok: true });
 
       const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
-      const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+      const serviceRole = process.env.VITE_SUPABASE_SERVICE_ROLE_KEY || "";
       if (!supabaseUrl || !serviceRole) return res.status(500).send("Supabase server config missing");
 
       const supabase = createClient(supabaseUrl, serviceRole);
