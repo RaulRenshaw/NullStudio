@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../context";
-import { Search, ShoppingCart, User, Settings, X } from "lucide-react";
+import { Search, ShoppingCart, User, Settings, X, Menu } from "lucide-react";
 
 type NavKey = "shop" | "drops" | "support";
 
@@ -25,6 +25,9 @@ export const Header: React.FC = () => {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [headerHidden, setHeaderHidden] = useState(false);
+  const lastScrollYRef = useRef(0);
 
   const items = useMemo(() => {
     const base: Array<{ key: NavKey; label: string; onClick: () => void; active: boolean }> = [
@@ -97,6 +100,24 @@ export const Header: React.FC = () => {
     searchInputRef.current?.focus();
   }, [searchOpen]);
 
+  useEffect(() => {
+    const onScroll = () => {
+      if (mobileMenuOpen) return;
+      const y = window.scrollY;
+      const delta = y - lastScrollYRef.current;
+      if (y < 24) {
+        setHeaderHidden(false);
+      } else if (delta > 6) {
+        setHeaderHidden(true);
+      } else if (delta < -4) {
+        setHeaderHidden(false);
+      }
+      lastScrollYRef.current = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [mobileMenuOpen]);
+
   const normalizedSearch = searchQuery.trim().toLowerCase();
   const productSuggestions = useMemo(() => {
     if (normalizedSearch.length < 2) return [];
@@ -134,18 +155,28 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-50 h-16 overflow-visible border-b border-[#d8ddd7] bg-[#f3f6f2]/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-full w-full max-w-7xl items-stretch justify-between gap-1 overflow-visible px-2 sm:gap-3 sm:px-4 md:px-8">
+    <>
+    <header className={`fixed inset-x-0 top-0 z-50 h-16 overflow-visible border-b border-[#d8ddd7] bg-[#f3f6f2]/95 backdrop-blur-sm transition-transform duration-300 ${headerHidden ? "-translate-y-full" : "translate-y-0"}`}>
+      <div className="mx-auto flex h-full w-full max-w-7xl items-center justify-between gap-1 overflow-visible px-2 sm:gap-3 sm:px-4 md:px-8">
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[#1A5335] transition hover:bg-[#e8efe8] md:hidden"
+          title="Abrir menu"
+          aria-label="Abrir menu"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
         <button
           onClick={() => {
             setView("home");
             setCategoryFilter(null);
             setSearchQuery("");
           }}
-          className="flex shrink-0 items-center text-left"
+          className="flex h-10 shrink-0 items-center text-left"
           id="header-logo"
         >
-          <span className="whitespace-nowrap text-[1.45rem] font-extrabold uppercase leading-none tracking-tight text-[#0f3f2e] sm:text-[2rem] md:text-[2.1rem]">VOIDX</span>
+          <span className="whitespace-nowrap text-[1.35rem] font-extrabold uppercase leading-none tracking-tight text-[#0f3f2e] sm:text-[2rem] md:text-[2.1rem]">VOIDX</span>
         </button>
 
         <nav ref={navRef} className="relative hidden h-full items-stretch gap-4 md:flex" onMouseLeave={() => setHoverKey(null)}>
@@ -181,7 +212,7 @@ export const Header: React.FC = () => {
                 setView("admin");
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
-              className={`rounded-full border px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] transition sm:px-4 sm:py-2 sm:text-sm ${
+              className={`hidden rounded-full border px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] transition sm:inline-flex sm:px-4 sm:py-2 sm:text-sm ${
                 currentView === "admin"
                   ? "border-[#1A5335] bg-[#1A5335] text-white"
                   : "border-[#bfc5be] bg-[#f6f8f4] text-[#1A5335] hover:border-[#1A5335]"
@@ -296,8 +327,17 @@ export const Header: React.FC = () => {
             {cartCount > 0 ? <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#1A5335] text-[10px] font-bold text-white">{cartCount}</span> : null}
           </button>
 
-          <button onClick={() => setIsProfileOpen(true)} className="rounded-full p-1.5 text-[#1f3d33] transition hover:bg-[#e8efe8] sm:p-2.5" title="Perfil">
+          <button
+            onClick={() => setIsProfileOpen(true)}
+            className="flex items-center gap-1.5 rounded-full px-2 py-1.5 text-[#1f3d33] transition hover:bg-[#e8efe8] sm:gap-2 sm:px-3 sm:py-2"
+            title={currentUser ? `Perfil: ${currentUser.name}` : "Perfil"}
+          >
             <User className="h-5 w-5 sm:h-6 sm:w-6" />
+            {currentUser ? (
+              <span className="hidden max-w-[84px] truncate text-[11px] font-bold leading-none text-[#1A5335] min-[390px]:max-w-[110px] sm:inline sm:max-w-[160px] sm:text-xs">
+                {currentUser.name}
+              </span>
+            ) : null}
           </button>
 
           {currentUser?.role === "Administrador" ? (
@@ -308,5 +348,49 @@ export const Header: React.FC = () => {
         </div>
       </div>
     </header>
+    {mobileMenuOpen ? (
+      <div className="fixed inset-0 z-[120] md:hidden">
+        <button className="absolute inset-0 bg-black/45" onClick={() => setMobileMenuOpen(false)} aria-label="Fechar menu" />
+        <aside className="absolute left-0 top-0 h-full w-[82vw] max-w-[320px] border-r border-[#d8ddd7] bg-[#f3f6f2] p-5 shadow-2xl">
+          <div className="mb-5 flex items-center justify-between">
+            <span className="text-lg font-extrabold tracking-tight text-[#0f3f2e]">VOIDX</span>
+            <button className="rounded-full p-2 text-[#1A5335] hover:bg-[#e8efe8]" onClick={() => setMobileMenuOpen(false)} aria-label="Fechar menu">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="space-y-2">
+            {items.map((item) => (
+              <button
+                key={`mobile-${item.key}`}
+                onClick={() => {
+                  item.onClick();
+                  setMobileMenuOpen(false);
+                }}
+                className={`w-full rounded-xl px-4 py-3 text-left text-sm font-bold uppercase tracking-[0.14em] ${
+                  item.active ? "bg-[#1A5335] text-white" : "text-[#1f3d33] hover:bg-[#e8efe8]"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+            {currentUser?.role === "Administrador" ? (
+              <button
+                onClick={() => {
+                  setView("admin");
+                  setMobileMenuOpen(false);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className={`w-full rounded-xl px-4 py-3 text-left text-sm font-bold uppercase tracking-[0.14em] ${
+                  currentView === "admin" ? "bg-[#1A5335] text-white" : "text-[#1f3d33] hover:bg-[#e8efe8]"
+                }`}
+              >
+                ADMIN
+              </button>
+            ) : null}
+          </div>
+        </aside>
+      </div>
+    ) : null}
+    </>
   );
 };

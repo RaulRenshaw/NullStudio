@@ -198,7 +198,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
         </div>
       )}
 
-      <div className="relative z-10 min-h-[78svh] md:min-h-[75svh] max-w-7xl mx-auto px-6 md:px-10 grid md:grid-cols-2 items-center gap-5 md:gap-8 py-5 md:py-0">
+      <div className="relative z-10 min-h-[78svh] md:min-h-[75svh] max-w-7xl mx-auto px-3 sm:px-5 md:px-10 grid md:grid-cols-2 items-center gap-5 md:gap-8 py-5 md:py-0">
         <AnimatePresence mode="wait" custom={direction}>
           <motion.div
             key={`img-${activeSlide.id}-${current}`}
@@ -250,8 +250,8 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             className="order-2 md:order-1 space-y-3 md:space-y-5"
             style={{ color: activeSlide.text_color || "#ffffff" }}
           >
-            <motion.h1 variants={lineVariants} className="text-3xl md:text-6xl font-black leading-[0.95] uppercase tracking-tight">{activeSlide.headline}</motion.h1>
-            {activeSlide.subtext ? <motion.p variants={lineVariants} className="text-xs md:text-sm opacity-90 max-w-md">{activeSlide.subtext}</motion.p> : null}
+            <motion.h1 variants={lineVariants} className="text-[2rem] md:text-6xl font-black leading-[0.95] uppercase tracking-tight break-words">{activeSlide.headline}</motion.h1>
+            {activeSlide.subtext ? <motion.p variants={lineVariants} className="text-sm md:text-sm opacity-90 max-w-md break-words">{activeSlide.subtext}</motion.p> : null}
             {typeof currentPrice === "number" && (
               <div className="space-y-1">
                 {hasPromotion && (
@@ -264,11 +264,11 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
               </div>
             )}
 
-            <motion.div variants={lineVariants} className="flex items-center justify-between md:justify-start gap-2">
+            <motion.div variants={lineVariants} className="flex w-full items-center justify-between md:justify-start gap-2">
               <button
                 type="button"
                 onClick={() => onSecondaryCtaClick?.(activeSlide.product_url || productUrl)}
-                className="order-1 cta-btn cta-btn-secondary h-12 md:h-14 min-w-[150px] md:min-w-[180px] inline-flex items-center justify-center gap-2 px-5 md:px-6 rounded-2xl font-bold text-[11px] md:text-xs uppercase tracking-[0.1em] border"
+                className="order-1 cta-btn cta-btn-secondary h-12 md:h-14 min-w-0 w-[42%] md:w-auto md:min-w-[180px] inline-flex items-center justify-center gap-2 px-2 md:px-6 rounded-2xl font-bold text-[10px] md:text-xs uppercase tracking-[0.08em] border"
                 style={{ backgroundColor: activeSlide.cta_secondary_bg_color || "rgba(255,255,255,0.06)", color: activeSlide.cta_secondary_text_color || "rgba(255,255,255,0.84)", borderColor: "rgba(255,255,255,0.22)" }}
               >
                 {activeSlide.cta_secondary_label || "Learn more"}
@@ -276,7 +276,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
               <button
                 type="button"
                 onClick={() => onCtaClick?.(activeSlide.product_url || productUrl)}
-                className="order-2 cta-btn cta-btn-primary h-14 md:h-14 min-w-[220px] md:min-w-[252px] inline-flex items-center justify-center gap-2 px-7 md:px-8 rounded-2xl font-bold text-xs md:text-sm uppercase tracking-[0.11em]"
+                className="order-2 cta-btn cta-btn-primary h-14 md:h-14 min-w-0 w-[58%] md:w-auto md:min-w-[252px] inline-flex items-center justify-center gap-2 px-3 md:px-8 rounded-2xl font-bold text-[11px] md:text-sm uppercase tracking-[0.1em]"
                 style={{ backgroundColor: activeSlide.cta_bg_color || "#1A5335", color: activeSlide.cta_text_color || "#ffffff" }}
               >
                 {activeSlide.cta_label || "Shop now"}

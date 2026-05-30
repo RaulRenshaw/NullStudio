@@ -1,9 +1,9 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback, memo } from "react";
+﻿import React, { useState, useMemo, useRef, useEffect, useCallback, memo } from "react";
 import { useApp } from "../context";
 import { Star, SlidersHorizontal, ShoppingCart, RotateCcw, X, Grid, List, Tag, ArrowRight } from "lucide-react";
 import { OptimizedImage } from "./OptimizedImage";
 
-// ─── ProductCard isolado com memo — evita re-render de toda a grade ───────────
+// ProductCard isolado com memo: evita re-render de toda a grade.
 interface ProductCardProps {
   product: any;
   viewMode: "grid" | "list";
@@ -132,13 +132,13 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
             <span className="font-bold text-sm sm:text-base text-on-surface leading-none">R${product.price.toFixed(2).replace('.', ',')}</span>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={(e) => { e.stopPropagation(); onSelect(product); }}
+            <button onClick={(e) => { e.stopPropagation(); onAddToCart(product); onToast(`Produto "${product.name}" adicionado ao carrinho.`); }}
               className="px-2.5 sm:px-3 py-2 bg-white/10 border border-white/20 text-white text-xs font-bold font-mono rounded-lg transition-all hover:bg-white/20 flex items-center gap-1">
-              <ArrowRight className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Detalhes</span>
+              <ShoppingCart className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Adicionar</span>
             </button>
-            <button onClick={(e) => { e.stopPropagation(); onAddToCart(product); onToast(`🛒 ${product.name} adicionado ao carrinho!`); }}
+            <button onClick={(e) => { e.stopPropagation(); onSelect(product); }}
               className="px-3 sm:px-4 py-2 bg-white hover:bg-white/90 text-black text-xs font-bold font-mono rounded-lg transition-all flex items-center gap-1.5">
-              <ShoppingCart className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Adicionar</span><span className="sm:hidden">ADD</span>
+              <ArrowRight className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Comprar</span><span className="sm:hidden">BUY</span>
             </button>
           </div>
         </div>
@@ -187,7 +187,7 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
           {/* Badge de desconto */}
           {product.discount && <span className="absolute left-3 top-3 z-10 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full font-mono">{product.discount}</span>}
 
-          {/* Botões prev / next — sempre visíveis no mobile, hover no desktop */}
+          {/* Botoes prev/next: sempre visiveis no mobile, hover no desktop */}
           {allImages.length > 1 && (
             <>
               <button
@@ -201,7 +201,7 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
             </>
           )}
 
-          {/* Dots indicadores — sempre visíveis no mobile, hover no desktop */}
+          {/* Dots indicadores: sempre visiveis no mobile, hover no desktop */}
           {allImages.length > 1 && (
             <div className="absolute bottom-2 left-0 right-0 flex justify-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity z-10">
               {allImages.map((_, i) => (
@@ -210,19 +210,19 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
             </div>
           )}
 
-          {/* Overlay de ações — só desktop */}
+          {/* Overlay de acoes: so desktop */}
           <div className="hidden sm:flex absolute inset-x-0 bottom-0 flex-col gap-1.5 p-2.5 opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-300 z-20 bg-gradient-to-t from-black/80 via-black/40 to-transparent pt-8">
             <button
-              onClick={(e) => { e.stopPropagation(); onAddToCart(product); onCheckout(); onToast(`🛒 ${product.name} adicionado! Redirecionando para checkout...`); }}
+              onClick={(e) => { e.stopPropagation(); onSelect(product); }}
               className="w-full py-2 bg-primary text-on-primary rounded-lg text-[10px] font-black font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95 transition-all shadow-lg"
             >
-              <ShoppingCart className="w-3.5 h-3.5 shrink-0" /> Compre Agora
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" /> Compre Agora
             </button>
             <button
-              onClick={(e) => { e.stopPropagation(); onSelect(product); }}
+              onClick={(e) => { e.stopPropagation(); onAddToCart(product); onToast(`Produto "${product.name}" adicionado ao carrinho.`); }}
               className="w-full py-1.5 bg-white/10 border border-white/20 text-white rounded-lg text-[10px] font-bold font-mono uppercase tracking-widest flex items-center justify-center gap-1 hover:bg-white/20 transition-all"
             >
-              <ArrowRight className="w-3 h-3" /> Ver Detalhes
+              <ShoppingCart className="w-3 h-3" /> Adicionar
             </button>
           </div>
         </div>
@@ -243,7 +243,7 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
           {product.originalPrice && <span className="text-[10px] text-on-surface-variant line-through block leading-none mb-0.5">R${product.originalPrice.toFixed(2).replace('.', ',')}</span>}
           <span className="font-bold text-sm sm:text-base text-on-surface leading-none">R${product.price.toFixed(2).replace('.', ',')}</span>
         </div>
-        <button onClick={(e) => { e.stopPropagation(); onAddToCart(product); onToast(`🛒 ${product.name} adicionado ao carrinho!`); }}
+        <button onClick={(e) => { e.stopPropagation(); onAddToCart(product); onToast(`Produto "${product.name}" adicionado ao carrinho.`); }}
           className="shrink-0 flex items-center gap-1 px-2.5 sm:px-3 py-2 bg-primary text-on-primary rounded-xl cursor-pointer hover:bg-opacity-90 active:scale-95 transition-all text-[10px] sm:text-[11px] font-bold font-mono">
           <ShoppingCart className="w-3.5 h-3.5 shrink-0" /> ADICIONAR
         </button>
@@ -253,7 +253,7 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
 });
 ProductCard.displayName = "ProductCard";
 
-// ─── CatalogView Principal ────────────────────────────────────────────────────
+// CatalogView principal.
 export const CatalogView: React.FC = () => {
   const {
     products, categories, addToCart, selectProduct,
@@ -328,10 +328,10 @@ export const CatalogView: React.FC = () => {
         </div>
       )}
 
-      {/* Cabeçalho */}
+      {/* Cabecalho */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">CATÁLOGO DE HARDWARE</h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">CATALOGO DE HARDWARE</h1>
           <p className="text-sm text-on-surface-variant">
             Exibindo {sortedProducts.length} itens premium {categoryFilter ? `na categoria ${categoryFilter}` : ""}
           </p>
@@ -349,7 +349,7 @@ export const CatalogView: React.FC = () => {
             />
             {searchQuery && <button onClick={() => setSearchQuery("")} className="text-outline hover:text-white"><X className="w-3.5 h-3.5" /></button>}
           </div>
-          {/* Toggle visualização */}
+          {/* Toggle visualizacao */}
           <button onClick={() => setViewMode("grid")} className={`p-2 rounded-lg border transition-all ${viewMode === "grid" ? "bg-primary text-on-primary border-primary" : "bg-surface-container border-outline-variant text-outline hover:text-white"}`} title="Formato em Grade">
             <Grid className="w-4 h-4" />
           </button>
@@ -360,9 +360,9 @@ export const CatalogView: React.FC = () => {
           <select value={sortOption} onChange={e => setSortOption(e.target.value)}
             className="bg-surface-container border border-outline-variant text-[13px] text-on-surface px-3 py-1.5 rounded-lg focus:outline-none focus:border-primary font-mono cursor-pointer">
             <option value="Featured">Blueprints em Destaque</option>
-            <option value="Price_Asc">Preço: Menor para Maior</option>
-            <option value="Price_Desc">Preço: Maior para Menor</option>
-            <option value="Ratings">Melhores Avaliações</option>
+            <option value="Price_Asc">Preco: Menor para Maior</option>
+            <option value="Price_Desc">Preco: Maior para Menor</option>
+            <option value="Ratings">Melhores Avaliacoes</option>
           </select>
         </div>
       </div>
@@ -376,16 +376,16 @@ export const CatalogView: React.FC = () => {
       </div>
 
       {/* Mobile Filter Bar */}
-      <div className="sticky top-[64px] z-30 lg:hidden flex items-center justify-between gap-3 mb-6 bg-surface-container-low/95 backdrop-blur-md p-3 rounded-xl border border-outline-variant/60 shadow-xl">
+      <div className="sticky top-[calc(64px+env(safe-area-inset-top))] z-30 lg:hidden mb-6 flex items-center justify-between gap-3 rounded-xl border border-outline-variant/60 bg-surface-container-low/95 p-3 shadow-xl backdrop-blur-md">
         <button onClick={() => setMobileFiltersOpen(true)} className="flex items-center gap-2 px-4 py-2.5 bg-surface-container-high border border-outline-variant/50 rounded-lg text-xs font-mono font-bold text-white cursor-pointer hover:bg-surface-container-highest transition-colors">
           <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />
           FILTROS {activeFilterCount > 0 && `(${activeFilterCount})`}
         </button>
-        <select value={sortOption} onChange={e => setSortOption(e.target.value)} className="bg-surface-container-high border border-outline-variant text-xs text-on-surface px-3 py-2.5 rounded-lg focus:outline-none focus:border-primary font-mono cursor-pointer">
+        <select value={sortOption} onChange={e => setSortOption(e.target.value)} className="min-w-0 max-w-[56vw] bg-surface-container-high border border-outline-variant text-xs text-on-surface px-3 py-2.5 rounded-lg focus:outline-none focus:border-primary font-mono cursor-pointer">
           <option value="Featured">Destaques</option>
-          <option value="Price_Asc">Menor Preço</option>
-          <option value="Price_Desc">Maior Preço</option>
-          <option value="Ratings">Avaliações</option>
+          <option value="Price_Asc">Menor Preco</option>
+          <option value="Price_Desc">Maior Preco</option>
+          <option value="Ratings">Avaliacoes</option>
         </select>
       </div>
 
@@ -395,7 +395,7 @@ export const CatalogView: React.FC = () => {
           <div onClick={() => setMobileFiltersOpen(false)} className="fixed inset-0 bg-black/85 backdrop-blur-xs" />
           <div className="relative bg-[#1e1e1e] border-t border-outline-variant rounded-t-2xl p-6 space-y-6 max-h-[80vh] overflow-y-auto z-20">
             <div className="flex justify-between items-center border-b border-outline-variant/50 pb-3">
-              <span className="font-mono text-xs font-bold uppercase text-white flex items-center gap-1.5"><SlidersHorizontal className="w-4 h-4 text-primary" /> Filtros Avançados</span>
+              <span className="font-mono text-xs font-bold uppercase text-white flex items-center gap-1.5"><SlidersHorizontal className="w-4 h-4 text-primary" /> Filtros Avancados</span>
               <div className="flex items-center gap-3">
                 {activeFilterCount > 0 && <button onClick={resetFilters} className="text-[10px] font-mono text-error font-bold flex items-center gap-1 hover:underline cursor-pointer"><RotateCcw className="w-3.5 h-3.5" /> Limpar</button>}
                 <button onClick={() => setMobileFiltersOpen(false)} className="p-1 hover:bg-[#2e2e2e] rounded-full text-outline hover:text-white"><X className="w-5 h-5" /></button>
@@ -403,7 +403,7 @@ export const CatalogView: React.FC = () => {
             </div>
             <div className="space-y-3">
               <div className="flex justify-between items-center">
-                <label className="text-xs font-mono text-outline uppercase tracking-wider">PREÇO MÁXIMO</label>
+                <label className="text-xs font-mono text-outline uppercase tracking-wider">PRECO MAXIMO</label>
                 <span className="font-mono text-xs font-bold text-primary">R${priceRange.toFixed(2).replace('.', ',')}</span>
               </div>
               <input type="range" min="50" max="5000" step="50" value={priceRange} onChange={e => setPriceRange(Number(e.target.value))} className="w-full accent-primary bg-background border border-outline-variant rounded-lg h-2 cursor-pointer" />
@@ -429,7 +429,7 @@ export const CatalogView: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
         {/* Filtros Desktop */}
-        <div className="hidden lg:block space-y-6 lg:sticky lg:top-20 lg:self-start">
+        <div className="hidden lg:block space-y-6 lg:sticky lg:top-[calc(64px+1rem)] lg:self-start">
           <div className="bg-surface-container-low border border-outline-variant p-6 rounded-lg space-y-6 lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto">
             <div className="flex items-center justify-between border-b border-outline-variant/50 pb-3">
               <span className="font-mono text-xs font-bold uppercase text-white flex items-center gap-1.5"><SlidersHorizontal className="w-4 h-4 text-primary" /> FILTROS ATIVOS</span>
@@ -450,7 +450,7 @@ export const CatalogView: React.FC = () => {
             </div>
             <div className="space-y-3">
               <div className="flex justify-between items-center">
-                <label className="text-xs font-mono text-outline uppercase tracking-wider">PREÇO MÁXIMO</label>
+                <label className="text-xs font-mono text-outline uppercase tracking-wider">PRECO MAXIMO</label>
                 <span className="font-mono text-xs font-bold text-primary">R${priceRange.toFixed(2).replace('.', ',')}</span>
               </div>
               <input type="range" min="50" max="5000" step="50" value={priceRange} onChange={e => setPriceRange(Number(e.target.value))} className="w-full accent-primary bg-background border border-outline-variant rounded-lg h-2 cursor-pointer" />
@@ -477,7 +477,7 @@ export const CatalogView: React.FC = () => {
               <X className="w-12 h-12 text-outline mx-auto stroke-1" />
               <h2 className="text-xl font-bold">Nenhum hardware encontrado</h2>
               <p className="text-xs sm:text-sm text-on-surface-variant max-w-sm mx-auto">
-                Não localizamos dispositivos com as especificações indicadas. Tente ajustar os filtros.
+                Nao localizamos dispositivos com as especificacoes indicadas. Tente ajustar os filtros.
               </p>
               <button onClick={resetFilters} className="px-5 py-2.5 bg-primary text-on-primary text-xs font-mono font-bold rounded-lg hover:opacity-90 transition-all cursor-pointer">
                 LIMPAR FILTROS
@@ -517,3 +517,4 @@ export const CatalogView: React.FC = () => {
     </div>
   );
 };
+
