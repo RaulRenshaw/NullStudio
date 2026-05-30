@@ -38,8 +38,8 @@ export default async function handler(req: any, res: any) {
     }
     if (!accessToken) return res.status(401).json({ error: "Sessao de autenticacao ausente." });
 
-    const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
-    const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
+    const supabaseUrl = process.env.SUPABASE_URL || "";
+    const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || "";
     const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
     if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey) {
       return res.status(500).json({ error: "Configuracao Supabase incompleta no servidor." });
