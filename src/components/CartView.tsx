@@ -1,7 +1,7 @@
 ﻿import React, { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ArrowLeft, Loader2, Minus, Plus, ShieldCheck, Trash2, X } from "lucide-react";
 import { useApp, parseAddress } from "../context";
-import { supabase } from "../lib/supabase";
+import { getAccessTokenWithRetry, supabase } from "../lib/supabase";
 
 type PaymentMethod = "pix" | "stripe";
 
@@ -46,14 +46,7 @@ export const CartView: React.FC = () => {
   }, [currentUser]);
 
   async function getValidSession(maxWaitMs = 4000): Promise<string | null> {
-    if (!supabase) return null;
-    const start = Date.now();
-    while (Date.now() - start < maxWaitMs) {
-      const { data } = await supabase.auth.getSession();
-      if (data?.session?.access_token) return data.session.access_token;
-      await new Promise((resolve) => setTimeout(resolve, 300));
-    }
-    return null;
+    return getAccessTokenWithRetry(maxWaitMs);
   }
 
   useEffect(() => {

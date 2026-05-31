@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { ViewType, Product, CartItem, User, Category, Order } from "./types";
-import { isSupabaseConfigured, supabase, supabaseDb, DBUser } from "./lib/supabase";
+import { getAccessTokenWithRetry, isSupabaseConfigured, supabase, supabaseDb, DBUser } from "./lib/supabase";
 
 // ─── Utilitário de hash de senha (SHA-256 via Web Crypto API) ────────────────
 async function hashPassword(plain: string): Promise<string> {
@@ -277,6 +277,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const pullDataFromSupabase = async () => {
       try {
+        // Attempt to recover persisted session on hard reload before first data pull.
+        await getAccessTokenWithRetry(2500);
+
         // 1. Busca dados públicos (produtos, categorias)
         const [dbCategories, dbProducts, dbUsers] = await Promise.all([
           supabaseDb.fetchCategories(),

@@ -8,6 +8,26 @@ const supabaseAnonKey = (((import.meta as any).env?.VITE_SUPABASE_ANON_KEY || ""
 export const isSupabaseConfigured = !!(supabaseUrl && supabaseAnonKey && supabaseUrl !== "YOUR_SUPABASE_URL");
 export const supabase = isSupabaseConfigured ? createClient(supabaseUrl, supabaseAnonKey) : null;
 
+export async function getAccessTokenWithRetry(maxWaitMs = 4000): Promise<string | null> {
+  if (!supabase) return null;
+  const start = Date.now();
+  while (Date.now() - start < maxWaitMs) {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (token) return token;
+
+    try {
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      const refreshedToken = refreshed?.session?.access_token;
+      if (refreshedToken) return refreshedToken;
+    } catch {
+      // keep retrying until timeout
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  return null;
+}
+
 export interface DBUser extends User {
   password?: string;
 }
