@@ -5,6 +5,40 @@ function asText(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
+async function createPixPaymentViaHttp(params: {
+  accessToken: string;
+  idempotencyKey: string;
+  body: Record<string, any>;
+}) {
+  const response = await fetch("https://api.mercadopago.com/v1/payments", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${params.accessToken}`,
+      "Content-Type": "application/json",
+      "X-Idempotency-Key": params.idempotencyKey,
+    },
+    body: JSON.stringify(params.body),
+  });
+
+  const payload = await response.json().catch(() => ({} as any));
+  if (!response.ok) {
+    const causeList = Array.isArray(payload?.cause)
+      ? payload.cause
+          .map((c: any) => String(c?.description || c?.code || "").trim())
+          .filter(Boolean)
+          .join(" | ")
+      : "";
+    const msgBase = String(payload?.message || payload?.error || `HTTP ${response.status}`);
+    const message = causeList ? `${msgBase} (${causeList})` : msgBase;
+    const err: any = new Error(message);
+    err.status = response.status;
+    err.payload = payload;
+    throw err;
+  }
+
+  return payload;
+}
+
 export default async function handler(req: any, res: any) {
   res.setHeader("Access-Control-Allow-Methods", "POST,OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
@@ -210,23 +244,38 @@ export default async function handler(req: any, res: any) {
       .toISOString()
       .replace("Z", "-03:00");
 
-    const payment: any = await paymentClient.create({
-      body: {
-        transaction_amount: Number(grandTotal.toFixed(2)),
-        payment_method_id: "pix",
-        description: `Pedido VoidShop`,
-        payer: {
-          email: userEmail,
-        },
-        date_of_expiration: expirationDate,
-        metadata: {
-          user_id: userId,
-        },
+    const basePaymentBody: any = {
+      transaction_amount: Number(grandTotal.toFixed(2)),
+      payment_method_id: "pix",
+      description: `Pedido VoidShop`,
+      payer: {
+        email: userEmail,
       },
-      requestOptions: {
+      date_of_expiration: expirationDate,
+      metadata: {
+        user_id: userId,
+      },
+    };
+
+    let payment: any;
+    try {
+      payment = await createPixPaymentViaHttp({
+        accessToken: mpAccessToken,
         idempotencyKey,
-      },
-    });
+        body: basePaymentBody,
+      });
+    } catch (createErr: any) {
+      const msg = String(createErr?.message || createErr || "");
+      if (!msg.toLowerCase().includes("communication_error")) throw createErr;
+
+      const fallbackBody = { ...basePaymentBody };
+      delete fallbackBody.date_of_expiration;
+      payment = await createPixPaymentViaHttp({
+        accessToken: mpAccessToken,
+        idempotencyKey: `${idempotencyKey}-retry`,
+        body: fallbackBody,
+      });
+    }
 
     const pixData = payment?.point_of_interaction?.transaction_data;
     if (!pixData?.qr_code || !pixData?.qr_code_base64) {

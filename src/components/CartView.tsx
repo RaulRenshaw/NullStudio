@@ -8,6 +8,7 @@ type PaymentMethod = "stripe" | "pix";
 
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ localStorage helpers para intenÃƒÂ§ÃƒÂ£o de checkout Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 const CHECKOUT_INTENT_KEY = "voidshop_checkout_intent";
+const PIX_PENDING_KEY = "voidshop_pix_pending";
 
 export interface CheckoutIntent {
   redirectAfterLogin: string;
@@ -39,6 +40,14 @@ export function clearCheckoutIntent() {
   } catch {}
 }
 
+type PersistedPixState = {
+  orderId: string;
+  brCode: string;
+  brCodeBase64: string;
+  expiresAt: string;
+  lifecycle: "pending" | "paid" | "cancelled" | "idle";
+};
+
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ CartView Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 export const CartView: React.FC = () => {
   const {
@@ -68,7 +77,7 @@ export const CartView: React.FC = () => {
     expiresAt: string;
   } | null>(null);
   const [pixLifecycle, setPixLifecycle] = useState<"idle" | "pending" | "paid" | "cancelled">("idle");
-  const [pixPolling, setPixPolling] = useState(false);
+  const [pixPolling] = useState(false);
   const [pixCopied, setPixCopied] = useState(false);
   const [pixStatusMessage, setPixStatusMessage] = useState<string | null>(null);
 
@@ -121,6 +130,50 @@ export const CartView: React.FC = () => {
         parsed.numero
     );
   }, [currentUser]);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(PIX_PENDING_KEY);
+      if (!raw) return;
+      const persisted = JSON.parse(raw) as PersistedPixState;
+      if (!persisted?.orderId || persisted.lifecycle !== "pending") return;
+
+      if (persisted.expiresAt) {
+        const expiresAtMs = new Date(persisted.expiresAt).getTime();
+        if (Number.isFinite(expiresAtMs) && Date.now() >= expiresAtMs) {
+          sessionStorage.removeItem(PIX_PENDING_KEY);
+          return;
+        }
+      }
+
+      setPixData({
+        orderId: persisted.orderId,
+        brCode: persisted.brCode || "",
+        brCodeBase64: persisted.brCodeBase64 || "",
+        expiresAt: persisted.expiresAt || "",
+      });
+      setPixLifecycle("pending");
+      setPaymentMethod("pix");
+      setPixStatusMessage("Você tem um PIX pendente. Clique em \"Continuar com PIX\".");
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (pixLifecycle === "pending" && pixData?.orderId) {
+        const payload: PersistedPixState = {
+          orderId: pixData.orderId,
+          brCode: pixData.brCode || "",
+          brCodeBase64: pixData.brCodeBase64 || "",
+          expiresAt: pixData.expiresAt || "",
+          lifecycle: "pending",
+        };
+        sessionStorage.setItem(PIX_PENDING_KEY, JSON.stringify(payload));
+      } else {
+        sessionStorage.removeItem(PIX_PENDING_KEY);
+      }
+    } catch {}
+  }, [pixData, pixLifecycle]);
 
   // Sem verificação automática de PIX ao entrar no carrinho.
   // O fluxo de criar/recuperar PIX ocorre apenas ao clicar no botão de checkout.
@@ -438,69 +491,7 @@ export const CartView: React.FC = () => {
     }
   };
 
-  // Ã¢â€â‚¬Ã¢â€â‚¬ PIX polling Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
-  useEffect(() => {
-    if (!pixData?.orderId || pixLifecycle !== "pending" || pixPolling) return;
-    let canceled = false;
-    setPixPolling(true);
-
-    const poll = async () => {
-      try {
-        if (pixData.expiresAt) {
-          const expiresAtMs = new Date(pixData.expiresAt).getTime();
-          if (Number.isFinite(expiresAtMs) && Date.now() >= expiresAtMs) {
-            setPixStatusMessage("CobranÃƒÂ§a PIX expirada.");
-            setPixLifecycle("cancelled");
-            setPixData(null);
-            setPixModalOpen(false);
-            setPixPolling(false);
-            return;
-          }
-        }
-        const accessToken = await getValidSession();
-        if (!accessToken || canceled) return;
-        const response = await fetch("/api/check-pix-charge", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify({ orderId: pixData.orderId }),
-        });
-        const data = await response.json().catch(() => ({}));
-        if (canceled) return;
-        const status = String(data?.status || "").toUpperCase();
-        if (status === "PAID") {
-          setPixStatusMessage("Pagamento confirmado. Finalizando pedido...");
-          setPixLifecycle("paid");
-          setPixModalOpen(false);
-          setPixData(null);
-          clearCart();
-          await reloadOrders();
-          setView("orders-history");
-          setPixPolling(false);
-          return;
-        }
-        if (status === "CANCELLED" || status === "REFUNDED") {
-          setPixStatusMessage("CobranÃƒÂ§a PIX cancelada/expirada.");
-          setPixLifecycle("cancelled");
-          setPixData(null);
-          setPixModalOpen(false);
-          setPixPolling(false);
-          return;
-        }
-      } catch {
-        if (!canceled) setPixStatusMessage("Falha ao verificar status do PIX. Tentando novamente...");
-      }
-      if (!canceled) setTimeout(poll, 3000);
-    };
-
-    void poll();
-    return () => {
-      canceled = true;
-      setPixPolling(false);
-    };
-  }, [pixData, pixLifecycle, pixPolling, clearCart, reloadOrders, setView]);
+  // Sem polling no frontend: o status do PIX é concluído pelo webhook no backend.
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Render Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
   return (
@@ -885,6 +876,7 @@ export const CartView: React.FC = () => {
     </div>
   );
 };
+
 
 
 

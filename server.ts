@@ -387,10 +387,12 @@ async function startServer() {
         // Retry único para falhas transitórias de comunicação do MP.
         if (msg.toLowerCase().includes("communication_error")) {
           try {
+            const fallbackBody = { ...basePaymentBody };
+            delete (fallbackBody as any).date_of_expiration;
             paymentResult = await createPixPaymentViaHttp({
               accessToken: mpAccessToken,
               idempotencyKey: `${idempotencyKey}-retry`,
-              body: basePaymentBody,
+              body: fallbackBody,
             });
           } catch (retryErr: any) {
             const retryMsg = String(retryErr?.message || retryErr);
