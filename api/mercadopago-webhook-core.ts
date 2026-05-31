@@ -17,6 +17,14 @@ function asText(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function firstNonEmpty(...values: unknown[]): string {
+  for (const value of values) {
+    const text = asText(value);
+    if (text) return text;
+  }
+  return "";
+}
+
 export async function handleMercadoPagoWebhook(input: HandlerInput): Promise<HandlerResult> {
   if (input.method !== "POST") return { status: 405, body: { error: "Method Not Allowed" } };
 
@@ -28,9 +36,21 @@ export async function handleMercadoPagoWebhook(input: HandlerInput): Promise<Han
     return { status: 400, body: { error: "Payload JSON invalido." } };
   }
 
-  const action = asText(payload?.action);
-  const paymentId = payload?.data?.id ? String(payload.data.id) : "";
-  if (action !== "payment.updated" || !paymentId) {
+  const action = asText(payload?.action).toLowerCase();
+  const topic = asText(payload?.type || payload?.topic).toLowerCase();
+  const paymentId = firstNonEmpty(
+    payload?.data?.id,
+    payload?.id,
+    input?.query?.["data.id"],
+    input?.query?.id
+  );
+
+  const looksLikePaymentEvent =
+    topic === "payment" ||
+    action === "payment.created" ||
+    action === "payment.updated";
+
+  if (!looksLikePaymentEvent || !paymentId) {
     return { status: 200, body: { ok: true, ignored: true } };
   }
 

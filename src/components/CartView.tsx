@@ -77,7 +77,7 @@ export const CartView: React.FC = () => {
     expiresAt: string;
   } | null>(null);
   const [pixLifecycle, setPixLifecycle] = useState<"idle" | "pending" | "paid" | "cancelled">("idle");
-  const [pixPolling] = useState(false);
+  const [pixPolling, setPixPolling] = useState(false);
   const [pixCopied, setPixCopied] = useState(false);
   const [pixStatusMessage, setPixStatusMessage] = useState<string | null>(null);
 
@@ -491,7 +491,79 @@ export const CartView: React.FC = () => {
     }
   };
 
-  // Sem polling no frontend: o status do PIX é concluído pelo webhook no backend.
+  // Checagem controlada: 1 request a cada 2s somente com modal PIX aberto.
+  // Evita loop explosivo e permite refletir no frontend quando o webhook concluir o pedido.
+  const pixPollAttemptsRef = useRef(0);
+  useEffect(() => {
+    if (!pixModalOpen || !pixData?.orderId || pixLifecycle !== "pending") return;
+    let canceled = false;
+    let intervalId: any = null;
+
+    const tick = async () => {
+      if (canceled) return;
+      if (pixPollAttemptsRef.current >= 120) {
+        // Para após ~4min (120 * 2s) para evitar tráfego contínuo.
+        setPixPolling(false);
+        return;
+      }
+      pixPollAttemptsRef.current += 1;
+
+      try {
+        const accessToken = await getValidSession();
+        if (!accessToken || canceled) return;
+
+        setPixPolling(true);
+        const response = await fetch("/api/check-pix-charge", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ orderId: pixData.orderId }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (canceled) return;
+
+        const status = String(data?.status || "").toUpperCase();
+        if (status === "PAID") {
+          setPixStatusMessage("Pagamento confirmado. Finalizando pedido...");
+          setPixLifecycle("paid");
+          setPixModalOpen(false);
+          setPixData(null);
+          clearCart();
+          await reloadOrders();
+          setView("orders-history");
+          setPixPolling(false);
+          if (intervalId) clearInterval(intervalId);
+          return;
+        }
+        if (status === "CANCELLED" || status === "REFUNDED") {
+          setPixStatusMessage("Cobrança PIX cancelada/expirada.");
+          setPixLifecycle("cancelled");
+          setPixData(null);
+          setPixModalOpen(false);
+          setPixPolling(false);
+          if (intervalId) clearInterval(intervalId);
+        }
+      } catch {
+        if (!canceled) setPixStatusMessage("Falha ao verificar status do PIX.");
+      } finally {
+        if (!canceled) setPixPolling(false);
+      }
+    };
+
+    pixPollAttemptsRef.current = 0;
+    void tick();
+    intervalId = setInterval(() => {
+      void tick();
+    }, 2000);
+
+    return () => {
+      canceled = true;
+      if (intervalId) clearInterval(intervalId);
+      setPixPolling(false);
+    };
+  }, [pixModalOpen, pixData?.orderId, pixLifecycle, clearCart, reloadOrders, setView]);
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Render Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
   return (
