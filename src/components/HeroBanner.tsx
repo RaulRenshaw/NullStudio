@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { HeroSlide } from "../types";
 
 interface HeroBannerProps {
@@ -126,44 +126,47 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     ? "translate3d(0,0,0)"
     : `translate3d(${parallax.x}px, ${parallax.y}px, 0) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`;
   const heroImage = activeSlide.product_image_url || activeSlide.product_images?.find(Boolean) || null;
+  const easeOut = [0, 0, 0.2, 1] as const;
+  const easeIn = [0.4, 0, 1, 1] as const;
+  const easeExpo = [0.77, 0, 0.18, 1] as const;
 
-  const contentVariants = {
+  const contentVariants: Variants = {
     enter: (dir: number) => ({ x: shouldReduceMotion ? 0 : dir * 60, opacity: 0, scale: shouldReduceMotion ? 1 : 0.97 }),
     center: {
       x: 0,
       opacity: 1,
       scale: 1,
-      transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.65, ease: [0, 0, 0.2, 1], when: "beforeChildren", staggerChildren: 0.07, delayChildren: 0.08 },
+      transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.65, ease: easeOut, when: "beforeChildren", staggerChildren: 0.07, delayChildren: 0.08 },
     },
     exit: (dir: number) => ({
       x: shouldReduceMotion ? 0 : dir * -60,
       opacity: 0,
       scale: shouldReduceMotion ? 1 : 0.96,
-      transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.45, ease: [0.4, 0, 1, 1] },
+      transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.45, ease: easeIn },
     }),
   };
 
-  const imageVariants = {
+  const imageVariants: Variants = {
     enter: (dir: number) => ({ x: shouldReduceMotion ? 0 : dir * 80, scale: shouldReduceMotion ? 1 : 1.08, rotate: shouldReduceMotion ? 0 : dir * -3, opacity: 0 }),
     center: {
       x: 0,
       scale: 1,
       rotate: 0,
       opacity: 1,
-      transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.85, ease: [0.77, 0, 0.18, 1] },
+      transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.85, ease: easeExpo },
     },
     exit: (dir: number) => ({
       x: shouldReduceMotion ? 0 : dir * -80,
       scale: shouldReduceMotion ? 1 : 0.88,
       rotate: shouldReduceMotion ? 0 : dir * 4,
       opacity: 0,
-      transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.5, ease: [0.4, 0, 1, 1] },
+      transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.5, ease: easeIn },
     }),
   };
 
-  const lineVariants = {
+  const lineVariants: Variants = {
     enter: { opacity: 0, y: shouldReduceMotion ? 0 : 14 },
-    center: { opacity: 1, y: 0, transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.5, ease: [0, 0, 0.2, 1] } },
+    center: { opacity: 1, y: 0, transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.5, ease: easeOut } },
     exit: { opacity: 0, y: shouldReduceMotion ? 0 : -8 },
   };
 
@@ -177,7 +180,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
           : { backgroundColor: activeSlide.bg_value || "#11161b" }}
         initial={{ clipPath: "polygon(110% 0, 110% 0, 110% 100%, 110% 100%)" }}
         animate={{ clipPath: "polygon(-10% 0, 100% 0, 120% 100%, 10% 100%)" }}
-        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.85, ease: [0.77, 0, 0.18, 1] }}
+        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.85, ease: easeExpo }}
         aria-hidden
       />
       <div className={overlayClass} />

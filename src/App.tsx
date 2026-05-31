@@ -7,7 +7,7 @@ import { AppProvider, useApp } from "./context";
 import { Header } from "./components/Header";
 import { ProfileDrawer } from "./components/ProfileDrawer";
 import { CheckCircle2, AlertCircle, ArrowRight } from "lucide-react";
-import { supabase } from "./lib/supabase";
+import { getAccessTokenWithRetry } from "./lib/supabase";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { pathToView, slugify, viewToPath } from "./lib/routes";
 
@@ -300,8 +300,7 @@ const AppContent: React.FC = () => {
         setToastMessage({ type: "info", text: "Pagamento aprovado. Confirmando pedido..." });
         if (sessionId) {
           try {
-            const { data } = supabase ? await supabase.auth.getSession() : { data: { session: null as any } };
-            const accessToken = data?.session?.access_token || null;
+            const accessToken = await getAccessTokenWithRetry(4000);
             const response = await fetch("/api/confirm-checkout-session", {
               method: "POST",
               headers: { "Content-Type": "application/json" },

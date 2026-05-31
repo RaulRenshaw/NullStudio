@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useApp } from "../context";
 import { Product, Category } from "../types";
 import { Plus, Edit2, Trash2, ArrowLeft, Settings, Database, FolderPlus, Package, CheckCircle2, AlertTriangle, PlusCircle, Trash, Upload, ShoppingBag, Sparkles, Save, Mail } from "lucide-react";
-import { supabase, supabaseDb, isSupabaseConfigured } from "../lib/supabase";
+import { getAccessTokenWithRetry, supabaseDb, isSupabaseConfigured } from "../lib/supabase";
 import { HeroEditor } from "./admin/HeroEditor";
 import { HomeContentEditor } from "./admin/HomeContentEditor";
 
@@ -33,8 +33,7 @@ export const AdminView: React.FC = () => {
   // Load support email on mount
   React.useEffect(() => {
     (async () => {
-      const { data } = supabase ? await supabase.auth.getSession() : { data: { session: null as any } };
-      const accessToken = data?.session?.access_token;
+      const accessToken = await getAccessTokenWithRetry(3000);
       fetch("/api/send-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "get-support-email", accessToken }) })
         .then(r => r.json()).then(d => { if (d.supportEmail) { setSupportEmail(d.supportEmail); setSupportEmailInput(d.supportEmail); } }).catch(() => {});
     })();
@@ -44,8 +43,7 @@ export const AdminView: React.FC = () => {
     if (!supportEmailInput.trim() || !supportEmailInput.includes("@")) { setSettingsMsg({ type: "error", text: "Insira um email valido." }); return; }
     setLoadingEmail(true); setSettingsMsg(null);
     try {
-      const { data: sessionData } = supabase ? await supabase.auth.getSession() : { data: { session: null as any } };
-      const accessToken = sessionData?.session?.access_token;
+      const accessToken = await getAccessTokenWithRetry(4000);
       const res = await fetch("/api/send-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "set-support-email", email: supportEmailInput.trim(), accessToken }) });
       const responseData = await res.json();
       if (!res.ok) throw new Error(responseData.error || "Falha.");
@@ -974,14 +972,15 @@ export const AdminView: React.FC = () => {
                   </thead>
                   <tbody className="divide-y divide-outline-variant/40">
                     {orders.map((order) => {
+                      const orderDb = order as any;
                       const linkedUser = users.find((u) =>
                         (order.userId && u.id === order.userId) ||
-                        (order.user_id && u.id === order.user_id) ||
+                        (orderDb.user_id && u.id === orderDb.user_id) ||
                         (order.userEmail && u.email.toLowerCase() === order.userEmail.toLowerCase()) ||
-                        (order.user_email && u.email.toLowerCase() === order.user_email.toLowerCase())
+                        (orderDb.user_email && u.email.toLowerCase() === orderDb.user_email.toLowerCase())
                       );
                       const customerName = order.customerName || linkedUser?.name || "Nao informado";
-                      const customerEmail = order.customerEmail || order.userEmail || order.user_email || linkedUser?.email || "Nao informado";
+                      const customerEmail = order.customerEmail || order.userEmail || orderDb.user_email || linkedUser?.email || "Nao informado";
                       const customerPhone = order.customerPhone || linkedUser?.phone || "Nao informado";
                       const customerAddress = order.customerAddress || linkedUser?.address || "Nao informado";
                       const isExpanded = expandedOrderId === order.id;
