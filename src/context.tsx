@@ -327,14 +327,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // FIX: onAuthStateChange como fonte única de verdade para auth
     // Remove a lógica duplicada que causava race condition com pullDataFromSupabase
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") {
-        if (session?.user) {
-          const dbU = await supabaseDb.fetchUsers();
-          await handleSupabaseAuthUser(session.user, dbU || users);
-        }
-      } else if (event === "SIGNED_OUT") {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") {
         setCurrentUser(null);
+        return;
+      }
+
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") {
+        if (!session?.user) return;
+
+        setTimeout(() => {
+          void (async () => {
+            const dbU = await supabaseDb.fetchUsers();
+            await handleSupabaseAuthUser(session.user, dbU || []);
+          })();
+        }, 0);
       }
     });
 
@@ -841,5 +848,4 @@ export const useApp = () => {
   if (!context) throw new Error("useApp must be used within an AppProvider");
   return context;
 };
-
 
