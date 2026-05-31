@@ -323,7 +323,6 @@ export function useHomeConfig() {
         ...config,
         ...partial,
         id: HOME_CONFIG_ID,
-        updated_at: new Date().toISOString(),
       });
 
       setConfig(nextPayload);
@@ -340,7 +339,6 @@ export function useHomeConfig() {
           product_gallery: nextPayload.product_gallery,
           category_cards: nextPayload.category_cards,
           editorial_sections: nextPayload.editorial_sections,
-          updated_at: nextPayload.updated_at,
         },
         { onConflict: "id" }
       );

@@ -41,6 +41,12 @@ export const HeroEditor: React.FC = () => {
   const [msg, setMsg] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<number[]>([0]);
   const [slides, setSlides] = useState<SlideDraft[]>(Array.from({ length: MAX_ITEMS }, (_, index) => createEmptySlide(index)));
+  const updatedAtLabel = useMemo(() => {
+    if (!config.updated_at) return "Nunca";
+    const parsed = new Date(config.updated_at);
+    if (Number.isNaN(parsed.getTime())) return "Inválido";
+    return parsed.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  }, [config.updated_at]);
 
   useEffect(() => {
     const source = (config.hero_items || []).slice(0, MAX_ITEMS);
@@ -300,7 +306,10 @@ export const HeroEditor: React.FC = () => {
             <CheckCircle2 className="w-4 h-4" />
             {saving ? "Salvando..." : "Salvar carousel"}
           </button>
-          <span className="text-xs font-mono text-primary">{msg || errorMessage || ""}</span>
+          <div className="text-right">
+            <span className="text-xs font-mono text-primary block">{msg || errorMessage || ""}</span>
+            <span className="text-[10px] font-mono text-outline block mt-1">Última atualização: {updatedAtLabel} (America/Sao_Paulo)</span>
+          </div>
         </div>
       </div>
 

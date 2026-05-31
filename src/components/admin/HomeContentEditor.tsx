@@ -14,6 +14,12 @@ export const HomeContentEditor: React.FC<HomeContentEditorProps> = ({ products }
   const [localConfig, setLocalConfig] = useState(config);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const updatedAtLabel = useMemo(() => {
+    if (!config.updated_at) return "Nunca";
+    const parsed = new Date(config.updated_at);
+    if (Number.isNaN(parsed.getTime())) return "Inválido";
+    return parsed.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  }, [config.updated_at]);
 
   useEffect(() => {
     setLocalConfig(config);
@@ -78,6 +84,7 @@ export const HomeContentEditor: React.FC<HomeContentEditorProps> = ({ products }
           </div>
         ) : null}
         {errorMessage ? <p className="mt-2 text-xs text-error">{errorMessage}</p> : null}
+        <p className="mt-2 text-[10px] font-mono text-outline">Última atualização: {updatedAtLabel} (America/Sao_Paulo)</p>
       </div>
 
       <section className="rounded-xl border border-outline-variant bg-surface-container p-5 space-y-4">

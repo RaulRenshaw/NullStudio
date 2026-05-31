@@ -163,7 +163,6 @@ export function useHeroConfig() {
       ...lead,
       hero_items: safeItems,
       id: HERO_CONFIG_ID,
-      updated_at: new Date().toISOString(),
     };
     const updated = await supabase.from("hero_config").update(nextPayload).eq("id", HERO_CONFIG_ID);
     if (updated.error) {

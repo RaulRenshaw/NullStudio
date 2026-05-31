@@ -6,7 +6,7 @@ interface Segment {
   type: "eyebrow" | "dot" | "main" | "brand";
 }
 
-const SEGMENTS: Segment[] = [
+const DEFAULT_SEGMENTS: Segment[] = [
   { text: "Entrega nacional", type: "eyebrow" },
   { text: "•", type: "dot" },
   { text: "Checkout seguro", type: "eyebrow" },
@@ -14,6 +14,12 @@ const SEGMENTS: Segment[] = [
   { text: "Garantia oficial", type: "main" },
   { text: "VOID", type: "brand" },
 ];
+
+interface TruckTextRevealProps {
+  subtitle?: string;
+  eyebrow?: string;
+  text?: string;
+}
 
 const DURATION = 4800;
 const PAUSE = 3100;
@@ -41,8 +47,32 @@ function lerp(a: number, b: number, t: number) {
   return a + (b - a) * t;
 }
 
-export const TruckTextReveal: React.FC = () => {
+export const TruckTextReveal: React.FC<TruckTextRevealProps> = ({ subtitle, eyebrow, text }) => {
   const shouldReduceMotion = useReducedMotion();
+  const segments: Segment[] = React.useMemo(() => {
+    if (!subtitle && !text) return DEFAULT_SEGMENTS;
+
+    const subtitleParts = String(subtitle || "")
+      .split("·")
+      .map((part) => part.trim())
+      .filter(Boolean);
+
+    const base: Segment[] = [];
+    subtitleParts.forEach((part, index) => {
+      base.push({ text: part, type: "eyebrow" });
+      if (index < subtitleParts.length - 1) base.push({ text: "•", type: "dot" });
+    });
+
+    if (text?.trim()) {
+      const words = text.trim().split(/\s+/);
+      const brand = words.pop() || "";
+      const main = words.join(" ");
+      if (main) base.push({ text: main, type: "main" });
+      if (brand) base.push({ text: brand, type: "brand" });
+    }
+
+    return base.length ? base : DEFAULT_SEGMENTS;
+  }, [subtitle, text]);
 
   const sceneRef = useRef<HTMLDivElement>(null);
   const truckRef = useRef<HTMLDivElement>(null);
@@ -218,7 +248,7 @@ export const TruckTextReveal: React.FC = () => {
     <section
       ref={sceneRef}
       className="relative overflow-hidden border-b border-[#14211b] bg-[#050706]"
-      aria-label={SEGMENTS.map((s) => s.text).join(" ")}
+      aria-label={[eyebrow, ...segments.map((s) => s.text)].filter(Boolean).join(" ")}
     >
       {/* Radial glow */}
       <div className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(circle_at_14%_50%,rgba(34,197,94,0.06),transparent_30%)]" />
@@ -227,8 +257,12 @@ export const TruckTextReveal: React.FC = () => {
 
       {/* Text row */}
       <div className="relative z-10 flex min-h-[80px] md:min-h-[88px] items-center justify-center px-2 sm:px-4 md:px-5 py-4 md:py-5">
-        <div className="flex max-w-full items-center justify-center flex-nowrap gap-0 leading-none overflow-hidden">
-          {SEGMENTS.map((seg, i) => {
+        <div className="flex max-w-full flex-col items-center justify-center gap-2 overflow-hidden">
+          {eyebrow ? (
+            <p className="text-[10px] font-mono uppercase tracking-[0.16em] text-white/42">{eyebrow}</p>
+          ) : null}
+          <div className="flex max-w-full items-center justify-center flex-nowrap gap-0 leading-none overflow-hidden">
+          {segments.map((seg, i) => {
             const baseClass =
               seg.type === "eyebrow"
                 ? "font-mono text-[8px] md:text-[11px] uppercase tracking-[0.08em] md:tracking-[0.2em] text-white/38"
@@ -267,6 +301,7 @@ export const TruckTextReveal: React.FC = () => {
               </div>
             );
           })}
+          </div>
         </div>
       </div>
 
