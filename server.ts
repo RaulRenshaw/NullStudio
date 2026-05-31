@@ -32,6 +32,40 @@ function getMercadoPagoPayment() {
   return mercadoPagoPaymentClient;
 }
 
+async function createPixPaymentViaHttp(params: {
+  accessToken: string;
+  idempotencyKey: string;
+  body: Record<string, any>;
+}) {
+  const response = await fetch("https://api.mercadopago.com/v1/payments", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${params.accessToken}`,
+      "Content-Type": "application/json",
+      "X-Idempotency-Key": params.idempotencyKey,
+    },
+    body: JSON.stringify(params.body),
+  });
+
+  const payload = await response.json().catch(() => ({} as any));
+  if (!response.ok) {
+    const causeList = Array.isArray(payload?.cause)
+      ? payload.cause
+          .map((c: any) => String(c?.description || c?.code || "").trim())
+          .filter(Boolean)
+          .join(" | ")
+      : "";
+    const msgBase = String(payload?.message || payload?.error || `HTTP ${response.status}`);
+    const message = causeList ? `${msgBase} (${causeList})` : msgBase;
+    const err: any = new Error(message);
+    err.status = response.status;
+    err.payload = payload;
+    throw err;
+  }
+
+  return payload;
+}
+
 async function sendViaResend(to: string, subject: string, html: string): Promise<void> {
   if (!RESEND_API_KEY || !to) return;
   const res = await fetch("https://api.resend.com/emails", {
@@ -225,17 +259,67 @@ async function startServer() {
         return res.status(401).json({ error: "Token invÃ¡lido." });
       const existingPending = await supabaseAdmin
         .from("orders")
-        .select("id,status,payment_status")
+        .select("id,status,payment_status,payment_intent_id")
         .eq("user_id", userData.user.id)
         .in("status", ["PENDING_PIX", "AWAITING_PAYMENT"])
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
       if (!existingPending.error && existingPending.data?.id) {
-        return res.status(409).json({
-          error: "Já existe um pedido Pix pendente para este usuário. Finalize ou aguarde expirar.",
-          existingOrderId: existingPending.data.id,
-        });
+        // Recover: try to return the existing PIX QR code instead of blocking
+        const existingOrder = existingPending.data;
+        const existingPaymentId = existingOrder.payment_intent_id ? String(existingOrder.payment_intent_id) : null;
+        if (existingPaymentId) {
+          try {
+            const mpPaymentData: any = await mpPayment.get({ id: existingPaymentId });
+            const mpStatus = String(mpPaymentData?.status || "").toLowerCase();
+            if (!["cancelled", "rejected", "expired"].includes(mpStatus)) {
+              const txData = mpPaymentData?.point_of_interaction?.transaction_data;
+              const brCodeRecov = txData?.qr_code;
+              const qrBase64Recov = txData?.qr_code_base64;
+              const expiresAtRecov = mpPaymentData?.date_of_expiration ?? new Date(Date.now() + 30 * 60 * 1000).toISOString();
+              if (brCodeRecov && qrBase64Recov) {
+                return res.status(200).json({
+                  success: true,
+                  existing: true,
+                  existingOrderId: existingOrder.id,
+                  orderId: existingOrder.id,
+                  brCode: brCodeRecov,
+                  brCodeBase64: qrBase64Recov.startsWith("data:") ? qrBase64Recov : `data:image/png;base64,${qrBase64Recov}`,
+                  expiresAt: expiresAtRecov,
+                  recovered: true,
+                });
+              }
+
+              return res.status(200).json({
+                success: true,
+                existing: true,
+                existingOrderId: existingOrder.id,
+                orderId: existingOrder.id,
+                mpError: true,
+              });
+            }
+            // Expired/cancelled in MP: mark order as cancelled so a new one can be created
+            await supabaseAdmin.from("orders").update({ status: "CANCELLED", payment_status: "expired" }).eq("id", existingOrder.id);
+          } catch (_) {
+            // MP lookup failed: keep pending order and let frontend continue with pending flow
+            return res.status(200).json({
+              success: true,
+              existing: true,
+              existingOrderId: existingOrder.id,
+              orderId: existingOrder.id,
+              mpError: true,
+            });
+          }
+        } else {
+          return res.status(200).json({
+            success: true,
+            existing: true,
+            existingOrderId: existingOrder.id,
+            orderId: existingOrder.id,
+            mpError: true,
+          });
+        }
       }
 
       const sanitized = items
@@ -266,7 +350,71 @@ async function startServer() {
       const subtotal = orderItems.reduce((acc: number, item: any) => acc + item.price * item.quantity, 0);
       const shipping = subtotal > 500 ? 0 : 25;
       const grandTotal = subtotal + shipping;
+      // ── MP FIRST, then persist order ────────────────────────────────────────
+      // Reason: if MP fails, we don't want an orphan order with PENDING_PIX
+      // and no payment_intent_id blocking future attempts.
       const displayId = `PIX-${Date.now()}`;
+      const payerEmail = (userData.user.email || "").trim();
+      if (!payerEmail || !payerEmail.includes("@")) {
+        return res.status(400).json({ error: "E-mail do usuário inválido para gerar cobrança PIX." });
+      }
+
+      const expirationDate = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+      const idempotencyKey = `pix-${userData.user.id}-${Date.now()}`;
+      const mpAccessToken = process.env.MP_ACCESS_TOKEN || "";
+      const basePaymentBody = {
+        transaction_amount: Number(grandTotal.toFixed(2)),
+        description: `Pedido VoidShop`,
+        payment_method_id: "pix",
+        payer: { email: payerEmail },
+        external_reference: displayId,
+        date_of_expiration: expirationDate,
+        metadata: { user_id: userData.user.id },
+      };
+
+      let paymentResult: any;
+      try {
+        paymentResult = await createPixPaymentViaHttp({
+          accessToken: mpAccessToken,
+          idempotencyKey,
+          body: basePaymentBody,
+        });
+      } catch (mpErr: any) {
+        const rawMsg = String(mpErr?.message || "");
+        const msg = rawMsg || String(mpErr);
+        console.error("MercadoPago create error:", msg);
+
+        // Retry único para falhas transitórias de comunicação do MP.
+        if (msg.toLowerCase().includes("communication_error")) {
+          try {
+            const fallbackBody = { ...basePaymentBody };
+            delete (fallbackBody as any).date_of_expiration;
+            paymentResult = await createPixPaymentViaHttp({
+              accessToken: mpAccessToken,
+              idempotencyKey: `${idempotencyKey}-retry`,
+              body: fallbackBody,
+            });
+          } catch (retryErr: any) {
+            const retryMsg = String(retryErr?.message || retryErr);
+            console.error("MercadoPago create retry error:", retryMsg);
+            return res.status(502).json({ error: `Falha ao criar cobrança PIX no Mercado Pago: ${retryMsg}` });
+          }
+        } else {
+          return res.status(502).json({ error: `Falha ao criar cobrança PIX no Mercado Pago: ${msg}` });
+        }
+      }
+
+      const transactionData = paymentResult?.point_of_interaction?.transaction_data;
+      const brCode = transactionData?.qr_code;
+      const qrCodeBase64 = transactionData?.qr_code_base64;
+      const paymentId = paymentResult?.id ? String(paymentResult.id) : null;
+      const expiresAt = paymentResult?.date_of_expiration ?? expirationDate;
+
+      if (!brCode || !qrCodeBase64 || !paymentId) {
+        return res.status(502).json({ error: "Resposta Pix sem dados de QR Code/ID do pagamento." });
+      }
+
+      // MP succeeded — now persist the order with payment_intent_id already set
       const insertOrder = await supabaseAdmin
         .from("orders")
         .insert({
@@ -278,6 +426,7 @@ async function startServer() {
           grand_total: grandTotal,
           status: "PENDING_PIX",
           payment_status: "pending_pix",
+          payment_intent_id: paymentId,
           date: new Date().toISOString().slice(0, 10),
         })
         .select("id")
@@ -286,32 +435,6 @@ async function startServer() {
         return res.status(500).json({ error: `Falha ao registrar pedido: ${insertOrder.error?.message || "sem id retornado"}` });
       }
       const orderId = String(insertOrder.data.id);
-
-      const paymentResult: any = await mpPayment.create({
-        body: {
-          transaction_amount: Number(grandTotal.toFixed(2)),
-          description: `Pedido ${displayId}`,
-          payment_method_id: "pix",
-          payer: { email: userData.user.email || "cliente@example.com" },
-          external_reference: orderId,
-        },
-      });
-
-      const transactionData = paymentResult?.point_of_interaction?.transaction_data;
-      const brCode = transactionData?.qr_code;
-      const qrCodeBase64 = transactionData?.qr_code_base64;
-      const paymentId = paymentResult?.id ? String(paymentResult.id) : null;
-      const expiresAt = paymentResult?.date_of_expiration ?? new Date(Date.now() + 30 * 60 * 1000).toISOString();
-
-      if (!brCode || !qrCodeBase64 || !paymentId)
-        return res.status(502).json({ error: "Resposta Pix sem dados de QR Code/ID do pagamento." });
-
-      const updateOrder = await supabaseAdmin
-        .from("orders")
-        .update({ payment_intent_id: paymentId })
-        .eq("id", orderId);
-      if (updateOrder.error)
-        return res.status(500).json({ error: `Falha ao atualizar pedido com pagamento Pix: ${updateOrder.error.message}` });
 
       return res.status(200).json({
         orderId,
