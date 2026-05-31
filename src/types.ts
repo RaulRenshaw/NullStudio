@@ -71,7 +71,6 @@ export interface OrderItem {
 
 export type OrderStatus = 
   | "PENDING"
-  | "PENDING_PIX"
   | "PAID"
   | "PROCESSING"
   | "SHIPPED"

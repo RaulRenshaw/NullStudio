@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { useApp } from "../context";
 import { ArrowLeft, ShoppingBag, Calendar, CheckCircle, Package, Truck, Clock, AlertTriangle, Mail } from "lucide-react";
 import { OrderConfirmationEmailModal } from "./OrderConfirmationEmailModal";
@@ -30,7 +30,7 @@ export const OrdersHistoryView: React.FC = () => {
     };
 
     syncWithRetry();
-  }, []); // roda uma única vez na montagem
+  }, []); // roda uma Ãºnica vez na montagem
 
   const userOrders = orders.filter(o => {
     if (!currentUser) return false;
@@ -45,7 +45,7 @@ export const OrdersHistoryView: React.FC = () => {
   // Status mapping for the visual stepper
   const getStatusStep = (status: string) => {
     const s = status.toLowerCase();
-    if (["recebido", "pendente", "pending_pix", "awaiting_payment", "cancelled", "canceled", "refunded"].includes(s)) return 1;
+    if (["recebido", "pendente", "awaiting_payment", "cancelled", "canceled", "refunded"].includes(s)) return 1;
     if (["preparando", "confirmado", "paid", "processing"].includes(s)) return 2;
     if (["a caminho", "despachado", "shipped"].includes(s)) return 3;
     if (["entregue", "delivered"].includes(s)) return 4;
@@ -58,11 +58,11 @@ export const OrdersHistoryView: React.FC = () => {
     let iconColor = "text-primary";
 
     const normalized = status.toLowerCase();
-    if (status === "Recebido" || status === "Pendente" || ["pending_pix", "awaiting_payment"].includes(normalized)) {
+    if (status === "Recebido" || status === "Pendente" || ["awaiting_payment"].includes(normalized)) {
       text = "Recebido";
       badgeClass = "bg-cyan-500/10 text-cyan-400 border-cyan-500/20";
       iconColor = "text-cyan-400";
-      if (["pending_pix", "awaiting_payment"].includes(normalized)) text = "Aguardando pagamento Pix";
+      if (["awaiting_payment"].includes(normalized)) text = "Aguardando pagamento";
     } else if (status === "Preparando" || status === "Confirmado" || ["paid", "processing"].includes(normalized)) {
       text = "Preparando Componentes";
       badgeClass = "bg-amber-500/15 text-amber-400 border-amber-500/20";
@@ -99,19 +99,19 @@ export const OrdersHistoryView: React.FC = () => {
               onClick={handleBack}
               className="group inline-flex items-center gap-1 text-xs font-mono text-outline hover:text-primary transition-colors uppercase cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" /> Voltar ao Início
+              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" /> Voltar ao InÃ­cio
             </button>
             <h1 className="text-2xl sm:text-3xl font-black uppercase text-white font-display tracking-tight flex items-center gap-2.5">
-              <ShoppingBag className="w-6.5 h-6.5 text-primary" /> Histórico de Pedidos
+              <ShoppingBag className="w-6.5 h-6.5 text-primary" /> HistÃ³rico de Pedidos
               {isSyncing && (
                 <span className="inline-flex items-center gap-1.5 text-[10px] py-1 px-2.5 bg-green-500/10 text-green-400 border border-green-500/20 rounded-full font-mono font-bold animate-pulse lowercase shrink-0">
-                  • sincronizando com banco
+                  â€¢ sincronizando com banco
                 </span>
               )}
             </h1>
           </div>
           <div className="text-left sm:text-right font-mono text-[10px] text-outline">
-            STATUS OPERACIONAL EM TEMPO REAL • SISTEMA ATIVO
+            STATUS OPERACIONAL EM TEMPO REAL â€¢ SISTEMA ATIVO
           </div>
         </div>
 
@@ -124,7 +124,7 @@ export const OrdersHistoryView: React.FC = () => {
             <div className="space-y-1.5">
               <h3 className="text-white font-bold text-lg">Sem Pedidos Registrados</h3>
               <p className="text-xs text-outline max-w-xs mx-auto leading-relaxed">
-                Você ainda não finalizou nenhum pedido de hardware ou componentes de áudio na nossa plataforma.
+                VocÃª ainda nÃ£o finalizou nenhum pedido de hardware ou componentes de Ã¡udio na nossa plataforma.
               </p>
             </div>
             <button
@@ -134,7 +134,7 @@ export const OrdersHistoryView: React.FC = () => {
               }}
               className="px-5 py-2.5 bg-primary text-on-primary font-bold font-mono text-xs rounded-xl hover:opacity-95 transition-all uppercase cursor-pointer shadow-lg"
             >
-              Explorar Catálogo
+              Explorar CatÃ¡logo
             </button>
           </div>
         ) : (
@@ -161,7 +161,7 @@ export const OrdersHistoryView: React.FC = () => {
                     </div>
                     <div>
                       <span className={`px-2.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider border ${badgeClass}`}>
-                        ● {formattedStatus}
+                        â— {formattedStatus}
                       </span>
                     </div>
                   </div>
@@ -223,12 +223,12 @@ export const OrdersHistoryView: React.FC = () => {
                         <div className="flex items-center gap-2">
                           <LoaderIcon statusStep={currentStep} />
                           <div className="space-y-0.5 text-left">
-                            <p className="text-outline text-[10px] uppercase font-bold">Estágio de Despacho</p>
+                            <p className="text-outline text-[10px] uppercase font-bold">EstÃ¡gio de Despacho</p>
                             <p className="font-sans font-bold text-white">
-                              {currentStep === 1 && "Estágio 1/4 - Recebido no Servidor"}
-                              {currentStep === 2 && "Estágio 2/4 - Em Linha de Produção"}
-                              {currentStep === 3 && "Estágio 3/4 - Carregado nos Correios"}
-                              {currentStep === 4 && "Estágio 4/4 - Entregue no Destino"}
+                              {currentStep === 1 && "EstÃ¡gio 1/4 - Recebido no Servidor"}
+                              {currentStep === 2 && "EstÃ¡gio 2/4 - Em Linha de ProduÃ§Ã£o"}
+                              {currentStep === 3 && "EstÃ¡gio 3/4 - Carregado nos Correios"}
+                              {currentStep === 4 && "EstÃ¡gio 4/4 - Entregue no Destino"}
                             </p>
                           </div>
                         </div>
@@ -238,7 +238,7 @@ export const OrdersHistoryView: React.FC = () => {
                     {/* Products Grid item listings */}
                     <div className="space-y-2.5">
                       <span className="font-mono text-[9px] text-outline font-bold tracking-widest block uppercase">
-                        Especificações Adquiridas ({order.items.length})
+                        EspecificaÃ§Ãµes Adquiridas ({order.items.length})
                       </span>
                       <div className="divide-y divide-outline-variant/40 border border-outline-variant/40 rounded-xl overflow-hidden bg-surface-container-lowest">
                         {order.items.map((it, index) => (
@@ -261,8 +261,8 @@ export const OrdersHistoryView: React.FC = () => {
                                 </h4>
                                 <p className="font-mono text-[10px] text-outline flex items-center gap-1.5">
                                   <span>Quantidade: <span className="text-white font-sans font-bold">{it.quantity}</span></span>
-                                  <span>•</span>
-                                  <span>Valor Unitário: <span className="text-white font-sans font-bold">R${it.price.toFixed(2).replace(".", ",")}</span></span>
+                                  <span>â€¢</span>
+                                  <span>Valor UnitÃ¡rio: <span className="text-white font-sans font-bold">R${it.price.toFixed(2).replace(".", ",")}</span></span>
                                 </p>
                               </div>
                             </div>
@@ -283,14 +283,14 @@ export const OrdersHistoryView: React.FC = () => {
                           Metodologia de Envio
                         </span>
                         <p className="text-on-surface-variant text-xs">
-                          Transportadora Privada Prioritária • Coleta em 24 horas úteis
+                          Transportadora Privada PrioritÃ¡ria â€¢ Coleta em 24 horas Ãºteis
                         </p>
                       </div>
                       <div className="flex flex-wrap sm:flex-nowrap items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
                         <button
                           onClick={() => setSelectedEmailOrder(order)}
                           className="px-3.5 py-1.5 bg-surface-container-highest hover:bg-surface-container-high active:scale-95 border border-outline-variant rounded-lg text-[10px] font-mono font-bold text-white transition-all flex items-center gap-1.5 cursor-pointer uppercase tracking-wider shrink-0"
-                          title="Visualizar e-mail de confirmação enviado para o cliente"
+                          title="Visualizar e-mail de confirmaÃ§Ã£o enviado para o cliente"
                         >
                           <Mail className="w-3.5 h-3.5 text-primary" /> Ver E-mail
                         </button>
@@ -310,7 +310,7 @@ export const OrdersHistoryView: React.FC = () => {
         )}
       </div>
 
-      {/* Modal E-mail de Confirmação de Compra */}
+      {/* Modal E-mail de ConfirmaÃ§Ã£o de Compra */}
       <OrderConfirmationEmailModal 
         order={selectedEmailOrder}
         isOpen={selectedEmailOrder !== null}
@@ -332,3 +332,4 @@ const LoaderIcon: React.FC<{ statusStep: number }> = ({ statusStep }) => {
     </div>
   );
 };
+
