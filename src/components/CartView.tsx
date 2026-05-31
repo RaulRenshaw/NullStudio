@@ -1,19 +1,13 @@
 ﻿import React, { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ArrowLeft, Loader2, Minus, Plus, ShieldCheck, Trash2, X } from "lucide-react";
 import { useApp, parseAddress } from "../context";
-import { getAccessTokenWithRetry, supabase } from "../lib/supabase";
-
-type PaymentMethod = "pix" | "stripe";
+import { getAccessTokenWithRetry } from "../lib/supabase";
 
 export const CartView: React.FC = () => {
   const { cart, removeFromCart, updateQuantity, setView, setCategoryFilter, currentUser, updateProfile } = useApp();
   const [checkingOut, setCheckingOut] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("stripe");
-  const [pixData, setPixData] = useState<{ orderId: string; brCode: string; brCodeBase64: string; expiresAt?: string } | null>(null);
-  const [pixSecondsLeft, setPixSecondsLeft] = useState(0);
-  const [isPixModalOpen, setIsPixModalOpen] = useState(false);
 
   const [isCheckoutInfoModalOpen, setIsCheckoutInfoModalOpen] = useState(false);
   const [checkoutProfileReady, setCheckoutProfileReady] = useState(false);
@@ -32,12 +26,9 @@ export const CartView: React.FC = () => {
   });
   const [loadingCep, setLoadingCep] = useState(false);
 
-  const pixStorageKey = currentUser?.id ? `pending_pix_${currentUser.id}` : "pending_pix_guest";
-
   const subtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
   const estimatedShipping = subtotal > 500 ? 0 : 25;
   const finalTotal = subtotal + estimatedShipping;
-  const isOrderLocked = Boolean(pixData?.orderId);
 
   const hasCompleteProfile = useMemo(() => {
     if (!currentUser) return false;
@@ -69,80 +60,6 @@ export const CartView: React.FC = () => {
     });
     setCheckoutProfileReady(hasCompleteProfile);
   }, [currentUser, hasCompleteProfile]);
-
-  useEffect(() => {
-    if (!currentUser?.id) return;
-    try {
-      const raw = localStorage.getItem(pixStorageKey);
-      if (!raw) return;
-      const saved = JSON.parse(raw) as { orderId: string; brCode: string; brCodeBase64: string; expiresAt?: string };
-      if (saved?.expiresAt && new Date(saved.expiresAt).getTime() <= Date.now()) {
-        localStorage.removeItem(pixStorageKey);
-        return;
-      }
-      if (saved?.orderId && saved?.brCode && saved?.brCodeBase64) {
-        setPixData(saved);
-        setPaymentMethod("pix");
-      }
-    } catch {
-      localStorage.removeItem(pixStorageKey);
-    }
-  }, [currentUser?.id, pixStorageKey]);
-
-  useEffect(() => {
-    if (!pixData?.expiresAt) return;
-    const tick = () => {
-      const diff = Math.max(0, Math.floor((new Date(pixData.expiresAt!).getTime() - Date.now()) / 1000));
-      setPixSecondsLeft(diff);
-      if (diff <= 0) {
-        setPixData(null);
-        setIsPixModalOpen(false);
-        localStorage.removeItem(pixStorageKey);
-      }
-    };
-    tick();
-    const interval = setInterval(tick, 1000);
-    return () => clearInterval(interval);
-  }, [pixData?.expiresAt, pixStorageKey]);
-
-  useEffect(() => {
-    if (!pixData?.orderId) return;
-    const interval = setInterval(async () => {
-      try {
-        const accessToken = await getValidSession();
-        if (!accessToken) return;
-
-        const res = await fetch("/api/check-pix-charge", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify({ orderId: pixData.orderId }),
-        });
-        if (!res.ok) return;
-        const result = await res.json();
-        const status = String(result?.status || "").toUpperCase();
-        const paymentStatus = String(result?.payment_status || "").toLowerCase();
-
-        if (status === "PAID" || paymentStatus === "paid") {
-          clearInterval(interval);
-          setIsPixModalOpen(false);
-          localStorage.removeItem(pixStorageKey);
-          setView("orders-history");
-        } else if (status === "CANCELLED" || paymentStatus === "expired") {
-          clearInterval(interval);
-          setApiError("O QR Code Pix expirou. Gere um novo para continuar.");
-          setPixData(null);
-          setIsPixModalOpen(false);
-          localStorage.removeItem(pixStorageKey);
-        }
-      } catch {
-        // retry
-      }
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [pixData?.orderId, pixStorageKey, setView]);
 
   const formatCep = (value: string) => {
     const digits = value.replace(/\D/g, "").slice(0, 8);
@@ -212,8 +129,8 @@ export const CartView: React.FC = () => {
         body: JSON.stringify({
           accessToken,
           items: cart.map((item) => ({ productId: item.product.id, quantity: item.quantity })),
-          successUrl: `${window.location.origin}/?payment=success&session_id={CHECKOUT_SESSION_ID}`,
-          cancelUrl: `${window.location.origin}/?payment=cancel`,
+          successUrl: `${window.location.origin}/checkout/sucesso?session_id={CHECKOUT_SESSION_ID}`,
+          cancelUrl: `${window.location.origin}/checkout/cancelado`,
         }),
       });
       const data = await response.json();
@@ -223,49 +140,6 @@ export const CartView: React.FC = () => {
       setApiError(err?.message || "Erro no checkout Stripe.");
       setCheckingOut(false);
     }
-  };
-
-  const handlePixCheckout = async () => {
-    const ok = await validateCheckout();
-    if (!ok) return;
-    if (pixData?.orderId) {
-      setApiError("Você já tem um Pix pendente. Finalize o pagamento ou aguarde a expiração.");
-      setIsPixModalOpen(true);
-      return;
-    }
-    setCheckingOut(true);
-    setApiError(null);
-    try {
-      const accessToken = await getValidSession();
-      if (!accessToken) throw new Error("Sessão inválida. Faça login novamente.");
-      const response = await fetch("/api/create-pix-charge", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accessToken, items: cart.map((item) => ({ productId: item.product.id, quantity: item.quantity })) }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Falha ao gerar cobrança Pix.");
-      const nextPixData = { orderId: data.orderId, brCode: data.brCode, brCodeBase64: data.brCodeBase64, expiresAt: data.expiresAt };
-      setPixData(nextPixData);
-      setIsPixModalOpen(true);
-      localStorage.setItem(pixStorageKey, JSON.stringify(nextPixData));
-    } catch (err: any) {
-      setApiError(err?.message || "Erro ao gerar Pix.");
-    } finally {
-      setCheckingOut(false);
-    }
-  };
-
-  const handleContinuePurchase = async () => {
-    if (!checkoutProfileReady) {
-      setIsCheckoutInfoModalOpen(true);
-      return;
-    }
-    if (paymentMethod === "pix") {
-      await handlePixCheckout();
-      return;
-    }
-    await handleStripeCheckout();
   };
 
   const saveCheckoutInfoAndProceed = async () => {
@@ -294,10 +168,6 @@ export const CartView: React.FC = () => {
       setTimeout(async () => {
         setIsCheckoutInfoModalOpen(false);
         setCheckoutSavedFeedback(null);
-        if (paymentMethod === "pix") {
-          await handlePixCheckout();
-          return;
-        }
         await handleStripeCheckout();
       }, 380);
     } catch {
@@ -333,11 +203,11 @@ export const CartView: React.FC = () => {
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <button disabled={isOrderLocked} onClick={() => updateQuantity(item.product.id, item.quantity - 1)} className="rounded border border-outline-variant bg-surface-container-high p-1.5 disabled:cursor-not-allowed disabled:opacity-50"><Minus className="h-3.5 w-3.5" /></button>
+                  <button onClick={() => updateQuantity(item.product.id, item.quantity - 1)} className="rounded border border-outline-variant bg-surface-container-high p-1.5"><Minus className="h-3.5 w-3.5" /></button>
                   <span className="w-6 text-center font-mono text-sm font-bold">{item.quantity}</span>
-                  <button disabled={isOrderLocked} onClick={() => updateQuantity(item.product.id, item.quantity + 1)} className="rounded border border-outline-variant bg-surface-container-high p-1.5 disabled:cursor-not-allowed disabled:opacity-50"><Plus className="h-3.5 w-3.5" /></button>
+                  <button onClick={() => updateQuantity(item.product.id, item.quantity + 1)} className="rounded border border-outline-variant bg-surface-container-high p-1.5"><Plus className="h-3.5 w-3.5" /></button>
                   <span className="ml-2 font-mono text-sm font-bold text-primary">R${(item.product.price * item.quantity).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
-                  <button disabled={isOrderLocked} onClick={() => removeFromCart(item.product.id)} className="rounded-lg p-2 text-on-surface-variant hover:text-error disabled:cursor-not-allowed disabled:opacity-50"><Trash2 className="h-4 w-4" /></button>
+                  <button onClick={() => removeFromCart(item.product.id)} className="rounded-lg p-2 text-on-surface-variant hover:text-error"><Trash2 className="h-4 w-4" /></button>
                 </div>
               </div>
             ))}
@@ -353,13 +223,9 @@ export const CartView: React.FC = () => {
                 <div className="flex items-center justify-between"><span className="text-sm font-bold uppercase">Despesa final</span><span className="font-mono text-lg font-extrabold text-primary">R${finalTotal.toFixed(2).replace(".", ",")}</span></div>
               </div>
 
-              <div className="mt-5 space-y-2">
-                <p className="text-xs font-mono font-bold uppercase text-on-surface-variant">Método de pagamento</p>
-                <button disabled={isOrderLocked} onClick={() => setPaymentMethod("pix")} className={`w-full rounded-lg border px-3 py-2 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50 ${paymentMethod === "pix" ? "border-primary bg-primary/10 text-primary" : "border-outline-variant bg-surface text-on-surface"}`}>Pagar com Pix</button>
-                <button disabled={isOrderLocked} onClick={() => setPaymentMethod("stripe")} className={`w-full rounded-lg border px-3 py-2 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50 ${paymentMethod === "stripe" ? "border-primary bg-primary/10 text-primary" : "border-outline-variant bg-surface text-on-surface"}`}>Pagar com Cartão (Stripe)</button>
-              </div>
+              <div className="mt-5 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-xs font-mono font-bold text-primary">Pagamento com cartão (Stripe)</div>
 
-              <button onClick={handleContinuePurchase} className="mt-5 w-full rounded-lg bg-primary py-3.5 text-center text-xs font-bold uppercase tracking-wider text-on-primary">
+              <button onClick={handleStripeCheckout} className="mt-5 w-full rounded-lg bg-primary py-3.5 text-center text-xs font-bold uppercase tracking-wider text-on-primary">
                 Continuar compra
               </button>
 
@@ -395,20 +261,6 @@ export const CartView: React.FC = () => {
                     <button onClick={saveCheckoutInfoAndProceed} className="mt-2 rounded-lg bg-primary px-4 py-3 text-xs font-bold uppercase tracking-wider text-on-primary sm:col-span-2">Concluir</button>
                     {checkoutSavedFeedback ? <div className="sm:col-span-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-primary">{checkoutSavedFeedback}</div> : null}
                   </div>
-                </div>
-              </div>
-            ) : null}
-
-            {paymentMethod === "pix" && pixData && isPixModalOpen ? (
-              <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-                <button type="button" aria-label="Fechar Pix" className="absolute inset-0 bg-black/70 backdrop-blur-[1px]" onClick={() => setIsPixModalOpen(false)} />
-                <div className="relative w-full max-w-md rounded-2xl border border-outline-variant bg-surface p-5 shadow-2xl">
-                  <h4 className="mb-3 text-center text-sm font-bold">Pagamento Pix</h4>
-                  <img src={pixData.brCodeBase64} alt="QR Code Pix" className="mx-auto mb-3 h-56 w-56 rounded border border-outline-variant bg-white p-2" />
-                  <textarea readOnly value={pixData.brCode} className="h-24 w-full rounded border border-outline-variant bg-surface-container px-3 py-2 text-xs" />
-                  <button onClick={() => navigator.clipboard.writeText(pixData.brCode)} className="mt-2 w-full rounded-lg border border-primary px-3 py-2 text-xs font-bold text-primary">Copiar código</button>
-                  {pixSecondsLeft > 0 ? <p className="mt-2 text-center text-xs text-on-surface-variant">Expira em {Math.floor(pixSecondsLeft / 60)}:{String(pixSecondsLeft % 60).padStart(2, "0")}</p> : null}
-                  <button onClick={() => setIsPixModalOpen(false)} className="mt-3 w-full rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary">Fechar</button>
                 </div>
               </div>
             ) : null}
