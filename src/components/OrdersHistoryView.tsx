@@ -1,6 +1,6 @@
 ﻿import React from "react";
 import { useApp } from "../context";
-import { ArrowLeft, ShoppingBag, Calendar, CheckCircle, Package, Truck, Clock, AlertTriangle, Mail } from "lucide-react";
+import { ArrowLeft, ShoppingBag, Calendar, CheckCircle, Package, Truck, Clock, Mail } from "lucide-react";
 import { OrderConfirmationEmailModal } from "./OrderConfirmationEmailModal";
 
 export const OrdersHistoryView: React.FC = () => {
@@ -54,32 +54,32 @@ export const OrdersHistoryView: React.FC = () => {
 
   const getStatusTextAndColors = (status: string) => {
     let text = status;
-    let badgeClass = "bg-primary/10 text-primary border-primary/20";
+    let badgeClass = "bg-primary/20 text-primary border-primary/40";
     let iconColor = "text-primary";
 
     const normalized = status.toLowerCase();
     if (status === "Recebido" || status === "Pendente" || ["awaiting_payment"].includes(normalized)) {
       text = "Recebido";
-      badgeClass = "bg-cyan-500/10 text-cyan-400 border-cyan-500/20";
-      iconColor = "text-cyan-400";
+      badgeClass = "bg-cyan-950/60 text-cyan-200 border-cyan-700/60";
+      iconColor = "text-cyan-300";
       if (["awaiting_payment"].includes(normalized)) text = "Aguardando pagamento";
     } else if (status === "Preparando" || status === "Confirmado" || ["paid", "processing"].includes(normalized)) {
       text = "Preparando Componentes";
-      badgeClass = "bg-amber-500/15 text-amber-400 border-amber-500/20";
-      iconColor = "text-amber-400";
+      badgeClass = "bg-amber-950/70 text-amber-200 border-amber-700/60";
+      iconColor = "text-amber-300";
       if (normalized === "paid") text = "Pagamento confirmado";
     } else if (status === "A caminho" || status === "Despachado" || normalized === "shipped") {
       text = "A caminho (Em Transporte)";
-      badgeClass = "bg-purple-500/15 text-purple-400 border-purple-500/20";
-      iconColor = "text-purple-400";
+      badgeClass = "bg-violet-950/70 text-violet-200 border-violet-700/60";
+      iconColor = "text-violet-300";
     } else if (status === "Entregue" || normalized === "delivered") {
       text = "Entregue com Sucesso";
-      badgeClass = "bg-green-500/15 text-green-400 border-green-500/20";
-      iconColor = "text-green-400";
+      badgeClass = "bg-emerald-950/70 text-emerald-200 border-emerald-700/60";
+      iconColor = "text-emerald-300";
     } else if (["cancelled", "canceled", "refunded"].includes(normalized)) {
       text = normalized === "refunded" ? "Pagamento estornado" : "Pedido cancelado";
-      badgeClass = "bg-red-500/10 text-red-400 border-red-500/20";
-      iconColor = "text-red-400";
+      badgeClass = "bg-red-950/70 text-red-200 border-red-700/60";
+      iconColor = "text-red-300";
     }
 
     return { text, badgeClass, iconColor };
@@ -141,7 +141,7 @@ export const OrdersHistoryView: React.FC = () => {
           <div className="space-y-6">
             {userOrders.map((order) => {
               const currentStep = getStatusStep(order.status);
-              const { text: formattedStatus, badgeClass } = getStatusTextAndColors(order.status);
+              const { text: formattedStatus, badgeClass, iconColor } = getStatusTextAndColors(order.status);
 
               return (
                 <div
@@ -161,7 +161,7 @@ export const OrdersHistoryView: React.FC = () => {
                     </div>
                     <div>
                       <span className={`px-2.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider border ${badgeClass}`}>
-                        â— {formattedStatus}
+                        <span className={iconColor}>●</span> {formattedStatus}
                       </span>
                     </div>
                   </div>
@@ -295,7 +295,7 @@ export const OrdersHistoryView: React.FC = () => {
                           <Mail className="w-3.5 h-3.5 text-primary" /> Ver E-mail
                         </button>
                         <div className="flex sm:flex-col gap-x-4 justify-between items-center sm:items-end font-mono">
-                          <span className="text-outline text-xs sm:text-[10px] uppercase">Total Pago</span>
+                        <span className="text-on-surface-variant text-xs sm:text-[10px] uppercase">Total Pago</span>
                           <span className="text-primary font-sans font-black text-lg">
                             R${order.grandTotal.toFixed(2).replace(".", ",")}
                           </span>
@@ -332,4 +332,3 @@ const LoaderIcon: React.FC<{ statusStep: number }> = ({ statusStep }) => {
     </div>
   );
 };
-

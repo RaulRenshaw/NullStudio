@@ -157,7 +157,7 @@ export const Header: React.FC = () => {
   return (
     <>
     <header className={`fixed inset-x-0 top-0 z-50 h-16 overflow-visible border-b border-[#d8ddd7] bg-[#f3f6f2]/95 backdrop-blur-sm transition-transform duration-300 ${headerHidden ? "-translate-y-full" : "translate-y-0"}`}>
-      <div className="mx-auto flex h-full w-full max-w-7xl items-center justify-between gap-1 overflow-visible px-2 sm:gap-3 sm:px-4 md:px-8">
+      <div className="relative mx-auto flex h-full w-full max-w-7xl items-center justify-between gap-1 overflow-visible px-2 sm:gap-3 sm:px-4 md:px-8">
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
@@ -167,13 +167,18 @@ export const Header: React.FC = () => {
         >
           <Menu className="h-5 w-5" />
         </button>
+        {/* Logo: centralizada no mobile e desloca para a esquerda quando a busca abre */}
         <button
           onClick={() => {
             setView("home");
             setCategoryFilter(null);
             setSearchQuery("");
           }}
-          className="flex h-10 shrink-0 items-center text-left"
+          className={`absolute flex h-10 shrink-0 items-center transition-all duration-300 ease-out md:static md:left-auto md:translate-x-0 ${
+            searchOpen
+              ? "left-20 -translate-x-1/2"
+              : "left-24 -translate-x-1/2"
+          }`}
           id="header-logo"
         >
           <span className="whitespace-nowrap text-[1.35rem] font-extrabold uppercase leading-none tracking-tight text-[#0f3f2e] sm:text-[2rem] md:text-[2.1rem]">VOIDX</span>

@@ -952,7 +952,7 @@ export const AdminView: React.FC = () => {
             {orders.length === 0 ? (
               <div className="p-12 text-center space-y-3">
                 <ShoppingBag className="w-12 h-12 text-outline/30 mx-auto animate-pulse" />
-                <h4 className="font-bold text-white text-base">Nenhum Pedido Registrado</h4>
+                <h4 className="font-bold text-on-surface text-base">Nenhum Pedido Registrado</h4>
                 <p className="text-xs text-outline max-w-sm mx-auto font-mono">
                   Sempre que um usuário finalizar uma compra no carrinho, o pedido aparecerá aqui automaticamente.
                 </p>
@@ -985,21 +985,26 @@ export const AdminView: React.FC = () => {
                       const customerAddress = order.customerAddress || linkedUser?.address || "Nao informado";
                       const isExpanded = expandedOrderId === order.id;
                       // Status colors helper
-                      let statusBadgeClass = "bg-primary/10 text-primary border-primary/20";
+                      let statusBadgeClass = "bg-primary/20 text-primary border-primary/40";
+                      let statusIconClass = "text-primary";
                       if (order.status === "Recebido") {
-                        statusBadgeClass = "bg-cyan-500/10 text-cyan-400 border-cyan-500/20";
+                        statusBadgeClass = "bg-cyan-950/60 text-cyan-200 border-cyan-700/60";
+                        statusIconClass = "text-cyan-300";
                       } else if (order.status === "Preparando") {
-                        statusBadgeClass = "bg-amber-500/15 text-amber-400 border-amber-500/20";
+                        statusBadgeClass = "bg-amber-950/70 text-amber-200 border-amber-700/60";
+                        statusIconClass = "text-amber-300";
                       } else if (order.status === "A caminho") {
-                        statusBadgeClass = "bg-purple-500/15 text-purple-400 border-purple-500/20";
+                        statusBadgeClass = "bg-violet-950/70 text-violet-200 border-violet-700/60";
+                        statusIconClass = "text-violet-300";
                       } else if (order.status === "Entregue") {
-                        statusBadgeClass = "bg-green-500/15 text-green-400 border-green-500/20";
+                        statusBadgeClass = "bg-emerald-950/70 text-emerald-200 border-emerald-700/60";
+                        statusIconClass = "text-emerald-300";
                       }
 
                       return (
                         <React.Fragment key={order.id}>
                         <tr className="hover:bg-surface-container-low/40 transition-colors">
-                          <td className="p-4 pl-6 font-mono font-bold text-white">
+                          <td className="p-4 pl-6 font-mono font-bold text-on-surface">
                             {order.id}
                           </td>
                           <td className="p-4 text-xs text-outline font-mono">
@@ -1015,19 +1020,19 @@ export const AdminView: React.FC = () => {
                               ))}
                             </div>
                           </td>
-                          <td className="p-4 font-mono font-bold text-white">
+                          <td className="p-4 font-mono font-bold text-on-surface">
                             ${order.grandTotal.toFixed(2)}
                           </td>
                           <td className="p-4">
                             <span className={`px-2.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider border ${statusBadgeClass}`}>
-                              ● {order.status}
+                              <span className={statusIconClass}>●</span> {order.status}
                             </span>
                           </td>
                           <td className="p-4 pr-6 text-right">
                             <div className="flex items-center justify-end gap-2">
                               <button
                                 onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
-                                className="px-2.5 py-1.5 border border-outline-variant/80 hover:border-primary rounded text-[10px] text-black font-mono uppercase tracking-wider cursor-pointer transition-colors"
+                                className="px-2.5 py-1.5 border border-outline-variant/80 hover:border-primary rounded text-[10px] text-on-surface font-mono uppercase tracking-wider cursor-pointer transition-colors"
                               >
                                 {isExpanded ? "Ocultar detalhes" : "Exibir detalhes"}
                               </button>
@@ -1037,7 +1042,7 @@ export const AdminView: React.FC = () => {
                                   updateOrderStatus(order.id, e.target.value);
                                   triggerAlert(`Pedido ${order.id} atualizado para "${e.target.value}"!`);
                                 }}
-                                className="bg-surface-container-high border border-outline-variant/80 hover:border-primary rounded px-2.5 py-1.5 text-xs text-black font-mono focus:outline-none focus:border-primary cursor-pointer transition-colors"
+                                className="bg-surface-container-high border border-outline-variant/80 hover:border-primary rounded px-2.5 py-1.5 text-xs text-on-surface font-mono focus:outline-none focus:border-primary cursor-pointer transition-colors"
                               >
                                 <option value="Recebido">Recebido</option>
                                 <option value="Preparando">Preparando</option>
@@ -1054,10 +1059,10 @@ export const AdminView: React.FC = () => {
                           <tr className="bg-surface-container-low/30">
                             <td colSpan={6} className="px-6 pb-4">
                               <div className="mt-2 border border-outline-variant/50 rounded-lg p-3 grid grid-cols-1 md:grid-cols-2 gap-2 text-xs font-mono">
-                                <div><span className="text-black">Nome:</span> <span className="text-black">{customerName}</span></div>
-                                <div><span className="text-black">Email:</span> <span className="text-black">{customerEmail}</span></div>
-                                <div><span className="text-black">Celular:</span> <span className="text-black">{customerPhone}</span></div>
-                                <div><span className="text-black">Endereco:</span> <span className="text-black">{customerAddress}</span></div>
+                                <div><span className="text-on-surface-variant">Nome:</span> <span className="text-on-surface">{customerName}</span></div>
+                                <div><span className="text-on-surface-variant">Email:</span> <span className="text-on-surface">{customerEmail}</span></div>
+                                <div><span className="text-on-surface-variant">Celular:</span> <span className="text-on-surface">{customerPhone}</span></div>
+                                <div><span className="text-on-surface-variant">Endereço:</span> <span className="text-on-surface">{customerAddress}</span></div>
                               </div>
                             </td>
                           </tr>

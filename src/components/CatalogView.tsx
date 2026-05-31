@@ -13,6 +13,24 @@ interface ProductCardProps {
   onCheckout: () => void;
 }
 
+const FractionalStars: React.FC<{ rating?: number; reviewsCount?: number; compact?: boolean }> = ({ rating = 0, reviewsCount, compact = false }) => {
+  const safe = Math.max(0, Math.min(5, Number(rating) || 0));
+  const display = safe.toFixed(2);
+  const starSize = compact ? "h-2.5 w-2.5" : "h-3 w-3";
+  return (
+    <span className={`bg-primary/10 text-primary border border-primary/20 rounded font-mono font-bold px-1 py-0.5 select-none flex items-center gap-1 shrink-0 ${compact ? "text-[9px]" : "text-[10px]"}`}>
+      <span className="relative inline-flex">
+        <Star className={`${starSize} text-primary/25`} />
+        <span className="absolute inset-0 overflow-hidden" style={{ width: `${(safe / 5) * 100}%` }}>
+          <Star className={`${starSize} fill-current text-primary`} />
+        </span>
+      </span>
+      {display}
+      {reviewsCount ? ` (${reviewsCount})` : ""}
+    </span>
+  );
+};
+
 const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, onCheckout }: ProductCardProps) => {
   const [activeIdx, setActiveIdx] = useState(0);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
@@ -119,7 +137,7 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
           <div className="flex flex-col gap-1 min-w-0">
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="text-[10px] font-mono font-bold text-primary uppercase truncate">{product.category}</span>
-              {product.rating && <span className="text-[9px] bg-primary/10 text-primary rounded font-mono font-bold px-1 select-none flex items-center gap-0.5 shrink-0"><Star className="w-2.5 h-2.5 fill-current" /> {product.rating}{product.reviewsCount ? ` (${product.reviewsCount})` : ""}</span>}
+              {product.rating ? <FractionalStars rating={product.rating} reviewsCount={product.reviewsCount} compact /> : null}
               <span className="text-[9px] bg-surface-container-high border border-outline-variant rounded font-mono font-bold px-1 select-none text-on-surface-variant shrink-0">{product.soldCount || 0} vendidos</span>
             </div>
             <h3 className="font-bold text-sm text-on-surface group-hover:text-primary transition-colors leading-snug line-clamp-1 min-w-0">{product.name}</h3>
@@ -230,7 +248,7 @@ const ProductCard = memo(({ product, viewMode, onSelect, onAddToCart, onToast, o
         <div className="flex flex-col gap-1.5 px-2.5 sm:px-3 pt-2.5 pb-1 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-[10px] font-mono font-bold text-primary uppercase tracking-wider truncate">{product.category}</span>
-            {product.rating && <span className="text-[9px] bg-primary/10 text-primary border border-primary/20 rounded font-mono font-bold px-1 py-0.5 select-none flex items-center gap-0.5 shrink-0"><Star className="w-2.5 h-2.5 fill-current" /> {product.rating}{product.reviewsCount ? ` (${product.reviewsCount})` : ""}</span>}
+            {product.rating ? <FractionalStars rating={product.rating} reviewsCount={product.reviewsCount} compact /> : null}
             <span className="text-[9px] bg-surface-container-high border border-outline-variant rounded font-mono font-bold px-1 py-0.5 text-on-surface-variant select-none shrink-0">{product.soldCount || 0} vendidos</span>
           </div>
           <h3 className="font-bold text-xs sm:text-sm text-on-surface group-hover:text-primary transition-colors leading-snug line-clamp-2 min-w-0">{product.name}</h3>
