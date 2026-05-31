@@ -30,7 +30,7 @@ export const OrdersHistoryView: React.FC = () => {
     };
 
     syncWithRetry();
-  }, []); // roda uma Ãºnica vez na montagem
+  }, []); // roda uma única vez na montagem
 
   const userOrders = orders.filter(o => {
     if (!currentUser) return false;
@@ -99,19 +99,19 @@ export const OrdersHistoryView: React.FC = () => {
               onClick={handleBack}
               className="group inline-flex items-center gap-1 text-xs font-mono text-outline hover:text-primary transition-colors uppercase cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" /> Voltar ao InÃ­cio
+              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" /> Voltar ao Início
             </button>
-            <h1 className="text-2xl sm:text-3xl font-black uppercase text-white font-display tracking-tight flex items-center gap-2.5">
-              <ShoppingBag className="w-6.5 h-6.5 text-primary" /> HistÃ³rico de Pedidos
+            <h1 className="text-2xl sm:text-3xl font-black uppercase text-on-surface font-display tracking-tight flex items-center gap-2.5">
+              <ShoppingBag className="w-6.5 h-6.5 text-primary" /> Histórico de Pedidos
               {isSyncing && (
                 <span className="inline-flex items-center gap-1.5 text-[10px] py-1 px-2.5 bg-green-500/10 text-green-400 border border-green-500/20 rounded-full font-mono font-bold animate-pulse lowercase shrink-0">
-                  â€¢ sincronizando com banco
+                  • sincronizando com banco
                 </span>
               )}
             </h1>
           </div>
           <div className="text-left sm:text-right font-mono text-[10px] text-outline">
-            STATUS OPERACIONAL EM TEMPO REAL â€¢ SISTEMA ATIVO
+            STATUS OPERACIONAL EM TEMPO REAL • SISTEMA ATIVO
           </div>
         </div>
 
@@ -122,9 +122,9 @@ export const OrdersHistoryView: React.FC = () => {
               <ShoppingBag className="w-8 h-8" />
             </div>
             <div className="space-y-1.5">
-              <h3 className="text-white font-bold text-lg">Sem Pedidos Registrados</h3>
+              <h3 className="text-on-surface font-bold text-lg">Sem Pedidos Registrados</h3>
               <p className="text-xs text-outline max-w-xs mx-auto leading-relaxed">
-                VocÃª ainda nÃ£o finalizou nenhum pedido de hardware ou componentes de Ã¡udio na nossa plataforma.
+                Você ainda não finalizou nenhum pedido de hardware ou componentes de áudio na nossa plataforma.
               </p>
             </div>
             <button
@@ -134,7 +134,7 @@ export const OrdersHistoryView: React.FC = () => {
               }}
               className="px-5 py-2.5 bg-primary text-on-primary font-bold font-mono text-xs rounded-xl hover:opacity-95 transition-all uppercase cursor-pointer shadow-lg"
             >
-              Explorar CatÃ¡logo
+              Explorar Catálogo
             </button>
           </div>
         ) : (
@@ -223,12 +223,12 @@ export const OrdersHistoryView: React.FC = () => {
                         <div className="flex items-center gap-2">
                           <LoaderIcon statusStep={currentStep} />
                           <div className="space-y-0.5 text-left">
-                            <p className="text-outline text-[10px] uppercase font-bold">EstÃ¡gio de Despacho</p>
-                            <p className="font-sans font-bold text-white">
-                              {currentStep === 1 && "EstÃ¡gio 1/4 - Recebido no Servidor"}
-                              {currentStep === 2 && "EstÃ¡gio 2/4 - Em Linha de ProduÃ§Ã£o"}
-                              {currentStep === 3 && "EstÃ¡gio 3/4 - Carregado nos Correios"}
-                              {currentStep === 4 && "EstÃ¡gio 4/4 - Entregue no Destino"}
+                            <p className="text-outline text-[10px] uppercase font-bold">Estágio de Despacho</p>
+                            <p className="font-sans font-bold text-on-surface">
+                              {currentStep === 1 && "Estágio 1/4 - Recebido no Servidor"}
+                              {currentStep === 2 && "Estágio 2/4 - Em Linha de Produção"}
+                              {currentStep === 3 && "Estágio 3/4 - Carregado nos Correios"}
+                              {currentStep === 4 && "Estágio 4/4 - Entregue no Destino"}
                             </p>
                           </div>
                         </div>
@@ -238,7 +238,7 @@ export const OrdersHistoryView: React.FC = () => {
                     {/* Products Grid item listings */}
                     <div className="space-y-2.5">
                       <span className="font-mono text-[9px] text-outline font-bold tracking-widest block uppercase">
-                        EspecificaÃ§Ãµes Adquiridas ({order.items.length})
+                        Especificações Adquiridas ({order.items.length})
                       </span>
                       <div className="divide-y divide-outline-variant/40 border border-outline-variant/40 rounded-xl overflow-hidden bg-surface-container-lowest">
                         {order.items.map((it, index) => (
@@ -256,18 +256,18 @@ export const OrdersHistoryView: React.FC = () => {
                                 </div>
                               )}
                               <div className="text-left space-y-0.5">
-                                <h4 className="text-xs sm:text-sm font-bold text-white leading-snug">
+                                <h4 className="text-xs sm:text-sm font-bold text-on-surface leading-snug">
                                   {it.name}
                                 </h4>
                                 <p className="font-mono text-[10px] text-outline flex items-center gap-1.5">
-                                  <span>Quantidade: <span className="text-white font-sans font-bold">{it.quantity}</span></span>
-                                  <span>â€¢</span>
-                                  <span>Valor UnitÃ¡rio: <span className="text-white font-sans font-bold">R${it.price.toFixed(2).replace(".", ",")}</span></span>
+                                  <span>Quantidade: <span className="text-on-surface font-sans font-bold">{it.quantity}</span></span>
+                                  <span>•</span>
+                                  <span>Valor Unitário: <span className="text-on-surface font-sans font-bold">R${it.price.toFixed(2).replace(".", ",")}</span></span>
                                 </p>
                               </div>
                             </div>
                             <div className="text-right shrink-0">
-                              <span className="font-mono text-sm font-bold text-white">
+                              <span className="font-mono text-sm font-bold text-on-surface">
                                 R${(it.price * it.quantity).toFixed(2).replace(".", ",")}
                               </span>
                             </div>
@@ -283,14 +283,14 @@ export const OrdersHistoryView: React.FC = () => {
                           Metodologia de Envio
                         </span>
                         <p className="text-on-surface-variant text-xs">
-                          Transportadora Privada PrioritÃ¡ria â€¢ Coleta em 24 horas Ãºteis
+                          Transportadora Privada Prioritária • Coleta em 24 horas úteis
                         </p>
                       </div>
                       <div className="flex flex-wrap sm:flex-nowrap items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
                         <button
                           onClick={() => setSelectedEmailOrder(order)}
-                          className="px-3.5 py-1.5 bg-surface-container-highest hover:bg-surface-container-high active:scale-95 border border-outline-variant rounded-lg text-[10px] font-mono font-bold text-white transition-all flex items-center gap-1.5 cursor-pointer uppercase tracking-wider shrink-0"
-                          title="Visualizar e-mail de confirmaÃ§Ã£o enviado para o cliente"
+                          className="px-3.5 py-1.5 bg-surface-container-highest hover:bg-surface-container-high active:scale-95 border border-outline-variant rounded-lg text-[10px] font-mono font-bold text-on-surface transition-all flex items-center gap-1.5 cursor-pointer uppercase tracking-wider shrink-0"
+                          title="Visualizar e-mail de confirmação enviado para o cliente"
                         >
                           <Mail className="w-3.5 h-3.5 text-primary" /> Ver E-mail
                         </button>
@@ -310,7 +310,7 @@ export const OrdersHistoryView: React.FC = () => {
         )}
       </div>
 
-      {/* Modal E-mail de ConfirmaÃ§Ã£o de Compra */}
+      {/* Modal E-mail de Confirmação de Compra */}
       <OrderConfirmationEmailModal 
         order={selectedEmailOrder}
         isOpen={selectedEmailOrder !== null}

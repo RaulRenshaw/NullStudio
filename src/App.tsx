@@ -244,13 +244,57 @@ const RouteSearchLoader = () => {
   return <CatalogView />;
 };
 
-const CheckoutSuccessPage = () => (
-  <div className="mx-auto max-w-3xl px-6 py-16 text-center">
-    <h1 className="text-3xl font-extrabold text-on-surface">Pagamento confirmado</h1>
-    <p className="mt-3 text-on-surface-variant">Seu pedido foi confirmado com sucesso.</p>
-    <Link to="/minha-conta/pedidos" className="mt-6 inline-flex rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary">Ver pedidos</Link>
-  </div>
-);
+const CheckoutSuccessPage = () => {
+  const { clearCart, reloadOrders } = useApp();
+  const navigate = useNavigate();
+  const [confirming, setConfirming] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const ranRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (ranRef.current) return;
+    ranRef.current = true;
+    const run = async () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const sessionId = params.get("session_id");
+        if (!sessionId) { setConfirming(false); return; }
+        const accessToken = await getAccessTokenWithRetry(4000);
+        const res = await fetch("/api/confirm-checkout-session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId, accessToken }),
+        });
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(result.error || "Falha ao confirmar pedido.");
+        clearCart();
+        await reloadOrders();
+        navigate("/minha-conta/pedidos", { replace: true });
+      } catch (err: any) {
+        setError(err?.message || "Erro ao confirmar pedido.");
+        setConfirming(false);
+      }
+    };
+    void run();
+  }, [clearCart, reloadOrders, navigate]);
+
+  if (confirming) {
+    return (
+      <div className="mx-auto max-w-3xl px-6 py-16 text-center">
+        <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full mx-auto mb-4" />
+        <p className="text-on-surface-variant text-sm">Confirmando pagamento...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl px-6 py-16 text-center">
+      <h1 className="text-3xl font-extrabold text-on-surface">Pagamento confirmado</h1>
+      {error ? <p className="mt-3 text-red-400 text-sm">{error}</p> : <p className="mt-3 text-on-surface-variant">Seu pedido foi confirmado com sucesso.</p>}
+      <Link to="/minha-conta/pedidos" className="mt-6 inline-flex rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary">Ver pedidos</Link>
+    </div>
+  );
+};
 
 const CheckoutCanceledPage = () => (
   <div className="mx-auto max-w-3xl px-6 py-16 text-center">
