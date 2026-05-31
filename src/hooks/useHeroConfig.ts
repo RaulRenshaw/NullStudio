@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { HeroConfig, HeroSlide } from "../types";
-import { supabase } from "../lib/supabase";
+import { getAccessTokenWithRetry, supabase } from "../lib/supabase";
 
 const HERO_CONFIG_ID = "00000000-0000-0000-0000-000000000001";
 const HERO_BUCKET = "products";
@@ -118,6 +118,7 @@ export function useHeroConfig() {
   const [config, setConfig] = useState<HeroConfig>(defaultHeroConfig);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const fetchedRef = useRef(false);
 
   const fetchConfig = useCallback(async () => {
     if (!supabase) {
@@ -126,15 +127,45 @@ export function useHeroConfig() {
       return;
     }
 
+    // Wait for Supabase to restore/refresh the session before querying.
+    // Without this, a logged-in user doing a hard reload sends an expired/
+    // unvalidated JWT, causing hero_config to return null silently even with
+    // public RLS. getAccessTokenWithRetry resolves as soon as the token is
+    // valid (or after 3 s if the user is actually logged out).
+    await getAccessTokenWithRetry(3000);
+
     const { data, error } = await supabase
       .from("hero_config")
       .select("*")
       .eq("id", HERO_CONFIG_ID)
       .maybeSingle();
+
     if (!error && data) {
       setConfig(normalizeConfig(data));
       setErrorMessage(null);
-    } else if (!data) {
+    } else {
+      // On transient auth errors (401 / PGRST301) retry once after a short
+      // delay, giving the Supabase client a second chance to refresh the token.
+      const isAuthError =
+        error?.code === "PGRST301" ||
+        (error as any)?.status === 401 ||
+        String(error?.message || "").toLowerCase().includes("jwt");
+
+      if (isAuthError) {
+        await new Promise((r) => setTimeout(r, 800));
+        const retry = await supabase
+          .from("hero_config")
+          .select("*")
+          .eq("id", HERO_CONFIG_ID)
+          .maybeSingle();
+        if (!retry.error && retry.data) {
+          setConfig(normalizeConfig(retry.data));
+          setErrorMessage(null);
+          setLoading(false);
+          return;
+        }
+      }
+
       setConfig(defaultHeroConfig);
       if (error?.code === "PGRST205") {
         setErrorMessage("Tabela public.hero_config não encontrada. Aplique a migration.");
@@ -146,6 +177,8 @@ export function useHeroConfig() {
   }, []);
 
   useEffect(() => {
+    if (fetchedRef.current) return;
+    fetchedRef.current = true;
     void fetchConfig();
   }, [fetchConfig]);
 

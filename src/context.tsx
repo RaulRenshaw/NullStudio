@@ -278,7 +278,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const pullDataFromSupabase = async () => {
       try {
         // Attempt to recover persisted session on hard reload before first data pull.
-        await getAccessTokenWithRetry(2500);
+        // Aguarda o cliente Supabase restaurar/renovar o token de sessão antes
+        // de qualquer query. Sem isso, um reload com usuário logado envia um JWT
+        // ainda não validado, causando falha silenciosa em queries autenticadas
+        // (hero_config, orders, etc). 4000ms cobre conexões mais lentas.
+        await getAccessTokenWithRetry(4000);
 
         // 1. Busca dados públicos (produtos, categorias)
         const [dbCategories, dbProducts, dbUsers] = await Promise.all([
