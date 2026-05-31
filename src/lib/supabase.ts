@@ -8,37 +8,19 @@ const supabaseAnonKey = (((import.meta as any).env?.VITE_SUPABASE_ANON_KEY || ""
 export const isSupabaseConfigured = !!(supabaseUrl && supabaseAnonKey && supabaseUrl !== "YOUR_SUPABASE_URL");
 export const supabase = isSupabaseConfigured ? createClient(supabaseUrl, supabaseAnonKey) : null;
 
-function hasPersistedSupabaseSession(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    for (let i = 0; i < window.localStorage.length; i += 1) {
-      const key = window.localStorage.key(i) || "";
-      if (key.startsWith("sb-") && key.includes("auth-token")) return true;
-    }
-  } catch {
-    return false;
-  }
-  return false;
-}
-
 export async function getAccessTokenWithRetry(maxWaitMs = 4000): Promise<string | null> {
   if (!supabase) return null;
-  const shouldWaitForRefresh = hasPersistedSupabaseSession();
   const start = Date.now();
-  while (Date.now() - start < maxWaitMs) {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData?.session?.access_token;
-    if (token) return token;
-    if (!shouldWaitForRefresh) return null;
 
-    try {
-      const { data: refreshed } = await supabase.auth.refreshSession();
-      const refreshedToken = refreshed?.session?.access_token;
-      if (refreshedToken) return refreshedToken;
-    } catch {
-      // keep retrying until timeout
-    }
-    await new Promise((resolve) => setTimeout(resolve, 300));
+  while (Date.now() - start < maxWaitMs) {
+    const result = await Promise.race([
+      supabase.auth.getSession(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200)),
+    ]);
+    const token = (result as any)?.data?.session?.access_token;
+    if (token) return token;
+
+    await new Promise((resolve) => setTimeout(resolve, 250));
   }
   return null;
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HeroConfig, HeroSlide } from "../types";
-import { getAccessTokenWithRetry, supabase } from "../lib/supabase";
+import { supabase } from "../lib/supabase";
 
 const HERO_CONFIG_ID = "00000000-0000-0000-0000-000000000001";
 const HERO_BUCKET = "products";
@@ -126,13 +126,6 @@ export function useHeroConfig() {
       setErrorMessage("Supabase não configurado.");
       return;
     }
-
-    // Wait for Supabase to restore/refresh the session before querying.
-    // Without this, a logged-in user doing a hard reload sends an expired/
-    // unvalidated JWT, causing hero_config to return null silently even with
-    // public RLS. getAccessTokenWithRetry resolves as soon as the token is
-    // valid (or after 3 s if the user is actually logged out).
-    await getAccessTokenWithRetry(3000);
 
     const { data, error } = await supabase
       .from("hero_config")
