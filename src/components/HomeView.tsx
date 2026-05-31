@@ -345,7 +345,6 @@ const ShowcaseDeck: React.FC<{
                         {current.originalPrice ? <span className="text-sm text-[var(--showcase-text-muted)] line-through">R${current.originalPrice.toFixed(2).replace(".", ",")}</span> : null}
                         <span className="showcase-price">R${current.price.toFixed(2).replace(".", ",")}</span>
                       </div>
-                      <p className="showcase-installments mb-4">ou 12x de R${(current.price / 12).toFixed(2).replace(".", ",")}</p>
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           onClick={() => onAdd(current.product)}
@@ -620,9 +619,8 @@ export const HomeView: React.FC = () => {
       <section className="mx-auto mt-24 max-w-7xl px-6 md:px-8">
         <div className="mb-6 flex flex-col gap-5 md:mb-10 md:flex-row md:items-end md:justify-between md:gap-6">
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary md:text-sm md:tracking-wide">Destaques</p>
-            <h2 className="text-3xl font-semibold leading-tight tracking-tight text-on-surface sm:text-4xl md:text-6xl">Produtos em destaque</h2>
-            <p className="mt-3 max-w-xl text-sm text-on-surface-variant md:mt-4 md:text-base">Tecnologia premium para elevar o seu setup.</p>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary md:text-sm md:tracking-wide">Em alta agora</p>
+            <h2 className="text-3xl font-semibold leading-tight tracking-tight text-on-surface sm:text-4xl md:text-6xl">Os produtos mais procurados da nossa coleção.</h2>
           </div>
         </div>
         <div className="sticky top-[calc(64px+env(safe-area-inset-top))] z-30 mb-6 border-y border-outline-variant/70 bg-background/92 py-3 backdrop-blur-xl md:top-16 md:rounded-2xl md:border md:bg-surface/90 md:px-6 md:shadow-[var(--showcase-shadow-sm)]">
