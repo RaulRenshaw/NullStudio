@@ -22,8 +22,8 @@ interface HeroBannerProps {
   productImages?: string[];
   bottomFadeColor?: string;
   slides?: HeroSlide[];
-  onCtaClick?: (url: string) => void;
-  onSecondaryCtaClick?: (url: string) => void;
+  onCtaClick?: (url: string, slide?: HeroSlide) => void;
+  onSecondaryCtaClick?: (url: string, slide?: HeroSlide) => void;
 }
 
 export const HeroBanner: React.FC<HeroBannerProps> = ({
@@ -270,7 +270,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             <motion.div variants={lineVariants} className="flex w-full items-center justify-between md:justify-start gap-2">
               <button
                 type="button"
-                onClick={() => onSecondaryCtaClick?.(activeSlide.product_url || productUrl)}
+                onClick={() => onSecondaryCtaClick?.(activeSlide.product_url || productUrl, activeSlide)}
                 className="order-1 cta-btn cta-btn-secondary h-12 md:h-14 min-w-0 w-[42%] md:w-auto md:min-w-[180px] inline-flex items-center justify-center gap-2 px-2 md:px-6 rounded-2xl font-bold text-[10px] md:text-xs uppercase tracking-[0.08em] border"
                 style={{ backgroundColor: activeSlide.cta_secondary_bg_color || "rgba(255,255,255,0.06)", color: activeSlide.cta_secondary_text_color || "rgba(255,255,255,0.84)", borderColor: "rgba(255,255,255,0.22)" }}
               >
@@ -278,7 +278,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onCtaClick?.(activeSlide.product_url || productUrl)}
+                onClick={() => onCtaClick?.(activeSlide.product_url || productUrl, activeSlide)}
                 className="order-2 cta-btn cta-btn-primary h-14 md:h-14 min-w-0 w-[58%] md:w-auto md:min-w-[252px] inline-flex items-center justify-center gap-2 px-3 md:px-8 rounded-2xl font-bold text-[11px] md:text-sm uppercase tracking-[0.1em]"
                 style={{ backgroundColor: activeSlide.cta_bg_color || "#1A5335", color: activeSlide.cta_text_color || "#ffffff" }}
               >
@@ -289,7 +289,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
 
             <button
               type="button"
-              onClick={() => onSecondaryCtaClick?.(activeSlide.product_url || productUrl)}
+              onClick={() => onSecondaryCtaClick?.(activeSlide.product_url || productUrl, activeSlide)}
               className="hero-inline-link text-left text-xs md:text-sm font-semibold tracking-wide"
             >
               Explorar colecao

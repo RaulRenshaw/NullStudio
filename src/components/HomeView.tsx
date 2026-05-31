@@ -438,8 +438,7 @@ export const HomeView: React.FC = () => {
 
   const handleBuy = useCallback((product: any) => {
     selectProduct(product);
-    setView("details");
-  }, [selectProduct, setView]);
+  }, [selectProduct]);
 
   useEffect(() => {
     const run = async () => {
@@ -558,17 +557,19 @@ export const HomeView: React.FC = () => {
             ctaSecondaryTextColor={heroConfig.cta_secondary_text_color}
             currentPrice={heroLinkedProduct?.price ?? null}
             originalPrice={heroLinkedProduct?.originalPrice ?? null}
-            onCtaClick={(url) => {
+            onCtaClick={(url, slide) => {
+              const linkedById = slide?.product_id ? products.find((p) => p.id === slide.product_id) : null;
               const linkedByUrl = products.find((p) => url.includes(String(p.id)));
-              if (linkedByUrl) selectProduct(linkedByUrl);
-              else if (heroLinkedProduct) selectProduct(heroLinkedProduct);
-              setView(linkedByUrl || heroLinkedProduct ? "details" : "catalog");
+              const targetProduct = linkedById || linkedByUrl || heroLinkedProduct || products[0] || null;
+              if (!targetProduct) return;
+              selectProduct(targetProduct);
             }}
-            onSecondaryCtaClick={(url) => {
+            onSecondaryCtaClick={(url, slide) => {
+              const linkedById = slide?.product_id ? products.find((p) => p.id === slide.product_id) : null;
               const linkedByUrl = products.find((p) => url.includes(String(p.id)));
-              if (linkedByUrl) selectProduct(linkedByUrl);
-              else if (heroLinkedProduct) selectProduct(heroLinkedProduct);
-              setView(linkedByUrl || heroLinkedProduct ? "details" : "catalog");
+              const targetProduct = linkedById || linkedByUrl || heroLinkedProduct || products[0] || null;
+              if (!targetProduct) return;
+              selectProduct(targetProduct);
             }}
           />
         )}
@@ -580,7 +581,7 @@ export const HomeView: React.FC = () => {
       {showcaseItems.length > 0 ? (
         <ShowcaseDeck
           items={showcaseItems}
-          onSelect={(product) => { selectProduct(product); setView("details"); }}
+          onSelect={selectProduct}
           onAdd={handleAdd}
           onBuy={handleBuy}
         />
@@ -645,7 +646,7 @@ export const HomeView: React.FC = () => {
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-12">
           {filteredProducts.map((product, index) => (
             <motion.div key={product.id} className={index < 4 ? "lg:col-span-3" : "lg:col-span-4"} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.05 }} transition={{ duration: 0.4, delay: Math.min(index * 0.06, 0.3) }}>
-              <ProductCard product={product} media={resolveProductMedia(product)} onSelect={selectProduct} onAdd={handleAdd} onBuy={handleBuy} priority={index < 4} />
+              <ProductCard product={product} media={resolveProductMedia(product)} onSelect={handleBuy} onAdd={handleAdd} onBuy={handleBuy} priority={index < 4} />
             </motion.div>
           ))}
         </div>
@@ -670,7 +671,6 @@ export const HomeView: React.FC = () => {
                 onClick={() => {
                   if (!reviewedProduct) return;
                   selectProduct(reviewedProduct);
-                  setView("details");
                 }}
               >
                 <div className="mb-2 text-primary">{Array.from({ length: Math.max(1, Math.min(5, review.rating || 5)) }).map((_, index) => <span key={`${review.id}-star-${index}`}>★</span>)}</div>
@@ -687,4 +687,3 @@ export const HomeView: React.FC = () => {
     </div>
   );
 };
-

@@ -50,8 +50,8 @@ export const SupportView: React.FC = () => {
       }
 
       setSent(true);
-    } catch (err: any) {
-      setError(err.message || "Erro ao enviar. Tente novamente.");
+    } catch (_err: any) {
+      setError("Nao foi possivel enviar sua mensagem. Tente novamente.");
     } finally {
       setSending(false);
     }

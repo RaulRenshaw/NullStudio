@@ -28,7 +28,7 @@ export default async function handler(req: any, res: any) {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
 
   if (req.method === "OPTIONS") return res.status(200).end();
-  if (req.method !== "POST") return res.status(405).json({ error: "Only POST method is permitted at this endpoint." });
+  if (req.method !== "POST") return res.status(405).json({ error: "Metodo nao permitido." });
   if (!isAllowed) return res.status(403).json({ error: "Origem nao autorizada." });
 
   try {
@@ -42,7 +42,7 @@ export default async function handler(req: any, res: any) {
     const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
     const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY || "";
     if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey) {
-      return res.status(500).json({ error: "Configuracao Supabase incompleta no servidor." });
+      return res.status(500).json({ error: "Servico temporariamente indisponivel." });
     }
 
     const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);
@@ -50,7 +50,7 @@ export default async function handler(req: any, res: any) {
 
     const { data: userData, error: userError } = await supabaseAuth.auth.getUser(accessToken);
     if (userError || !userData?.user?.id) {
-      return res.status(401).json({ error: "Token de autenticacao invalido." });
+      return res.status(401).json({ error: "Sessao invalida. Faca login novamente." });
     }
 
     const sanitized = items
@@ -108,9 +108,7 @@ export default async function handler(req: any, res: any) {
     });
 
     const stripe = getStripe();
-    if (!stripe) {
-      return res.status(401).json({ error: "Chave STRIPE_SECRET_KEY nao encontrada no servidor." });
-    }
+    if (!stripe) return res.status(500).json({ error: "Servico temporariamente indisponivel." });
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ["card"],
@@ -127,6 +125,6 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ id: session.id, url: session.url });
   } catch (err: any) {
     console.error("Vercel Serverless Stripe Error:", err.message);
-    return res.status(500).json({ error: err?.message || "Erro interno ao processar stripe checkout" });
+    return res.status(500).json({ error: "Nao foi possivel iniciar o pagamento com cartao." });
   }
 }
