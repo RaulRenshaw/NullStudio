@@ -205,7 +205,6 @@ async function startServer() {
   app.post("/api/create-pix-charge", async (req, res) => {
     try {
       const { createClient } = await import("@supabase/supabase-js");
-      const cryptoMod = await import("node:crypto");
       const { accessToken, items } = req.body || {};
       if (!Array.isArray(items) || !items.length)
         return res.status(400).json({ error: "Carrinho vazio." });
@@ -267,8 +266,26 @@ async function startServer() {
       const subtotal = orderItems.reduce((acc: number, item: any) => acc + item.price * item.quantity, 0);
       const shipping = subtotal > 500 ? 0 : 25;
       const grandTotal = subtotal + shipping;
-      const orderId = cryptoMod.default.randomUUID();
       const displayId = `PIX-${Date.now()}`;
+      const insertOrder = await supabaseAdmin
+        .from("orders")
+        .insert({
+          display_id: displayId,
+          user_id: userData.user.id,
+          user_email: userData.user.email || null,
+          items: orderItems,
+          subtotal,
+          grand_total: grandTotal,
+          status: "PENDING_PIX",
+          payment_status: "pending_pix",
+          date: new Date().toISOString().slice(0, 10),
+        })
+        .select("id")
+        .single();
+      if (insertOrder.error || !insertOrder.data?.id) {
+        return res.status(500).json({ error: `Falha ao registrar pedido: ${insertOrder.error?.message || "sem id retornado"}` });
+      }
+      const orderId = String(insertOrder.data.id);
 
       const paymentResult: any = await mpPayment.create({
         body: {
@@ -289,21 +306,12 @@ async function startServer() {
       if (!brCode || !qrCodeBase64 || !paymentId)
         return res.status(502).json({ error: "Resposta Pix sem dados de QR Code/ID do pagamento." });
 
-      const insertOrder = await supabaseAdmin.from("orders").insert({
-        id: orderId,
-        display_id: displayId,
-        user_id: userData.user.id,
-        user_email: userData.user.email || null,
-        items: orderItems,
-        subtotal,
-        grand_total: grandTotal,
-        status: "PENDING_PIX",
-        payment_status: "pending_pix",
-        payment_intent_id: paymentId,
-        date: new Date().toISOString().slice(0, 10),
-      });
-      if (insertOrder.error)
-        return res.status(500).json({ error: `Falha ao registrar pedido: ${insertOrder.error.message}` });
+      const updateOrder = await supabaseAdmin
+        .from("orders")
+        .update({ payment_intent_id: paymentId })
+        .eq("id", orderId);
+      if (updateOrder.error)
+        return res.status(500).json({ error: `Falha ao atualizar pedido com pagamento Pix: ${updateOrder.error.message}` });
 
       return res.status(200).json({
         orderId,

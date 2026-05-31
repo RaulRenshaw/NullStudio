@@ -43,6 +43,17 @@ export const supabaseDb = {
     return !error;
   },
 
+  async insertCategory(name: string, slug: string): Promise<Category | null> {
+    if (!supabase) return null;
+    const { data, error } = await supabase
+      .from("categories")
+      .insert({ name, slug })
+      .select("id, name, slug")
+      .single();
+    if (error || !data) return null;
+    return data as Category;
+  },
+
   async deleteCategory(id: string): Promise<boolean> {
     if (!supabase) return false;
     const { error } = await supabase.from("categories").delete().eq("id", id);
@@ -136,10 +147,9 @@ export const supabaseDb = {
     return !error;
   },
 
-  async insertProduct(product: Product): Promise<boolean> {
-    if (!supabase) return false;
-    const { error } = await supabase.from("products").insert({
-      id: product.id,
+  async insertProduct(product: Omit<Product, "id">): Promise<Product | null> {
+    if (!supabase) return null;
+    const { data, error } = await supabase.from("products").insert({
       name: product.name,
       category: product.category,
       price: product.price,
@@ -162,8 +172,24 @@ export const supabaseDb = {
       featured_order: product.featuredOrder ?? null,
       is_featured: product.isFeatured ?? false,
       specs: product.specs ?? null,
-    });
-    return !error;
+    }).select("id, name, category, price, stock, original_price, discount, tag, description, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured").single();
+    if (error || !data) return null;
+    return {
+      ...data,
+      stock: Number.isFinite(Number((data as any).stock)) ? Math.max(0, Math.floor(Number((data as any).stock))) : undefined,
+      originalPrice: (data as any).original_price ?? (data as any).originalPrice,
+      reviewsCount: (data as any).reviews_count ?? (data as any).reviewsCount,
+      soldCount: (data as any).sold_count ?? (data as any).soldCount ?? 0,
+      hoverVideoUrl: (data as any).hover_video_url ?? (data as any).hoverVideoUrl,
+      mobileImageUrl: (data as any).mobile_image_url ?? (data as any).mobileImageUrl,
+      showcaseSubtitle: (data as any).showcase_subtitle ?? (data as any).showcaseSubtitle,
+      showcaseBadge: (data as any).showcase_badge ?? (data as any).showcaseBadge,
+      showcaseAccent: (data as any).showcase_accent ?? (data as any).showcaseAccent,
+      featuredOrder: (data as any).featured_order ?? (data as any).featuredOrder,
+      isFeatured: (data as any).is_featured ?? (data as any).isFeatured,
+      specs: typeof (data as any).specs === "string" ? JSON.parse((data as any).specs) : (data as any).specs,
+      gallery: typeof (data as any).gallery === "string" ? JSON.parse((data as any).gallery) : (data as any).gallery,
+    } as Product;
   },
 
   async deleteProduct(id: string): Promise<boolean> {

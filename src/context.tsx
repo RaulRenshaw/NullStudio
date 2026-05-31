@@ -506,12 +506,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ── Products CRUD ────────────────────────────────────────────────────────
   const addProduct = async (prod: Omit<Product, "id">) => {
     if (!isAdmin()) return;
+    if (supabase) {
+      const inserted = await supabaseDb.insertProduct({ ...prod, stock: Math.max(0, Math.floor(Number(prod.stock) || 0)) });
+      if (!inserted) throw new Error("Falha ao salvar produto no Supabase.");
+      setProducts(prev => [inserted, ...prev]);
+      return;
+    }
     const newProd: Product = { ...prod, stock: Math.max(0, Math.floor(Number(prod.stock) || 0)), id: crypto.randomUUID() };
     setProducts(prev => [newProd, ...prev]);
-    if (supabase) {
-      const ok = await supabaseDb.insertProduct(newProd);
-      if (!ok) throw new Error("Falha ao salvar produto no Supabase.");
-    }
   };
 
   const updateProduct = async (prod: Product) => {
@@ -535,9 +537,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ── Categories CRUD ──────────────────────────────────────────────────────
   const addCategory = async (name: string) => {
     if (!isAdmin()) return;
-    const newCat: Category = { id: crypto.randomUUID(), name, slug: name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-") };
+    const slug = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-");
+    if (supabase) {
+      const inserted = await supabaseDb.insertCategory(name, slug);
+      if (!inserted) throw new Error("Falha ao salvar categoria no Supabase.");
+      setCategories(prev => [...prev, inserted]);
+      return;
+    }
+    const newCat: Category = { id: crypto.randomUUID(), name, slug };
     setCategories(prev => [...prev, newCat]);
-    if (supabase) await supabaseDb.upsertCategory(newCat);
   };
 
   const updateCategory = async (id: string, name: string) => {
