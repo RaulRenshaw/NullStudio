@@ -575,9 +575,7 @@ export const HomeView: React.FC = () => {
         )}
       </div>
       <TruckTextReveal
-        subtitle="Entrega nacional · Checkout seguro · Garantia oficial VOID"
-        eyebrow="VOID Featured Drop"
-        text="Showcase Deck"
+        subtitle="Entrega nacional · Checkout seguro · Garantia oficial VOIDX"
       />
 
       {showcaseItems.length > 0 ? (
