@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ImagePlus, Plus, Save, Trash2, Upload } from "lucide-react";
+import { CheckCircle2, ImagePlus, Save, Trash2, Upload } from "lucide-react";
 import { Product } from "../../types";
 import { useHomeConfig } from "../../hooks/useHomeConfig";
 

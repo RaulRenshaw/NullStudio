@@ -27,6 +27,25 @@ interface MediaItem {
   thumb: string;
 }
 
+const FractionalStars: React.FC<{ rating: number; size?: string }> = ({ rating, size = "h-4 w-4" }) => {
+  const safe = Math.max(0, Math.min(5, Number(rating) || 0));
+  return (
+    <div className="flex items-center text-primary">
+      {[0, 1, 2, 3, 4].map((idx) => {
+        const fillPct = Math.max(0, Math.min(100, (safe - idx) * 100));
+        return (
+          <span key={idx} className="relative inline-flex">
+            <Star className={`${size} text-primary/25`} />
+            <span className="absolute inset-0 overflow-hidden" style={{ width: `${fillPct}%` }}>
+              <Star className={`${size} fill-current text-primary`} />
+            </span>
+          </span>
+        );
+      })}
+    </div>
+  );
+};
+
 export const ProductDetailsView: React.FC = () => {
   const { products, selectedProduct, addToCart, setView, favorites, toggleFavorite, currentUser } = useApp();
   const product = products.find((p) => p.id === selectedProduct?.id) || selectedProduct || products[0];
@@ -94,7 +113,7 @@ export const ProductDetailsView: React.FC = () => {
   }
 
   const avgRating = reviews.length ? reviews.reduce((acc, r) => acc + Number(r.rating || 0), 0) / reviews.length : Number(product.rating || 0);
-  const ratingDisplay = avgRating ? avgRating.toFixed(1) : "4.9";
+  const ratingDisplay = avgRating ? avgRating.toFixed(2) : "4.90";
   const installments = (product.price / 12).toFixed(2).replace(".", ",");
   const urgencyStock = typeof product.stock === "number" ? Math.max(0, product.stock) : 8;
   const activeViewers = 11 + (Number(product.id?.slice(-1)) || 0);
@@ -278,7 +297,7 @@ export const ProductDetailsView: React.FC = () => {
 
           <div className="flex items-center gap-2 text-sm text-on-surface-variant">
             <span className="font-bold text-on-surface">{ratingDisplay}</span>
-            <div className="flex items-center text-primary">{[...Array(5)].map((_, i) => <Star key={i} className={`h-4 w-4 ${i < Math.round(avgRating || 5) ? "fill-current" : "opacity-25"}`} />)}</div>
+            <FractionalStars rating={avgRating || 0} size="h-4 w-4" />
             <span>({reviews.length || product.reviewsCount || 248} avaliacoes)</span>
           </div>
 
@@ -436,7 +455,9 @@ export const ProductDetailsView: React.FC = () => {
                 <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-on-primary">{(review.user_id || "U").slice(0, 1).toUpperCase()}</span><span className="text-sm font-semibold">Usuario</span></div>
                 <span className="text-xs text-on-surface-variant">{new Date(review.created_at).toLocaleDateString("pt-BR")}</span>
               </div>
-              <div className="mb-2 flex text-primary">{[...Array(5)].map((_, i) => <Star key={i} className={`h-4 w-4 ${i < review.rating ? "fill-current" : "opacity-25"}`} />)}</div>
+              <div className="mb-2">
+                <FractionalStars rating={Number(review.rating || 0)} size="h-4 w-4" />
+              </div>
               <p className="text-sm text-on-surface-variant">{review.text}</p>
               {((review.image_urls && review.image_urls.length > 0) || review.image_url) ? (
                 <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3">

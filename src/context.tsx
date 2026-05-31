@@ -694,15 +694,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const signInWithGoogle = async (): Promise<{ success: boolean; message: string }> => {
     if (!supabase) return { success: false, message: "O banco de dados do Supabase não foi configurado de forma completa nestas credenciais do projeto." };
     try {
-      const configuredPublicUrl = String((import.meta as any).env?.VITE_PUBLIC_SITE_URL || "").trim();
-      const host = window.location.hostname;
-      const isLocalHost =
-        host === "localhost" ||
-        host === "127.0.0.1" ||
-        host === "::1" ||
-        host.endsWith(".local");
-      // Em ambiente local, nunca usar URL de produ??o do .env para OAuth callback.
-      const redirectTo = isLocalHost ? window.location.origin : (configuredPublicUrl || window.location.origin);
+      const redirectTo = window.location.origin;
       const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo, queryParams: { prompt: "select_account" } } });
       if (error) throw error;
       return { success: true, message: "Redirecionando para autenticação oficial do Google..." };

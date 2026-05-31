@@ -197,7 +197,17 @@ async function createOrderFromSession(sessionId: string) {
 async function startServer() {
   const app = express();
   const PORT = 3000;
-  app.use(compression());
+  app.use(
+    compression({
+      level: 6,
+      threshold: 1024,
+      filter: (req, res) => {
+        const url = req.url || "";
+        if (/\.(?:png|jpe?g|gif|webp|avif|mp4|webm|zip|gz|br)$/i.test(url)) return false;
+        return compression.filter(req, res);
+      },
+    }),
+  );
 
   app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), async (req, res) => {
     try {
@@ -633,7 +643,17 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        maxAge: "1y",
+        immutable: true,
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith(".html")) {
+            res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+          }
+        },
+      }),
+    );
     app.get("*", (req, res) => res.sendFile(path.join(distPath, "index.html")));
   }
 
