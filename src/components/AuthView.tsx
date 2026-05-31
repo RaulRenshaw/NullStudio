@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { useApp } from "../context";
 import { ShieldCheck, User, Mail, Lock, LogOut, CheckCircle2, UserCheck, Eye, EyeOff, Database } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { loadCheckoutIntent } from "./CartView";
 
 export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) => {
   const {
@@ -13,6 +15,7 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
     isSupabaseConnected
   } = useApp();
 
+  const navigate = useNavigate();
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -56,7 +59,13 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
         if (res.success) {
           setSuccessMsg(res.message);
           setTimeout(() => {
-            setView((fallbackView as any) || "home");
+            // Verificar se existe intenção de checkout pendente
+            const intent = loadCheckoutIntent();
+            if (intent?.redirectAfterLogin) {
+              navigate(intent.redirectAfterLogin);
+            } else {
+              setView((fallbackView as any) || "home");
+            }
           }, 1500);
         } else {
           setErrorMsg(res.message);
@@ -69,7 +78,14 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
             if (res.user?.role === "Administrador" || fallbackView === "admin") {
               setView("admin");
             } else {
-              setView("home");
+              // Verificar se existe intenção de checkout pendente
+              const intent = loadCheckoutIntent();
+              if (intent?.redirectAfterLogin) {
+                // Não limpar a intenção aqui — CartView vai lê-la e limpar
+                navigate(intent.redirectAfterLogin);
+              } else {
+                setView("home");
+              }
             }
           }, 1500);
         } else {

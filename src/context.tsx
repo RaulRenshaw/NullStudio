@@ -737,11 +737,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           localStorage.removeItem(key);
         }
       }
+
+      // Preservar intenção de checkout (sessionStorage) para redirecionar após novo login
+      const checkoutIntent = sessionStorage.getItem("voidshop_checkout_intent");
       sessionStorage.clear();
+      if (checkoutIntent) {
+        sessionStorage.setItem("voidshop_checkout_intent", checkoutIntent);
+      }
     } catch {}
 
+    // Preservar o cart atual como guest para que o merge funcione no próximo login
+    // (necessário porque a remote hydration do Supabase sobrescreve o localStorage)
+    const currentCartSnapshot = cartRef.current;
+    if (currentCartSnapshot && currentCartSnapshot.length > 0) {
+      try {
+        localStorage.setItem("electro_cart_guest", JSON.stringify(currentCartSnapshot));
+      } catch {}
+    }
+
     setCurrentUser(null);
-    setCart([]);
+    setCart(currentCartSnapshot || []);
     remoteCartHydratedRef.current = null;
     setViewState("home");
   };
