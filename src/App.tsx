@@ -376,10 +376,11 @@ const AppContent: React.FC = () => {
 
   useEffect(() => {
     const handler = (e: Event) => {
-      const detail = (e as CustomEvent<{ view?: string; source?: string }>).detail;
+      const detail = (e as CustomEvent<{ view?: string; source?: string; product?: any }>).detail;
       const view = detail?.view;
       if (!view) return;
-      const target = viewToPath(view as any, selectedProduct);
+      const productForRoute = detail?.product ?? selectedProduct;
+      const target = viewToPath(view as any, productForRoute);
       if (target !== location.pathname) navigate(target);
     };
     window.addEventListener("voidnav", handler as EventListener);

@@ -128,20 +128,20 @@ export default async function handler(req: any, res: any) {
   res.setHeader("Access-Control-Allow-Methods", "POST,OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   if (req.method === "OPTIONS") { res.status(200).end(); return; }
-  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+  if (req.method !== "POST") return res.status(405).json({ error: "Metodo nao permitido." });
 
   const body = req.body;
   const accessToken = body?.accessToken;
 
   if (body?.type === "set-support-email") {
-    if (!accessToken) return res.status(401).json({ error: "Sessao ausente." });
+    if (!accessToken) return res.status(401).json({ error: "Sessao invalida. Faca login novamente." });
     const { createClient } = await import("@supabase/supabase-js");
     const sbAuth = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const sbAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
     const { data: authData, error: authError } = await sbAuth.auth.getUser(accessToken);
-    if (authError || !authData?.user?.id) return res.status(401).json({ error: "Token invalido." });
+    if (authError || !authData?.user?.id) return res.status(401).json({ error: "Sessao invalida. Faca login novamente." });
     const profile = await getProfileWithFallback(sbAdmin, authData.user.id);
-    if (!profile || profile.role !== "Administrador") return res.status(403).json({ error: "Nao autorizado." });
+    if (!profile || profile.role !== "Administrador") return res.status(403).json({ error: "Acesso negado." });
     const email = (body.email || "").trim();
     if (!email || !email.includes("@")) return res.status(400).json({ error: "Email invalido." });
     supportEmail = email;
@@ -154,12 +154,12 @@ export default async function handler(req: any, res: any) {
 
   try {
     if (body?.type === "order") {
-      if (!accessToken) return res.status(401).json({ error: "Sessao ausente." });
+      if (!accessToken) return res.status(401).json({ error: "Sessao invalida. Faca login novamente." });
       const { createClient } = await import("@supabase/supabase-js");
       const sbAuth = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       const sbAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
       const { data: authData, error: authError } = await sbAuth.auth.getUser(accessToken);
-      if (authError || !authData?.user?.id) return res.status(401).json({ error: "Token invalido." });
+      if (authError || !authData?.user?.id) return res.status(401).json({ error: "Sessao invalida. Faca login novamente." });
 
       const orderId = String(body?.order?.id || "").trim();
       if (!orderId) return res.status(400).json({ error: "Pedido invalido." });
@@ -178,7 +178,7 @@ export default async function handler(req: any, res: any) {
         : null;
       const dbOrder = (primaryOrder.error ? legacyOrder?.data : primaryOrder.data) as any;
       if (!dbOrder) return res.status(404).json({ error: "Pedido nao encontrado." });
-      if (dbOrder.user_id !== authData.user.id) return res.status(403).json({ error: "Pedido nao pertence ao usuario logado." });
+      if (dbOrder.user_id !== authData.user.id) return res.status(403).json({ error: "Pedido nao disponivel para esta conta." });
       if (dbOrder.payment_status && dbOrder.payment_status !== "paid" && dbOrder.status !== "PAID") {
         return res.status(422).json({ error: "Pedido ainda nao foi pago." });
       }
@@ -206,9 +206,9 @@ export default async function handler(req: any, res: any) {
       await sendViaResend(supportEmail, subject || `[Suporte VOID] ${topic}`, supportEmailHtml({ senderName, senderEmail, topic, message }));
       return res.status(200).json({ success: true });
     }
-    return res.status(400).json({ error: "Tipo invalido." });
+    return res.status(400).json({ error: "Solicitacao invalida." });
   } catch (err: any) {
     console.error("send-email error:", err.message);
-    return res.status(500).json({ error: err.message || "Erro interno." });
+    return res.status(500).json({ error: "Nao foi possivel enviar o email." });
   }
 }

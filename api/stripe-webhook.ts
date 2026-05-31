@@ -33,11 +33,11 @@ export const config = {
 };
 
 export default async function handler(req: any, res: any) {
-  if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
+  if (req.method !== "POST") return res.status(405).send("Metodo nao permitido.");
 
   try {
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || "";
-    if (!webhookSecret) return res.status(500).send("Webhook secret missing");
+    if (!webhookSecret) return res.status(500).send("Servico temporariamente indisponivel.");
 
     const rawBody = await readRawBody(req);
     const signature = req.headers["stripe-signature"] as string;
@@ -50,7 +50,7 @@ export default async function handler(req: any, res: any) {
 
       const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
       const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY || "";
-      if (!supabaseUrl || !serviceRole) return res.status(500).send("Supabase server config missing");
+      if (!supabaseUrl || !serviceRole) return res.status(500).send("Servico temporariamente indisponivel.");
 
       const supabase = createClient(supabaseUrl, serviceRole);
       const existsByStripe = await supabase
@@ -139,6 +139,6 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ received: true });
   } catch (err: any) {
     console.error("stripe-webhook error:", err.message);
-    return res.status(400).send(`Webhook Error: ${err.message}`);
+    return res.status(400).send("Falha ao processar notificacao de pagamento.");
   }
 }

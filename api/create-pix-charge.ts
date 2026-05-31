@@ -43,14 +43,14 @@ export default async function handler(req: any, res: any) {
   res.setHeader("Access-Control-Allow-Methods", "POST,OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
   if (req.method === "OPTIONS") return res.status(200).end();
-  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+  if (req.method !== "POST") return res.status(405).json({ error: "Metodo nao permitido." });
 
   try {
     const { accessToken, items } = req.body || {};
 
-    if (!accessToken) return res.status(401).json({ error: "Token de autenticaÃƒÂ§ÃƒÂ£o ausente." });
+    if (!accessToken) return res.status(401).json({ error: "Sessao invalida. Faca login novamente." });
     if (!items || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: "Carrinho vazio ou invÃƒÂ¡lido." });
+      return res.status(400).json({ error: "Carrinho vazio ou invalido." });
     }
 
     const supabaseUrl = asText(process.env.VITE_SUPABASE_URL);
@@ -59,17 +59,17 @@ export default async function handler(req: any, res: any) {
     const mpAccessToken = asText(process.env.MP_ACCESS_TOKEN);
 
     if (!supabaseUrl || !supabaseAnonKey || !serviceRole) {
-      return res.status(500).json({ error: "ConfiguraÃƒÂ§ÃƒÂ£o Supabase incompleta no servidor." });
+      return res.status(500).json({ error: "Servico temporariamente indisponivel." });
     }
     if (!mpAccessToken) {
-      return res.status(500).json({ error: "Chave MP_ACCESS_TOKEN nÃƒÂ£o configurada no servidor." });
+      return res.status(500).json({ error: "Servico temporariamente indisponivel." });
     }
 
     // Validate user token
     const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);
     const { data: userData, error: userError } = await supabaseAuth.auth.getUser(accessToken);
     if (userError || !userData?.user?.id) {
-      return res.status(401).json({ error: "Token de autenticaÃƒÂ§ÃƒÂ£o invÃƒÂ¡lido." });
+      return res.status(401).json({ error: "Sessao invalida. Faca login novamente." });
     }
     const userId = userData.user.id;
     const userEmail = userData.user.email || "";
@@ -199,7 +199,7 @@ export default async function handler(req: any, res: any) {
       }))
       .filter((it: any) => !!it.productId);
 
-    if (!sanitized.length) return res.status(400).json({ error: "Nenhum item vÃƒÂ¡lido no carrinho." });
+    if (!sanitized.length) return res.status(400).json({ error: "Nenhum item valido no carrinho." });
 
     const ids = [...new Set(sanitized.map((it: any) => it.productId))];
     const { data: dbProducts, error: prodErr } = await supabaseAdmin
@@ -235,7 +235,7 @@ export default async function handler(req: any, res: any) {
 
     const grandTotalCents = Math.round(grandTotal * 100);
     if (grandTotalCents < 100) {
-      return res.status(400).json({ error: "Valor mÃƒÂ­nimo para PIX ÃƒÂ© R$1,00." });
+      return res.status(400).json({ error: "Valor minimo para PIX e R$1,00." });
     }
 
     // Create MercadoPago PIX payment
@@ -279,7 +279,7 @@ export default async function handler(req: any, res: any) {
 
     const pixData = payment?.point_of_interaction?.transaction_data;
     if (!pixData?.qr_code || !pixData?.qr_code_base64) {
-      return res.status(500).json({ error: "MercadoPago nÃƒÂ£o retornou QR Code PIX vÃƒÂ¡lido." });
+      return res.status(500).json({ error: "Nao foi possivel gerar o QR Code PIX. Tente novamente." });
     }
 
     // Persist order in PENDING state
@@ -302,7 +302,7 @@ export default async function handler(req: any, res: any) {
 
     if (insertErr || !inserted) {
       console.error("Error inserting PIX order:", insertErr);
-      return res.status(500).json({ error: "Falha ao registrar pedido no banco." });
+      return res.status(500).json({ error: "Nao foi possivel registrar o pedido. Tente novamente." });
     }
 
     return res.status(200).json({
@@ -318,8 +318,7 @@ export default async function handler(req: any, res: any) {
   } catch (err: any) {
     console.error("create-pix-charge error:", err);
     return res.status(502).json({
-      error: `Falha ao criar cobrança PIX no Mercado Pago: ${err?.message || "erro desconhecido"}`,
-      cause: err?.cause || null,
+      error: "Nao foi possivel iniciar o pagamento PIX. Tente novamente em instantes.",
     });
   }
 }

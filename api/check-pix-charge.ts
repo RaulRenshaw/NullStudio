@@ -9,15 +9,15 @@ export default async function handler(req: any, res: any) {
   res.setHeader("Access-Control-Allow-Methods", "POST,OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
   if (req.method === "OPTIONS") return res.status(200).end();
-  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+  if (req.method !== "POST") return res.status(405).json({ error: "Metodo nao permitido." });
 
   try {
     const authHeader = asText(req.headers?.authorization);
     const accessToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : asText(req.body?.accessToken);
     const orderId = asText(req.body?.orderId);
 
-    if (!accessToken) return res.status(401).json({ error: "Token de autenticação ausente." });
-    if (!orderId) return res.status(400).json({ error: "orderId ausente." });
+    if (!accessToken) return res.status(401).json({ error: "Sessao invalida. Faca login novamente." });
+    if (!orderId) return res.status(400).json({ error: "Pedido invalido." });
 
     const supabaseUrl = asText(process.env.VITE_SUPABASE_URL);
     const supabaseAnonKey = asText(process.env.VITE_SUPABASE_ANON_KEY);
@@ -25,17 +25,15 @@ export default async function handler(req: any, res: any) {
     const mpAccessToken = asText(process.env.MP_ACCESS_TOKEN);
 
     if (!supabaseUrl || !supabaseAnonKey || !serviceRole || !mpAccessToken) {
-      return res.status(500).json({ error: "Configuração de servidor incompleta." });
+      return res.status(500).json({ error: "Servico temporariamente indisponivel." });
     }
 
-    // Validate user
     const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);
     const { data: userData, error: userError } = await supabaseAuth.auth.getUser(accessToken);
     if (userError || !userData?.user?.id) {
-      return res.status(401).json({ error: "Token de autenticação inválido." });
+      return res.status(401).json({ error: "Sessao invalida. Faca login novamente." });
     }
 
-    // Fetch order from DB to get payment_intent_id
     const supabaseAdmin = createClient(supabaseUrl, serviceRole);
     const { data: order, error: orderErr } = await supabaseAdmin
       .from("orders")
@@ -44,10 +42,9 @@ export default async function handler(req: any, res: any) {
       .maybeSingle();
 
     if (orderErr || !order) {
-      return res.status(404).json({ error: "Pedido não encontrado." });
+      return res.status(404).json({ error: "Pedido nao encontrado." });
     }
 
-    // Already resolved — return current status without hitting MP API again
     const alreadyDone = ["PAID", "CANCELLED", "REFUNDED"].includes(String(order.status).toUpperCase());
     if (alreadyDone) {
       return res.status(200).json({ status: order.status, orderId: order.id });
@@ -58,7 +55,6 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ status: order.status || "AWAITING_PAYMENT", orderId: order.id });
     }
 
-    // Poll MercadoPago for live status
     const mpClient = new MercadoPagoConfig({ accessToken: mpAccessToken });
     const paymentClient = new Payment(mpClient);
     const payment: any = await paymentClient.get({ id: paymentId });
@@ -86,6 +82,6 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ status: order.status || "AWAITING_PAYMENT", orderId: order.id, mpStatus });
   } catch (err: any) {
     console.error("check-pix-charge error:", err?.message || err);
-    return res.status(500).json({ error: err?.message || "Erro ao verificar status do PIX." });
+    return res.status(500).json({ error: "Nao foi possivel verificar o status do PIX." });
   }
 }

@@ -49,7 +49,7 @@ export const AdminView: React.FC = () => {
       if (!res.ok) throw new Error(responseData.error || "Falha.");
       setSupportEmail(responseData.supportEmail);
       setSettingsMsg({ type: "success", text: "Email atualizado: " + responseData.supportEmail });
-    } catch (err: any) { setSettingsMsg({ type: "error", text: err.message || "Erro." }); }
+    } catch (_err: any) { setSettingsMsg({ type: "error", text: "Nao foi possivel salvar as configuracoes." }); }
     finally { setLoadingEmail(false); }
   };
 

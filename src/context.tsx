@@ -465,9 +465,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const selectProduct = useCallback((product: Product) => {
     setSelectedProduct(product);
-    setView("details");
+    setViewState("details");
+    try {
+      window.dispatchEvent(
+        new CustomEvent("voidnav", {
+          detail: { view: "details", source: "context", product },
+        })
+      );
+    } catch {}
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [setView]);
+  }, []);
 
   const selectProductFromRoute = useCallback((product: Product | null) => {
     setSelectedProduct(product);
@@ -700,7 +707,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (error) throw error;
       return { success: true, message: "Redirecionando para autenticação oficial do Google..." };
     } catch (err: any) {
-      return { success: false, message: err.message || "Falha na chamada com o servidor de login." };
+      return { success: false, message: "Nao foi possivel concluir o login agora. Tente novamente." };
     }
   };
 
@@ -863,4 +870,3 @@ export const useApp = () => {
   if (!context) throw new Error("useApp must be used within an AppProvider");
   return context;
 };
-

@@ -290,7 +290,7 @@ export const CartView: React.FC = () => {
     setPixStatusMessage(null);
     try {
       const accessToken = await getValidSession();
-      if (!accessToken) throw new Error("SessÃƒÂ£o invÃƒÂ¡lida. FaÃƒÂ§a login novamente.");
+      if (!accessToken) throw new Error("Sessao invalida. Faca login novamente.");
       const response = await fetch("/api/create-pix-charge", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -314,15 +314,15 @@ export const CartView: React.FC = () => {
           });
           setPixLifecycle("pending");
           setPaymentMethod("pix");
-          setPixStatusMessage("VocÃª jÃ¡ possui um PIX pendente. Clique em \"Continuar com PIX\" para retomar.");
+          setPixStatusMessage("Voce ja possui um PIX pendente. Clique em \"Continuar com PIX\" para retomar.");
           return;
         }
-        throw new Error(data?.error || "Falha ao gerar cobranÃ§a PIX.");
+        throw new Error(data?.error || "Falha ao gerar cobranca PIX.");
       }
 
       // PIX jÃƒÂ¡ pago (detectado na criaÃƒÂ§ÃƒÂ£o)
       if (data?.existing && data?.alreadyPaid) {
-        setPixStatusMessage("Esse PIX jÃƒÂ¡ foi pago. Redirecionando para seus pedidos...");
+        setPixStatusMessage("Esse PIX ja foi pago. Redirecionando para seus pedidos...");
         clearCart();
         await reloadOrders();
         setTimeout(() => setView("orders-history"), 1500);
@@ -341,11 +341,11 @@ export const CartView: React.FC = () => {
           });
           setPixLifecycle("pending");
           setPixStatusMessage(
-            "NÃƒÂ£o foi possÃƒÂ­vel recuperar o QR Code do PIX. Tente novamente em instantes."
+            "Nao foi possivel recuperar o QR Code do PIX. Tente novamente em instantes."
           );
           return;
         }
-        throw new Error(data?.error || "Falha ao gerar cobranÃƒÂ§a PIX.");
+        throw new Error(data?.error || "Falha ao gerar cobranca PIX.");
       }
 
       setPixData({
@@ -359,7 +359,7 @@ export const CartView: React.FC = () => {
       setPixModalOpen(true);
 
       if (data?.existing) {
-        setPixStatusMessage("VocÃƒÂª jÃƒÂ¡ tinha um PIX pendente. Continue o pagamento por aqui.");
+        setPixStatusMessage("Voce ja tinha um PIX pendente. Continue o pagamento por aqui.");
       }
     } catch (err: any) {
       setApiError(err?.message || "Erro no checkout PIX.");
@@ -374,7 +374,7 @@ export const CartView: React.FC = () => {
     setApiError(null);
     try {
       const accessToken = await getValidSession();
-      if (!accessToken) throw new Error("SessÃƒÂ£o invÃƒÂ¡lida. FaÃƒÂ§a login novamente.");
+      if (!accessToken) throw new Error("Sessao invalida. Faca login novamente.");
       const response = await fetch("/api/create-checkout-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -442,7 +442,7 @@ export const CartView: React.FC = () => {
       checkoutForm.numero,
     ];
     if (required.some((f) => !String(f).trim())) {
-      setValidationError("Preencha nome, e-mail, telefone, CEP, rua e nÃƒÂºmero.");
+      setValidationError("Preencha nome, e-mail, telefone, CEP, rua e numero.");
       return;
     }
     try {
@@ -463,7 +463,7 @@ export const CartView: React.FC = () => {
       );
       setCheckoutProfileReady(true);
       setValidationError(null);
-      setCheckoutSavedFeedback("InformaÃƒÂ§ÃƒÂµes salvas.");
+      setCheckoutSavedFeedback("Informacoes salvas.");
 
       setTimeout(async () => {
         setIsCheckoutInfoModalOpen(false);
@@ -475,7 +475,7 @@ export const CartView: React.FC = () => {
         }
       }, 380);
     } catch {
-      setValidationError("NÃƒÂ£o foi possÃƒÂ­vel salvar seus dados. Tente novamente.");
+      setValidationError("Nao foi possivel salvar seus dados. Tente novamente.");
     }
   };
 
@@ -487,7 +487,7 @@ export const CartView: React.FC = () => {
       setPixCopied(true);
       setTimeout(() => setPixCopied(false), 1800);
     } catch {
-      setApiError("NÃƒÂ£o foi possÃƒÂ­vel copiar o cÃƒÂ³digo PIX.");
+      setApiError("Nao foi possivel copiar o codigo PIX.");
     }
   };
 
@@ -584,7 +584,7 @@ export const CartView: React.FC = () => {
           <div className="flex-1 text-sm">
             <p className="font-bold text-primary">PIX aguardando pagamento</p>
             <p className="mt-0.5 text-xs text-on-surface-variant">
-              VocÃƒÂª tem um PIX pendente. EdiÃƒÂ§ÃƒÂµes no carrinho e troca de forma de pagamento estÃƒÂ£o bloqueadas atÃƒÂ© finalizar ou expirar.
+              Voce tem um PIX pendente. Edicoes no carrinho e troca de forma de pagamento estao bloqueadas ate finalizar ou expirar.
             </p>
           </div>
         </div>
@@ -593,7 +593,7 @@ export const CartView: React.FC = () => {
       {cart.length === 0 ? (
         <div className="rounded-lg border border-outline-variant bg-surface-container p-16 text-center">
           <Trash2 className="mx-auto h-12 w-12 text-outline" />
-          <h2 className="mt-3 text-xl font-bold">Seu carrinho estÃƒÂ¡ vazio</h2>
+          <h2 className="mt-3 text-xl font-bold">Seu carrinho esta vazio</h2>
           <button
             onClick={() => {
               setCategoryFilter(null);
@@ -601,7 +601,7 @@ export const CartView: React.FC = () => {
             }}
             className="mt-5 rounded-lg bg-primary px-6 py-3 text-xs font-bold uppercase tracking-wider text-on-primary"
           >
-            VER CATÃƒÂLOGO
+            VER CATALOGO
           </button>
         </div>
       ) : (
@@ -676,7 +676,7 @@ export const CartView: React.FC = () => {
                   <span className="text-on-surface-variant">Envio</span>
                   <span className="font-mono">
                     {estimatedShipping === 0 ? (
-                      <span className="font-bold text-primary">GRÃƒÂTIS</span>
+                      <span className="font-bold text-primary">GRATIS</span>
                     ) : (
                       `R$${estimatedShipping.toFixed(2).replace(".", ",")}`
                     )}
@@ -704,9 +704,9 @@ export const CartView: React.FC = () => {
                       ? "border-primary bg-primary/10 text-primary"
                       : "border-outline-variant text-on-surface-variant"
                   }`}
-                  title={pixLocked ? "Bloqueado: cancele o PIX para trocar o mÃƒÂ©todo" : undefined}
+                  title={pixLocked ? "Bloqueado: cancele o PIX para trocar o metodo" : undefined}
                 >
-                  CartÃƒÂ£o
+                  Cartao
                 </button>
                 <button
                   type="button"
@@ -719,7 +719,7 @@ export const CartView: React.FC = () => {
                       ? "border-primary bg-primary/10 text-primary"
                       : "border-outline-variant text-on-surface-variant"
                   }`}
-                  title={pixLocked ? "Bloqueado: PIX jÃƒÂ¡ ativo" : undefined}
+                  title={pixLocked ? "Bloqueado: PIX ja ativo" : undefined}
                 >
                   PIX
                 </button>
@@ -727,12 +727,12 @@ export const CartView: React.FC = () => {
 
               {pixLocked && (
                 <p className="mt-2 text-[11px] text-primary/80 font-mono">
-                  Ã°Å¸â€â€™ Pagamento bloqueado em PIX atÃƒÂ© finalizar ou expirar
+                  Pagamento bloqueado em PIX ate finalizar ou expirar
                 </p>
               )}
 
               <div className="mt-3 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-xs font-mono font-bold text-primary">
-                {paymentMethod === "pix" ? "Pagamento com PIX (Mercado Pago)" : "Pagamento com cartÃƒÂ£o"}
+                {paymentMethod === "pix" ? "Pagamento com PIX (Mercado Pago)" : "Pagamento com cartao"}
               </div>
 
               <button
@@ -790,7 +790,7 @@ export const CartView: React.FC = () => {
                   >
                     <X className="h-4 w-4" />
                   </button>
-                  <h4 className="mb-4 text-sm font-bold uppercase tracking-wider">Cadastre as informaÃƒÂ§ÃƒÂµes</h4>
+                  <h4 className="mb-4 text-sm font-bold uppercase tracking-wider">Cadastre as informacoes</h4>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 transition-all duration-200">
                     <input
@@ -846,7 +846,7 @@ export const CartView: React.FC = () => {
                     <input
                       value={checkoutForm.numero}
                       onChange={(e) => setCheckoutForm((p) => ({ ...p, numero: e.target.value }))}
-                      placeholder="NÃƒÂºmero *"
+                      placeholder="Numero *"
                       className="rounded-lg border border-outline-variant bg-surface-container px-3 py-2 text-sm"
                     />
                     <input
@@ -871,7 +871,7 @@ export const CartView: React.FC = () => {
                       onClick={saveCheckoutInfoAndProceed}
                       className="mt-2 rounded-lg bg-primary px-4 py-3 text-xs font-bold uppercase tracking-wider text-on-primary sm:col-span-2"
                     >
-                      AvanÃƒÂ§ar
+                      Avancar
                     </button>
                     {checkoutSavedFeedback ? (
                       <div className="sm:col-span-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-primary">
@@ -907,7 +907,7 @@ export const CartView: React.FC = () => {
                   </button>
                   <h4 className="mb-3 text-sm font-bold uppercase tracking-wider">Pague com PIX</h4>
                   <p className="mb-4 text-xs text-on-surface-variant">
-                    Escaneie o QR Code no app do banco ou copie o cÃƒÂ³digo.
+                    Escaneie o QR Code no app do banco ou copie o codigo.
                   </p>
                   <img
                     src={pixData.brCodeBase64}
@@ -925,7 +925,7 @@ export const CartView: React.FC = () => {
                       onClick={copyPixCode}
                       className="mt-2 w-full rounded-lg bg-primary py-2 text-xs font-bold uppercase tracking-wider text-on-primary"
                     >
-                      {pixCopied ? "Copiado!" : "Copiar cÃƒÂ³digo PIX"}
+                      {pixCopied ? "Copiado!" : "Copiar codigo PIX"}
                     </button>
                   </div>
                   <p className="mt-3 text-[11px] text-on-surface-variant">Pedido: {pixData.orderId}</p>
@@ -936,8 +936,8 @@ export const CartView: React.FC = () => {
                   ) : null}
                   <p className="mt-2 text-[11px] text-primary">
                     {pixPolling
-                      ? "Aguardando confirmaÃƒÂ§ÃƒÂ£o do pagamento..."
-                      : "Status do PIX indisponÃƒÂ­vel no momento."}
+                      ? "Aguardando confirmacao do pagamento..."
+                      : "Status do PIX indisponivel no momento."}
                   </p>
                 </div>
               </div>
