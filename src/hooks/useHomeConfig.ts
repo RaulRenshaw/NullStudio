@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { EditorialSection, HomePageConfig } from "../types";
-import { supabase } from "../lib/supabase";
+import { getAccessTokenWithRetry, supabase } from "../lib/supabase";
 
 const HOME_CONFIG_ID = "00000000-0000-0000-0000-000000000002";
 const STORAGE_KEY = "void_home_config";
@@ -282,6 +282,8 @@ export function useHomeConfig() {
       setLoading(false);
       return;
     }
+
+    await getAccessTokenWithRetry(3000);
 
     const [configResult, editorialSections] = await Promise.all([
       supabase.from("home_config").select("*").eq("id", HOME_CONFIG_ID).maybeSingle(),

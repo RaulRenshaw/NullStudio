@@ -23,7 +23,7 @@ export default async function handler(req: any, res: any) {
 
     const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
     const anonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
-    const serviceRole = process.env.VITE_SUPABASE_SERVICE_ROLE_KEY || "";
+    const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY || "";
     if (!supabaseUrl || !anonKey || !serviceRole) return res.status(500).json({ error: "Configuracao Supabase incompleta." });
 
     const supabaseAdmin = createClient(supabaseUrl, serviceRole);
