@@ -45,6 +45,17 @@ export const CartView: React.FC = () => {
     return Boolean(currentUser.name && currentUser.email && currentUser.phone && parsed.cep && parsed.rua && parsed.numero);
   }, [currentUser]);
 
+  async function getValidSession(maxWaitMs = 4000): Promise<string | null> {
+    if (!supabase) return null;
+    const start = Date.now();
+    while (Date.now() - start < maxWaitMs) {
+      const { data } = await supabase.auth.getSession();
+      if (data?.session?.access_token) return data.session.access_token;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    return null;
+  }
+
   useEffect(() => {
     if (!currentUser) {
       setCheckoutProfileReady(false);
@@ -105,8 +116,7 @@ export const CartView: React.FC = () => {
     if (!pixData?.orderId) return;
     const interval = setInterval(async () => {
       try {
-        const { data: sessionData } = supabase ? await supabase.auth.getSession() : { data: { session: null as any } };
-        const accessToken = sessionData?.session?.access_token;
+        const accessToken = await getValidSession();
         if (!accessToken) return;
 
         const res = await fetch("/api/check-pix-charge", {
@@ -201,8 +211,7 @@ export const CartView: React.FC = () => {
     setCheckingOut(true);
     setApiError(null);
     try {
-      const { data: sessionData } = supabase ? await supabase.auth.getSession() : { data: { session: null as any } };
-      const accessToken = sessionData?.session?.access_token;
+      const accessToken = await getValidSession();
       if (!accessToken) throw new Error("Sessão inválida. Faça login novamente.");
       const response = await fetch("/api/create-checkout-session", {
         method: "POST",
@@ -234,8 +243,7 @@ export const CartView: React.FC = () => {
     setCheckingOut(true);
     setApiError(null);
     try {
-      const { data: sessionData } = supabase ? await supabase.auth.getSession() : { data: { session: null as any } };
-      const accessToken = sessionData?.session?.access_token;
+      const accessToken = await getValidSession();
       if (!accessToken) throw new Error("Sessão inválida. Faça login novamente.");
       const response = await fetch("/api/create-pix-charge", {
         method: "POST",
