@@ -13,6 +13,7 @@ export const CartView: React.FC = () => {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("stripe");
   const [pixModalOpen, setPixModalOpen] = useState(false);
   const [pixData, setPixData] = useState<{ orderId: string; brCode: string; brCodeBase64: string; expiresAt: string } | null>(null);
+  const [pixLifecycle, setPixLifecycle] = useState<"idle" | "pending" | "paid" | "cancelled">("idle");
   const [pixPolling, setPixPolling] = useState(false);
   const [pixCopied, setPixCopied] = useState(false);
   const [pixStatusMessage, setPixStatusMessage] = useState<string | null>(null);
@@ -37,6 +38,7 @@ export const CartView: React.FC = () => {
   const subtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
   const estimatedShipping = subtotal > 500 ? 0 : 25;
   const finalTotal = subtotal + estimatedShipping;
+  const pixLocked = pixLifecycle === "pending" && !!pixData;
 
   const hasCompleteProfile = useMemo(() => {
     if (!currentUser) return false;
@@ -179,6 +181,7 @@ export const CartView: React.FC = () => {
         brCodeBase64: String(data.brCodeBase64),
         expiresAt: String(data.expiresAt || ""),
       });
+      setPixLifecycle("pending");
       setPixCopied(false);
       setPixModalOpen(true);
     } catch (err: any) {
@@ -189,6 +192,11 @@ export const CartView: React.FC = () => {
   };
 
   const handleCheckout = async () => {
+    if (pixLocked && pixData) {
+      setPixModalOpen(true);
+      return;
+    }
+
     if (paymentMethod === "pix") {
       await handlePixCheckout();
       return;
@@ -241,13 +249,25 @@ export const CartView: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!pixModalOpen || !pixData?.orderId || pixPolling) return;
+    if (!pixData?.orderId || pixLifecycle !== "pending" || pixPolling) return;
 
     let canceled = false;
     setPixPolling(true);
 
     const poll = async () => {
       try {
+        if (pixData.expiresAt) {
+          const expiresAtMs = new Date(pixData.expiresAt).getTime();
+          if (Number.isFinite(expiresAtMs) && Date.now() >= expiresAtMs) {
+            setPixStatusMessage("Cobrança PIX expirada.");
+            setPixLifecycle("cancelled");
+            setPixData(null);
+            setPixModalOpen(false);
+            setPixPolling(false);
+            return;
+          }
+        }
+
         const accessToken = await getValidSession();
         if (!accessToken || canceled) return;
 
@@ -265,6 +285,7 @@ export const CartView: React.FC = () => {
         const status = String(data?.status || "").toUpperCase();
         if (status === "PAID") {
           setPixStatusMessage("Pagamento confirmado. Finalizando pedido...");
+          setPixLifecycle("paid");
           setPixModalOpen(false);
           setPixData(null);
           clearCart();
@@ -275,6 +296,9 @@ export const CartView: React.FC = () => {
         }
         if (status === "CANCELLED" || status === "REFUNDED") {
           setPixStatusMessage("Cobrança PIX cancelada/expirada.");
+          setPixLifecycle("cancelled");
+          setPixData(null);
+          setPixModalOpen(false);
           setPixPolling(false);
           return;
         }
@@ -290,7 +314,7 @@ export const CartView: React.FC = () => {
       canceled = true;
       setPixPolling(false);
     };
-  }, [pixModalOpen, pixData, pixPolling, clearCart, reloadOrders, setView]);
+  }, [pixData, pixLifecycle, pixPolling, clearCart, reloadOrders, setView]);
 
   return (
     <div className="mx-auto max-w-7xl bg-background px-4 py-10 text-on-surface md:px-8">
@@ -320,11 +344,11 @@ export const CartView: React.FC = () => {
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <button onClick={() => updateQuantity(item.product.id, item.quantity - 1)} className="rounded border border-outline-variant bg-surface-container-high p-1.5"><Minus className="h-3.5 w-3.5" /></button>
+                  <button disabled={pixLocked} onClick={() => updateQuantity(item.product.id, item.quantity - 1)} className="rounded border border-outline-variant bg-surface-container-high p-1.5 disabled:opacity-50"><Minus className="h-3.5 w-3.5" /></button>
                   <span className="w-6 text-center font-mono text-sm font-bold">{item.quantity}</span>
-                  <button onClick={() => updateQuantity(item.product.id, item.quantity + 1)} className="rounded border border-outline-variant bg-surface-container-high p-1.5"><Plus className="h-3.5 w-3.5" /></button>
+                  <button disabled={pixLocked} onClick={() => updateQuantity(item.product.id, item.quantity + 1)} className="rounded border border-outline-variant bg-surface-container-high p-1.5 disabled:opacity-50"><Plus className="h-3.5 w-3.5" /></button>
                   <span className="ml-2 font-mono text-sm font-bold text-primary">R${(item.product.price * item.quantity).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
-                  <button onClick={() => removeFromCart(item.product.id)} className="rounded-lg p-2 text-on-surface-variant hover:text-error"><Trash2 className="h-4 w-4" /></button>
+                  <button disabled={pixLocked} onClick={() => removeFromCart(item.product.id)} className="rounded-lg p-2 text-on-surface-variant hover:text-error disabled:opacity-50"><Trash2 className="h-4 w-4" /></button>
                 </div>
               </div>
             ))}
@@ -343,15 +367,17 @@ export const CartView: React.FC = () => {
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <button
                   type="button"
+                  disabled={pixLocked}
                   onClick={() => setPaymentMethod("stripe")}
-                  className={`rounded-lg border px-3 py-2 text-xs font-mono font-bold ${paymentMethod === "stripe" ? "border-primary bg-primary/10 text-primary" : "border-outline-variant text-on-surface-variant"}`}
+                  className={`rounded-lg border px-3 py-2 text-xs font-mono font-bold disabled:opacity-50 ${paymentMethod === "stripe" ? "border-primary bg-primary/10 text-primary" : "border-outline-variant text-on-surface-variant"}`}
                 >
                   Cartão
                 </button>
                 <button
                   type="button"
+                  disabled={pixLocked}
                   onClick={() => setPaymentMethod("pix")}
-                  className={`rounded-lg border px-3 py-2 text-xs font-mono font-bold ${paymentMethod === "pix" ? "border-primary bg-primary/10 text-primary" : "border-outline-variant text-on-surface-variant"}`}
+                  className={`rounded-lg border px-3 py-2 text-xs font-mono font-bold disabled:opacity-50 ${paymentMethod === "pix" ? "border-primary bg-primary/10 text-primary" : "border-outline-variant text-on-surface-variant"}`}
                 >
                   PIX
                 </button>
@@ -362,7 +388,7 @@ export const CartView: React.FC = () => {
               </div>
 
               <button onClick={handleCheckout} disabled={checkingOut} className="mt-5 w-full rounded-lg bg-primary py-3.5 text-center text-xs font-bold uppercase tracking-wider text-on-primary disabled:opacity-60">
-                {checkingOut ? "Processando..." : "Continuar compra"}
+                {checkingOut ? "Processando..." : pixLocked ? "Voltar para PIX" : "Continuar compra"}
               </button>
 
               {validationError ? <div className="mt-4 flex items-start gap-2 rounded-lg border border-[color:var(--color-warning)]/30 bg-[color:var(--color-warning)]/10 p-3 text-xs text-[color:var(--color-warning)]"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{validationError}</div> : null}
