@@ -678,7 +678,7 @@ export const CartView: React.FC = () => {
                     {estimatedShipping === 0 ? (
                       <span className="font-bold text-primary">GRATIS</span>
                     ) : (
-                      `R$${estimatedShipping.toFixed(2).replace(".", ",")}`
+                      `R$${estimatedShipping}`
                     )}
                   </span>
                 </div>
