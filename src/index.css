@@ -494,3 +494,27 @@ html,
     display: none;
   }
 }
+
+@keyframes marquee-left {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.marquee-track {
+  animation-name: marquee-left;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.marquee-speed-a {
+  animation-duration: 46s;
+}
+
+.marquee-speed-b {
+  animation-duration: 58s;
+}
+
+.marquee-wrap:hover .marquee-track {
+  animation-play-state: paused;
+}

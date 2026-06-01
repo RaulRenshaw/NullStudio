@@ -48,7 +48,7 @@ const ProductCard = memo(({ product, media, onSelect, onAdd, onBuy, priority = f
     if (!isHovering || product.hoverVideoUrl || media.length <= 1) return;
     const interval = setInterval(() => {
       setCurrentImage((prev) => (prev + 1) % media.length);
-    }, 900);
+    }, 3000);
     return () => clearInterval(interval);
   }, [isHovering, media.length, product.hoverVideoUrl]);
 
@@ -121,6 +121,34 @@ const ProductCard = memo(({ product, media, onSelect, onAdd, onBuy, priority = f
             priority={priority}
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
           />
+          {media.length > 1 ? (
+            <>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setCurrentImage((prev) => (prev - 1 + media.length) % media.length);
+                }}
+                className="absolute left-1.5 top-1/2 z-20 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-black/75 text-base text-white transition-all duration-200 hover:bg-black sm:h-7 sm:w-7 sm:text-lg sm:opacity-0 sm:group-hover:opacity-100"
+                aria-label="Imagem anterior"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setCurrentImage((prev) => (prev + 1) % media.length);
+                }}
+                className="absolute right-1.5 top-1/2 z-20 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-black/75 text-base text-white transition-all duration-200 hover:bg-black sm:h-7 sm:w-7 sm:text-lg sm:opacity-0 sm:group-hover:opacity-100"
+                aria-label="Próxima imagem"
+              >
+                ›
+              </button>
+            </>
+          ) : null}
         </div>
       </button>
       <div className="flex flex-1 flex-col space-y-2.5 p-4">
@@ -168,6 +196,16 @@ interface ShowcaseItem {
   image: string;
   video?: string;
   product: any;
+}
+
+interface TestimonialItem {
+  id: string;
+  customer: string;
+  rating: number;
+  product: string;
+  text: string;
+  photo: string | null;
+  productRef: any;
 }
 
 const AUTOPLAY_MS = 4200;
@@ -418,12 +456,11 @@ const ShowcaseDeck: React.FC<{
 };
 
 export const HomeView: React.FC = () => {
-  const { products, setView, selectProduct, addToCart } = useApp();
+  const { products, users, setView, selectProduct, addToCart } = useApp();
   const { config: heroConfig, loading: heroLoading } = useHeroConfig();
   const { config: homeConfig } = useHomeConfig();
   const [featuredImageIndex, setFeaturedImageIndex] = useState(0);
   const [featuredSort, setFeaturedSort] = useState<FeaturedSort>("best");
-  const [latestReviews, setLatestReviews] = useState<Array<{ id: string; product_id: string; rating: number; text: string }>>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const notifyAdd = useCallback((productName: string) => {
@@ -440,18 +477,83 @@ export const HomeView: React.FC = () => {
     selectProduct(product);
   }, [selectProduct]);
 
+  const [latestReviews, setLatestReviews] = useState<Array<{ id: string; product_id: string; user_id: string; rating: number; text: string; image_url?: string | null; image_urls?: string[] | null }>>([]);
+
   useEffect(() => {
     const run = async () => {
       if (!supabase) return;
       const { data } = await supabase
         .from("product_reviews")
-        .select("id, product_id, rating, text, created_at")
+        .select("id, product_id, user_id, rating, text, image_url, image_urls, created_at")
+        .gte("rating", 4.7)
         .order("created_at", { ascending: false })
-        .limit(6);
-      setLatestReviews((data || []) as Array<{ id: string; product_id: string; rating: number; text: string }>);
+        .limit(30);
+      setLatestReviews((data || []) as Array<{ id: string; product_id: string; user_id: string; rating: number; text: string; image_url?: string | null; image_urls?: string[] | null }>);
     };
     void run();
   }, []);
+
+  const testimonials = useMemo<TestimonialItem[]>(() => {
+    const mapped = latestReviews
+      .map((review) => {
+        const product = products.find((p) => p.id === review.product_id);
+        if (!product) return null;
+        const customer = users.find((u) => u.id === review.user_id)?.name || "Cliente verificado";
+        const photo = (review.image_urls && review.image_urls.find(Boolean)) || review.image_url || null;
+        return {
+          id: review.id,
+          customer,
+          rating: Number(review.rating || 5),
+          product: product.name,
+          text: review.text,
+          photo,
+          productRef: product,
+        };
+      })
+      .filter(Boolean) as TestimonialItem[];
+    return mapped.slice(0, 10);
+  }, [latestReviews, products, users]);
+
+  const fallbackTestimonials = useMemo<TestimonialItem[]>(() => {
+    const pick = (query: string) =>
+      products.find((p) => String(p.name || "").toLowerCase().includes(query) || String(p.category || "").toLowerCase().includes(query))
+      || products[0]
+      || null;
+
+    const rows = [
+      { id: "f1", customer: "Rafa M.", rating: 4.9, product: "Mouse", text: "Pegada perfeita e clique muito preciso no dia a dia.", q: "mouse" },
+      { id: "f2", customer: "Lia P.", rating: 4.8, product: "Mousepad", text: "Deslize liso e controle ótimo, melhorou meu setup.", q: "mousepad" },
+      { id: "f3", customer: "Caio R.", rating: 5.0, product: "Carregador", text: "Carrega rápido de verdade e não esquenta.", q: "carreg" },
+      { id: "f4", customer: "Nina S.", rating: 4.7, product: "Light Bar", text: "Iluminação bonita e fácil de ajustar no monitor.", q: "light" },
+      { id: "f5", customer: "Bruno T.", rating: 4.9, product: "Power Bank", text: "Bateria dura muito e salvou em viagem.", q: "power" },
+      { id: "f6", customer: "Gabi L.", rating: 4.8, product: "Capinha", text: "Encaixe firme, acabamento premium e boa proteção.", q: "capinha" },
+      { id: "f7", customer: "Leo V.", rating: 5.0, product: "Mouse", text: "Sensor estável, zero atraso e construção sólida.", q: "mouse" },
+      { id: "f8", customer: "Duda K.", rating: 4.9, product: "Mousepad", text: "Tecido muito bom, fácil de limpar e não enrola.", q: "mousepad" },
+      { id: "f9", customer: "Iago F.", rating: 4.8, product: "Carregador", text: "Compacto e potente, virou meu carregador principal.", q: "carreg" },
+      { id: "f10", customer: "Mari Q.", rating: 5.0, product: "Power Bank", text: "Leve, portátil e entrega carga rápida certinha.", q: "power" },
+    ];
+
+    return rows
+      .map((row) => {
+        const product = pick(row.q);
+        if (!product) return null;
+        return {
+          id: row.id,
+          customer: row.customer,
+          rating: row.rating,
+          product: product.name || row.product,
+          text: row.text,
+          photo: null,
+          productRef: product,
+        } as TestimonialItem;
+      })
+      .filter(Boolean) as TestimonialItem[];
+  }, [products]);
+
+  const effectiveTestimonials = testimonials.length > 0 ? testimonials : fallbackTestimonials;
+
+  const marqueeRowA = useMemo(() => effectiveTestimonials, [effectiveTestimonials]);
+  const marqueeRowB = useMemo(() => [...effectiveTestimonials.slice(5), ...effectiveTestimonials.slice(0, 5)], [effectiveTestimonials]);
 
   const heroLinkedProduct = useMemo(() => products.find((product) => product.id === heroConfig.product_id) || null, [heroConfig.product_id, products]);
   const heroSlides = useMemo(() => {
@@ -655,35 +757,43 @@ export const HomeView: React.FC = () => {
         </div>
       </section>
 
-      {latestReviews.length ? (
-        <motion.section {...sectionReveal} className="mx-auto mt-16 max-w-7xl px-6 md:px-8">
-          <div className="mb-6">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary md:text-sm md:tracking-wide">Avaliações</p>
-            <h2 className="text-3xl font-semibold leading-tight tracking-tight text-on-surface sm:text-4xl md:text-5xl">O que clientes dizem</h2>
-          </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {latestReviews.map((review) => {
-              const reviewedProduct = products.find((p) => p.id === review.product_id);
-              return (
-              <article
-                key={review.id}
-                className="cursor-pointer rounded-2xl border border-outline-variant bg-surface p-5 shadow-[var(--shadow-sm)] transition hover:-translate-y-0.5 hover:border-primary/40"
-                onClick={() => {
-                  if (!reviewedProduct) return;
-                  selectProduct(reviewedProduct);
-                }}
-              >
-                <div className="mb-2 text-primary">{Array.from({ length: Math.max(1, Math.min(5, review.rating || 5)) }).map((_, index) => <span key={`${review.id}-star-${index}`}>★</span>)}</div>
-                <p className="text-sm text-on-surface">"{review.text}"</p>
-                <div className="mt-4 border-t border-outline-variant pt-3">
-                  <p className="text-sm font-semibold text-on-surface">{reviewedProduct?.name || "Produto"}</p>
-                  <p className="text-xs text-on-surface-variant">{reviewedProduct?.category || "Clique para ver produto"}</p>
-                </div>
-              </article>
-            )})}
-          </div>
-        </motion.section>
-      ) : null}
+      <motion.section {...sectionReveal} className="mx-auto mt-16 max-w-7xl px-6 md:px-8">
+        <div className="mb-6">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary md:text-sm md:tracking-wide">Avaliações</p>
+          <h2 className="text-3xl font-semibold leading-tight tracking-tight text-on-surface sm:text-4xl md:text-5xl">Quem comprou na VOID recomenda</h2>
+        </div>
+        <div
+          className="marquee-wrap min-h-[340px] overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface p-3 md:min-h-[430px] md:p-4"
+          style={{ WebkitMaskImage: "linear-gradient(to right, transparent, black 10%, black 90%, transparent)", maskImage: "linear-gradient(to right, transparent, black 10%, black 90%, transparent)" }}
+        >
+          {[marqueeRowA, marqueeRowB].map((row, rowIndex) => (
+            <div key={`row-${rowIndex}`} className={rowIndex === 1 ? "mt-3 hidden md:block" : ""}>
+              <div className={`marquee-track flex w-max gap-3 ${rowIndex === 0 ? "marquee-speed-a" : "marquee-speed-b"}`}>
+                {[...row, ...row].map((item, idx) => (
+                  <button
+                    key={`${item.id}-${rowIndex}-${idx}`}
+                    type="button"
+                    onClick={() => selectProduct(item.productRef)}
+                    className="h-[152px] w-[290px] shrink-0 rounded-xl border border-outline-variant bg-surface-container p-3 text-left transition hover:border-primary/40"
+                  >
+                    <div className="flex h-full gap-3">
+                      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-outline-variant/50 bg-surface-container-high">
+                        {item.photo ? <img src={item.photo} alt={item.customer} className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-[10px] font-mono text-outline">SEM FOTO</div>}
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <p className="truncate text-xs font-bold text-on-surface">{item.customer}</p>
+                        <p className="mt-0.5 text-[11px] font-mono text-primary">{"★".repeat(5)} <span className="text-on-surface-variant">({item.rating.toFixed(1)})</span></p>
+                        <p className="mt-1 line-clamp-1 text-xs font-semibold text-on-surface">{item.product}</p>
+                        <p className="mt-1 line-clamp-3 text-xs text-on-surface-variant">{item.text}</p>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </motion.section>
     </div>
   );
 };
