@@ -1,5 +1,6 @@
-﻿import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Heart, ShoppingCart, Star } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Heart, Star } from "lucide-react";
+import { motion } from "framer-motion";
 import { useApp } from "../context";
 import { supabase, supabaseDb } from "../lib/supabase";
 
@@ -47,7 +48,7 @@ const FractionalStars: React.FC<{ rating: number; size?: string }> = ({ rating, 
 };
 
 export const ProductDetailsView: React.FC = () => {
-  const { products, selectedProduct, addToCart, setView, favorites, toggleFavorite, currentUser } = useApp();
+  const { products, users, selectedProduct, addToCart, setView, favorites, toggleFavorite, currentUser } = useApp();
   const product = products.find((p) => p.id === selectedProduct?.id) || selectedProduct || products[0];
   const mediaItems = useMemo<MediaItem[]>(() => {
     if (!product) return [];
@@ -68,6 +69,9 @@ export const ProductDetailsView: React.FC = () => {
   const [reviewVideo, setReviewVideo] = useState<File | null>(null);
   const [savingReview, setSavingReview] = useState(false);
   const [reviewFeedback, setReviewFeedback] = useState<string | null>(null);
+  const [reviewsVisibleCount, setReviewsVisibleCount] = useState(5);
+  const [recommendationIds, setRecommendationIds] = useState<string[]>([]);
+  const [upsellSelectedIds, setUpsellSelectedIds] = useState<string[]>([]);
   const [openAccordion, setOpenAccordion] = useState<string>("specs");
   const [zoomOrigin, setZoomOrigin] = useState("50% 50%");
   const [videoPaused, setVideoPaused] = useState(false);
@@ -75,7 +79,20 @@ export const ProductDetailsView: React.FC = () => {
   useEffect(() => {
     setActiveMediaIndex(0);
     setQty(1);
+    setReviewsVisibleCount(5);
   }, [mediaItems.length]);
+
+  useEffect(() => {
+    const run = async () => {
+      if (!supabase || !product?.id) {
+        setRecommendationIds([]);
+        return;
+      }
+      const ids = await supabaseDb.fetchProductRecommendationIds(product.id);
+      setRecommendationIds(ids || []);
+    };
+    run();
+  }, [product?.id]);
 
   useEffect(() => {
     if (!mediaItems.length) return;
@@ -117,7 +134,16 @@ export const ProductDetailsView: React.FC = () => {
   const installments = (product.price / 12).toFixed(2).replace(".", ",");
   const urgencyStock = typeof product.stock === "number" ? Math.max(0, product.stock) : 8;
   const activeViewers = 11 + (Number(product.id?.slice(-1)) || 0);
-  const related = products.filter((p) => p.id !== product.id && p.category === product.category).slice(0, 3);
+  const recommendedProducts = products.filter((p) => recommendationIds.includes(p.id)).slice(0, 4);
+  const setupProducts = recommendedProducts.slice(0, 4);
+
+  useEffect(() => {
+    setUpsellSelectedIds(setupProducts.slice(0, 3).map((item) => item.id));
+  }, [product?.id, recommendationIds.join("|"), setupProducts.length]);
+
+  const hasSetupKit = setupProducts.length >= 2;
+  const upsellItems = [product, ...setupProducts.filter((item) => upsellSelectedIds.includes(item.id))];
+  const upsellTotal = upsellItems.reduce((sum, item) => sum + Number(item.price || 0), 0);
 
   const accordionItems: AccordionItem[] = [
     {
@@ -210,7 +236,7 @@ export const ProductDetailsView: React.FC = () => {
         </div>
 
         <div
-          className="relative w-full overflow-hidden rounded-2xl border border-outline-variant bg-surface-container"
+          className="relative aspect-square w-full overflow-hidden rounded-2xl border border-outline-variant bg-surface-container"
           onMouseMove={(e) => {
             if (window.innerWidth < 1024) return;
             const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
@@ -229,7 +255,7 @@ export const ProductDetailsView: React.FC = () => {
               playsInline
               disablePictureInPicture
               controlsList="nodownload nofullscreen noremoteplayback noplaybackrate"
-              className="block h-[68vw] max-h-[420px] min-h-[240px] w-full object-cover lg:h-full lg:max-h-none"
+              className="block h-full w-full object-cover"
               onContextMenu={(e) => e.preventDefault()}
               onClick={(e) => {
                 const video = e.currentTarget;
@@ -247,7 +273,7 @@ export const ProductDetailsView: React.FC = () => {
             <img
               src={mediaItems[activeMediaIndex]?.src || product.image}
               alt={product.name}
-              className="block h-[68vw] max-h-[420px] min-h-[240px] w-full object-cover transition duration-200 lg:h-full lg:max-h-none lg:hover:scale-[1.22]"
+              className="block h-full w-full object-cover transition duration-200 lg:hover:scale-[1.08]"
               style={{ transformOrigin: zoomOrigin }}
             />
           )}
@@ -304,8 +330,91 @@ export const ProductDetailsView: React.FC = () => {
           <div className="rounded-xl border border-outline-variant bg-surface p-4">
             {product.originalPrice ? <p className="text-sm text-on-surface-variant line-through">R${product.originalPrice.toFixed(2).replace(".", ",")}</p> : null}
             <p className="text-4xl font-extrabold text-primary">R${product.price.toFixed(2).replace(".", ",")}</p>
-            <p className="text-sm text-on-surface-variant">ou 12x de R${installments}</p>
             <p className="mt-2 inline-flex rounded-full bg-primary/10 px-2 py-1 text-xs font-bold text-primary">Mais vendido da categoria</p>
+          </div>
+
+          {hasSetupKit ? (
+            <div className="rounded-xl border border-outline-variant/70 bg-surface-container p-3">
+              <h3 className="mb-2 text-sm font-bold uppercase tracking-wide">Complete seu Setup</h3>
+              <div className="space-y-2">
+                {setupProducts.map((item) => {
+                  const checked = upsellSelectedIds.includes(item.id);
+                  return (
+                    <motion.button
+                      key={`setup-kit-${item.id}`}
+                      type="button"
+                      whileHover={{ scale: 1.02 }}
+                      animate={{ scale: checked ? 1.03 : 1 }}
+                      transition={{ duration: 0.2 }}
+                      onClick={() => {
+                        if (checked) setUpsellSelectedIds((prev) => prev.filter((id) => id !== item.id));
+                        else setUpsellSelectedIds((prev) => [...prev, item.id]);
+                      }}
+                      className={`w-full rounded-lg border p-2 text-left transition-all duration-200 ${
+                        checked ? "border-[#22c55e] bg-[#22c55e]/10" : "border-outline-variant/60 bg-surface"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <img src={item.image} alt={item.name} className="h-12 w-12 shrink-0 rounded-md object-cover" />
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-1 text-sm font-semibold">{item.name}</p>
+                          <div className="mt-0.5 flex items-center gap-2">
+                            <p className="text-sm font-bold text-primary">R${item.price.toFixed(2).replace(".", ",")}</p>
+                            {item.originalPrice && item.originalPrice > item.price ? (
+                              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+                                Economize R${(item.originalPrice - item.price).toFixed(2).replace(".", ",")}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                        <div className={`flex h-6 w-6 items-center justify-center rounded-full border transition-all ${
+                          checked ? "border-[#22c55e] bg-[#22c55e] text-white" : "border-outline-variant/70 text-transparent"
+                        }`}>
+                          <motion.span
+                            initial={false}
+                            animate={{ scale: checked ? 1 : 0.6, opacity: checked ? 1 : 0 }}
+                            transition={{ duration: 0.2 }}
+                          >
+                            <Check className="h-4 w-4" />
+                          </motion.span>
+                        </div>
+                      </div>
+                    </motion.button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-3 rounded-lg border border-outline-variant/60 bg-surface p-3 text-sm">
+                <div className="mb-1 flex items-center justify-between"><span className="line-clamp-1">{product.name}</span><span className="font-bold">R${product.price.toFixed(2).replace(".", ",")}</span></div>
+                {setupProducts.filter((item) => upsellSelectedIds.includes(item.id)).map((item) => (
+                  <div key={`setup-summary-${item.id}`} className="mb-1 flex items-center justify-between text-on-surface-variant">
+                    <span className="line-clamp-1">{item.name}</span><span>R${item.price.toFixed(2).replace(".", ",")}</span>
+                  </div>
+                ))}
+                <div className="mt-2 flex items-center justify-between border-t border-outline-variant/50 pt-2">
+                  <span className="font-bold uppercase tracking-wide">Total</span>
+                  <span className="text-lg font-extrabold text-primary">R${upsellTotal.toFixed(2).replace(".", ",")}</span>
+                </div>
+              </div>
+            </div>
+          ) : null}
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                addToCart(product, qty);
+                if (hasSetupKit) setupProducts.filter((item) => upsellSelectedIds.includes(item.id)).forEach((item) => addToCart(item, 1));
+                setView("cart");
+              }}
+              className="flex-1 rounded-lg bg-primary px-4 py-3 text-sm font-bold uppercase tracking-wide text-on-primary"
+            >
+              {hasSetupKit ? "Comprar Kit" : "Comprar Agora"}
+            </button>
+            <button onClick={() => { addToCart(product, qty); setView("cart"); }} className="flex-1 rounded-lg border border-outline-variant bg-surface px-4 py-3 text-sm font-bold uppercase tracking-wide">
+              Comprar Apenas Este Produto
+            </button>
+            <button onClick={() => toggleFavorite(product.id)} className={`rounded-lg border px-3 py-3 ${favorites.includes(product.id) ? "border-primary text-primary" : "border-outline-variant text-on-surface-variant"}`}>
+              <Heart className={`h-4 w-4 ${favorites.includes(product.id) ? "fill-current" : ""}`} />
+            </button>
           </div>
 
           <ul className="space-y-2 text-sm text-on-surface-variant">
@@ -317,14 +426,6 @@ export const ProductDetailsView: React.FC = () => {
           <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
             <p className="font-semibold text-primary">Alta procura</p>
             <p className="text-on-surface-variant">Restam {urgencyStock} unidades • {activeViewers} pessoas visualizando agora</p>
-          </div>
-
-          <div className="flex gap-2">
-            <button onClick={() => { addToCart(product, qty); setView("cart"); }} className="flex-1 rounded-lg bg-primary px-4 py-3 text-sm font-bold uppercase tracking-wide text-on-primary">Comprar agora</button>
-            <button onClick={() => addToCart(product, qty)} className="flex-1 rounded-lg border border-outline-variant bg-surface px-4 py-3 text-sm font-bold uppercase tracking-wide">Adicionar ao carrinho</button>
-            <button onClick={() => toggleFavorite(product.id)} className={`rounded-lg border px-3 py-3 ${favorites.includes(product.id) ? "border-primary text-primary" : "border-outline-variant text-on-surface-variant"}`}>
-              <Heart className={`h-4 w-4 ${favorites.includes(product.id) ? "fill-current" : ""}`} />
-            </button>
           </div>
         </div>
       </section>
@@ -374,19 +475,9 @@ export const ProductDetailsView: React.FC = () => {
         </div>
       </section>
 
-      <section className="mt-10">
-        <h2 className="text-xl font-bold">Produtos complementares</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {related.map((item) => (
-            <article key={item.id} className="rounded-xl border border-outline-variant bg-surface p-3">
-              <img src={item.image} alt={item.name} className="h-44 w-full rounded-lg object-cover" />
-              <p className="mt-3 line-clamp-1 text-sm font-semibold">{item.name}</p>
-              <p className="mt-1 text-lg font-bold text-primary">R${item.price.toFixed(2).replace(".", ",")}</p>
-              <button onClick={() => addToCart(item, 1)} className="mt-3 w-full rounded-lg bg-primary px-4 py-2 text-sm font-bold text-on-primary">Adicionar</button>
-            </article>
-          ))}
-        </div>
-      </section>
+      
+
+      
 
       <section className="mt-12 rounded-xl border border-outline-variant bg-surface p-6">
         <h2 className="text-xl font-bold">Enviar avaliacao</h2>
@@ -449,10 +540,10 @@ export const ProductDetailsView: React.FC = () => {
         <h2 className="text-xl font-bold">Avaliacoes de clientes</h2>
         <p className="mt-1 text-sm text-on-surface-variant">Baseado em {reviews.length || product.reviewsCount || 248} avaliacoes</p>
         <div className="mt-6 space-y-4">
-          {reviews.length === 0 ? <p className="text-sm text-on-surface-variant">Este produto ainda nao recebeu avaliacoes.</p> : reviews.map((review) => (
+          {reviews.length === 0 ? <p className="text-sm text-on-surface-variant">Este produto ainda nao recebeu avaliacoes.</p> : reviews.slice(0, reviewsVisibleCount).map((review) => (
             <article key={review.id} className="rounded-lg border border-outline-variant/60 bg-surface-container p-4">
               <div className="mb-2 flex items-center justify-between">
-                <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-on-primary">{(review.user_id || "U").slice(0, 1).toUpperCase()}</span><span className="text-sm font-semibold">Usuario</span></div>
+                <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-on-primary">{(users.find((user) => user.id === review.user_id)?.name || "U").slice(0, 1).toUpperCase()}</span><span className="text-sm font-semibold">{users.find((user) => user.id === review.user_id)?.name || "Cliente verificado"}</span></div>
                 <span className="text-xs text-on-surface-variant">{new Date(review.created_at).toLocaleDateString("pt-BR")}</span>
               </div>
               <div className="mb-2">
@@ -470,6 +561,17 @@ export const ProductDetailsView: React.FC = () => {
             </article>
           ))}
         </div>
+        {reviewsVisibleCount < reviews.length ? (
+          <div className="mt-5 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setReviewsVisibleCount((prev) => prev + 5)}
+              className="rounded-lg border border-outline-variant bg-surface px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider text-on-surface hover:border-primary hover:text-primary"
+            >
+              Carregar mais comentários
+            </button>
+          </div>
+        ) : null}
       </section>
 
       <div className="fixed inset-x-0 top-0 z-40 border-b border-outline-variant bg-surface/95 px-4 py-2 backdrop-blur">

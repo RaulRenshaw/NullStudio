@@ -215,6 +215,27 @@ export const supabaseDb = {
     return !error;
   },
 
+  async fetchProductRecommendationIds(productId: string): Promise<string[] | null> {
+    if (!supabase) return null;
+    const { data, error } = await supabase
+      .from("product_recommendations")
+      .select("recommended_product_id")
+      .eq("product_id", productId);
+    if (error) return null;
+    return (data || []).map((row: any) => row.recommended_product_id).filter(Boolean);
+  },
+
+  async replaceProductRecommendations(productId: string, recommendedIds: string[]): Promise<boolean> {
+    if (!supabase) return false;
+    const ids = Array.from(new Set(recommendedIds.filter((id) => id && id !== productId)));
+    const del = await supabase.from("product_recommendations").delete().eq("product_id", productId);
+    if (del.error) return false;
+    if (!ids.length) return true;
+    const payload = ids.map((id) => ({ product_id: productId, recommended_product_id: id }));
+    const ins = await supabase.from("product_recommendations").insert(payload);
+    return !ins.error;
+  },
+
   async fetchUsers(): Promise<DBUser[] | null> {
     if (!supabase) return null;
     const { data, error } = await selectWithUsersFallback("id, name, email, role, status, avatar, phone, address");

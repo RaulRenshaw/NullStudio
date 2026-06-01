@@ -68,7 +68,7 @@ interface AppContextType {
   toggleFavorite: (productId: string) => void;
 
   products: Product[];
-  addProduct: (product: Omit<Product, "id">) => Promise<void>;
+  addProduct: (product: Omit<Product, "id">) => Promise<Product | null>;
   updateProduct: (product: Product) => Promise<void>;
   deleteProduct: (productId: string) => Promise<void>;
 
@@ -525,16 +525,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const isAdmin = () => currentUser?.role === "Administrador";
 
   // ── Products CRUD ────────────────────────────────────────────────────────
-  const addProduct = async (prod: Omit<Product, "id">) => {
-    if (!isAdmin()) return;
+  const addProduct = async (prod: Omit<Product, "id">): Promise<Product | null> => {
+    if (!isAdmin()) return null;
     if (supabase) {
       const inserted = await supabaseDb.insertProduct({ ...prod, stock: Math.max(0, Math.floor(Number(prod.stock) || 0)) });
       if (!inserted) throw new Error("Falha ao salvar produto no Supabase.");
       setProducts(prev => [inserted, ...prev]);
-      return;
+      return inserted;
     }
     const newProd: Product = { ...prod, stock: Math.max(0, Math.floor(Number(prod.stock) || 0)), id: crypto.randomUUID() };
     setProducts(prev => [newProd, ...prev]);
+    return newProd;
   };
 
   const updateProduct = async (prod: Product) => {

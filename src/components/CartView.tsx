@@ -102,7 +102,7 @@ export const CartView: React.FC = () => {
   const checkoutInProgress = useRef(false);
 
   const subtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
-  const estimatedShipping = subtotal > 500 ? 0 : 25;
+  const estimatedShipping = subtotal > 500 ? 0 : 0;
   const finalTotal = subtotal + estimatedShipping;
 
   // pixLocked = true quando hÃƒÂ¡ PIX ativo Ã¢â‚¬â€ bloqueia carrinho, forma de pagamento e add/remover itens
@@ -678,7 +678,7 @@ export const CartView: React.FC = () => {
                     {estimatedShipping === 0 ? (
                       <span className="font-bold text-primary">GRATIS</span>
                     ) : (
-                      `R$${estimatedShipping.toFixed(2).replace(".", ",")}`
+                      `R$${estimatedShipping}`
                     )}
                   </span>
                 </div>

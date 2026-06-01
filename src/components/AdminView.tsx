@@ -75,6 +75,8 @@ export const AdminView: React.FC = () => {
   const [prodShowcaseBadge, setProdShowcaseBadge] = useState("");
   const [prodFeaturedOrder, setProdFeaturedOrder] = useState<number | "">("");
   const [prodIsFeatured, setProdIsFeatured] = useState(false);
+  const [prodRecommendationIds, setProdRecommendationIds] = useState<string[]>([]);
+  const [recommendationSearch, setRecommendationSearch] = useState("");
   const [uploading, setUploading] = useState(false);
   const [savingProduct, setSavingProduct] = useState(false);
 
@@ -178,7 +180,77 @@ export const AdminView: React.FC = () => {
     }
   };
 
-  const handleOpenProductForm = (product?: Product) => {
+  const handleGalleryImageUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      if (isSupabaseConfigured) {
+        const publicUrl = await supabaseDb.uploadProductImage(file);
+        if (publicUrl) {
+          setProdGallery((prev) => prev.map((item, idx) => (idx === index ? publicUrl : item)));
+          triggerAlert("Foto da galeria enviada com sucesso!");
+          return;
+        }
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === "string") {
+          setProdGallery((prev) => prev.map((item, idx) => (idx === index ? reader.result as string : item)));
+          triggerAlert("Foto da galeria carregada localmente com sucesso! (Modo sandbox)");
+        } else {
+          triggerAlert("Falha ao analisar arquivo da galeria.", "error");
+        }
+      };
+      reader.onerror = () => {
+        triggerAlert("Erro de leitura do arquivo da galeria.", "error");
+      };
+      reader.readAsDataURL(file);
+    } catch {
+      triggerAlert("Falha no envio da foto da galeria.", "error");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleMobileImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      if (isSupabaseConfigured) {
+        const publicUrl = await supabaseDb.uploadProductImage(file);
+        if (publicUrl) {
+          setProdMobileImageUrl(publicUrl);
+          triggerAlert("Imagem mobile enviada com sucesso!");
+          return;
+        }
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === "string") {
+          setProdMobileImageUrl(reader.result);
+          triggerAlert("Imagem mobile carregada localmente com sucesso! (Modo sandbox)");
+        } else {
+          triggerAlert("Falha ao analisar imagem mobile.", "error");
+        }
+      };
+      reader.onerror = () => {
+        triggerAlert("Erro de leitura da imagem mobile.", "error");
+      };
+      reader.readAsDataURL(file);
+    } catch {
+      triggerAlert("Falha no envio da imagem mobile.", "error");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleOpenProductForm = async (product?: Product) => {
     if (product) {
       setEditingProduct(product);
       setProdName(product.name);
@@ -196,6 +268,13 @@ export const AdminView: React.FC = () => {
       setProdShowcaseBadge(product.showcaseBadge || "");
       setProdFeaturedOrder(typeof product.featuredOrder === "number" ? product.featuredOrder : "");
       setProdIsFeatured(Boolean(product.isFeatured));
+      setRecommendationSearch("");
+      if (isSupabaseConfigured) {
+        const ids = await supabaseDb.fetchProductRecommendationIds(product.id);
+        setProdRecommendationIds(ids || []);
+      } else {
+        setProdRecommendationIds([]);
+      }
       
       // Parse current specs into array list
       if (product.specs && typeof product.specs === "object") {
@@ -225,6 +304,8 @@ export const AdminView: React.FC = () => {
       setProdShowcaseBadge("");
       setProdFeaturedOrder("");
       setProdIsFeatured(false);
+      setProdRecommendationIds([]);
+      setRecommendationSearch("");
       
       // Default specs for custom hardware guidance
       setSpecPairs([
@@ -293,10 +374,16 @@ export const AdminView: React.FC = () => {
     try {
       if (editingProduct) {
         await updateProduct({ ...payload, id: editingProduct.id, gallery: prodGallery.filter(Boolean) });
+        if (isSupabaseConfigured) {
+          await supabaseDb.replaceProductRecommendations(editingProduct.id, prodRecommendationIds);
+        }
         triggerAlert(`Produto "${prodName}" atualizado com sucesso!`);
         setEditingProduct(null);
       } else {
-        await addProduct({ ...payload, gallery: prodGallery.filter(Boolean) });
+        const created = await addProduct({ ...payload, gallery: prodGallery.filter(Boolean) });
+        if (isSupabaseConfigured && created?.id) {
+          await supabaseDb.replaceProductRecommendations(created.id, prodRecommendationIds);
+        }
         triggerAlert(`Produto "${prodName}" adicionado com sucesso!`);
         setIsAddingProduct(false);
       }
@@ -313,6 +400,16 @@ export const AdminView: React.FC = () => {
       triggerAlert(`Produto "${name}" excluído.`);
     }
   };
+
+  const recommendedProducts = products.filter((item) => prodRecommendationIds.includes(item.id));
+  const recommendedProductIdSet = new Set(prodRecommendationIds);
+  const recommendationOptions = products.filter((item) => {
+    if (item.id === editingProduct?.id) return false;
+    if (recommendedProductIdSet.has(item.id)) return false;
+    const q = recommendationSearch.trim().toLowerCase();
+    if (!q) return true;
+    return item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
+  });
 
   // Categories CRUD
   const handleOpenCategoryForm = (category?: Category) => {
@@ -653,13 +750,20 @@ export const AdminView: React.FC = () => {
                 </div>
                 <div className="space-y-1 md:col-span-2">
                   <label className="text-xs font-mono text-outline block font-bold">IMAGEM MOBILE SHOWCASE (URL - OPCIONAL)</label>
-                  <input
-                    type="text"
-                    value={prodMobileImageUrl}
-                    onChange={(e) => setProdMobileImageUrl(e.target.value)}
-                    placeholder="https://.../mobile-image.jpg"
-                    className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono text-xs"
-                  />
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="text"
+                      value={prodMobileImageUrl}
+                      onChange={(e) => setProdMobileImageUrl(e.target.value)}
+                      placeholder="https://.../mobile-image.jpg"
+                      className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono text-xs"
+                    />
+                    <label className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-outline-variant px-3 py-2 text-[11px] font-mono font-bold text-outline hover:border-primary hover:text-primary">
+                      <Upload className="h-3.5 w-3.5" />
+                      ENVIAR FOTO
+                      <input type="file" accept="image/*" className="hidden" onChange={(e) => void handleMobileImageUpload(e)} disabled={uploading} />
+                    </label>
+                  </div>
                 </div>
                 <div className="space-y-2 md:col-span-2">
                   <div className="flex items-center justify-between">
@@ -682,6 +786,17 @@ export const AdminView: React.FC = () => {
                           placeholder={`URL da foto ${index + 2}`}
                           className="w-full rounded-lg border border-outline-variant/80 bg-surface-container-low p-2 text-xs text-on-surface"
                         />
+                        <label className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 rounded border border-outline-variant px-2 py-2 text-[10px] font-mono font-bold text-outline hover:border-primary hover:text-primary">
+                          <Upload className="h-3.5 w-3.5" />
+                          ENVIAR FOTO
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => void handleGalleryImageUpload(index, e)}
+                            disabled={uploading}
+                          />
+                        </label>
                         <button
                           type="button"
                           onClick={() => setProdGallery((prev) => prev.filter((_, idx) => idx !== index))}
@@ -701,6 +816,46 @@ export const AdminView: React.FC = () => {
                       ))}
                     </div>
                   ) : null}
+                </div>
+
+                <div className="space-y-3 md:col-span-2 rounded-xl border border-outline-variant/60 bg-surface-container-low/40 p-3">
+                  <label className="text-xs font-mono text-outline block font-bold uppercase tracking-wider">PRODUTOS RECOMENDADOS</label>
+                  <input
+                    type="text"
+                    value={recommendationSearch}
+                    onChange={(e) => setRecommendationSearch(e.target.value)}
+                    placeholder="Buscar por nome ou categoria"
+                    className="w-full rounded-lg border border-outline-variant/80 bg-surface-container-low p-2.5 text-xs text-on-surface"
+                  />
+                  <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-outline-variant/50 bg-surface-container p-2">
+                    {recommendationOptions.slice(0, 20).map((item) => (
+                      <button
+                        key={`recommend-opt-${item.id}`}
+                        type="button"
+                        onClick={() => setProdRecommendationIds((prev) => [...prev, item.id])}
+                        className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-xs hover:bg-primary/10"
+                      >
+                        <span className="line-clamp-1">{item.name}</span>
+                        <span className="font-mono text-[10px] text-outline">{item.category}</span>
+                      </button>
+                    ))}
+                    {recommendationOptions.length === 0 ? <p className="px-2 py-1 text-xs text-outline">Nenhum produto encontrado.</p> : null}
+                  </div>
+                  <div className="space-y-1">
+                    {recommendedProducts.map((item) => (
+                      <div key={`recommend-selected-${item.id}`} className="flex items-center justify-between rounded border border-outline-variant/50 bg-surface px-2 py-1.5 text-xs">
+                        <span className="line-clamp-1">{item.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => setProdRecommendationIds((prev) => prev.filter((id) => id !== item.id))}
+                          className="rounded border border-outline-variant px-2 py-0.5 font-mono text-[10px] hover:border-error hover:text-error"
+                        >
+                          REMOVER
+                        </button>
+                      </div>
+                    ))}
+                    {recommendedProducts.length === 0 ? <p className="text-xs text-outline">Nenhuma recomendacao vinculada.</p> : null}
+                  </div>
                 </div>
 
                 <div className="space-y-1 md:col-span-2">

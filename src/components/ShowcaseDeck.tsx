@@ -257,7 +257,6 @@ export const ShowcaseDeck: React.FC<{
                         )}
                         <span className="showcase-price">R${current.price.toFixed(2).replace(".", ",")}</span>
                       </div>
-                      <p className="showcase-installments mb-4">ou 12x de R${(current.price / 12).toFixed(2).replace(".", ",")}</p>
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           onClick={() => onSelect(current.product)}
