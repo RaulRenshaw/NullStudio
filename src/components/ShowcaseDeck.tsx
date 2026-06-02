@@ -270,25 +270,6 @@ export const ShowcaseDeck: React.FC<{
                         >
                           Comprar agora
                         </button>
-                        {current.video && (
-                          <button
-                            type="button"
-                            className="col-span-2 rounded-lg border border-[var(--showcase-primary)]/45 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-[var(--showcase-primary)] md:hidden"
-                            onClick={async () => {
-                              setMobileVideoOpen((open) => !open);
-                              const video = videoRef.current;
-                              if (!video) return;
-                              if (!mobileVideoOpen) {
-                                try { video.currentTime = 0; await video.play(); setIsVideoPlaying(true); }
-                                catch { setIsVideoPlaying(false); }
-                              } else {
-                                video.pause(); video.currentTime = 0; setIsVideoPlaying(false);
-                              }
-                            }}
-                          >
-                            {mobileVideoOpen ? "Pausar demo" : "Assistir demo"}
-                          </button>
-                        )}
                       </div>
                     </motion.div>
                   </div>
@@ -335,3 +316,4 @@ export const ShowcaseDeck: React.FC<{
     </motion.section>
   );
 };
+

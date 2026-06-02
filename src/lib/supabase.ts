@@ -81,7 +81,7 @@ export const supabaseDb = {
     if (!supabase) return null;
     const { data, error } = await supabase
       .from("products")
-      .select("id, name, category, price, stock, original_price, discount, tag, description, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured")
+      .select("id, name, category, price, stock, original_price, discount, tag, description, why_choose, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured")
       .order("price", { ascending: false });
     if (error || !data) return null;
     return data.map((item: any) => ({
@@ -90,6 +90,11 @@ export const supabaseDb = {
       originalPrice: item.original_price ?? item.originalPrice,
       reviewsCount: item.reviews_count ?? item.reviewsCount,
       soldCount: item.sold_count ?? item.soldCount ?? 0,
+      whyChoose: Array.isArray(item.why_choose)
+        ? item.why_choose
+        : typeof item.why_choose === "string"
+          ? JSON.parse(item.why_choose)
+          : [],
       hoverVideoUrl: item.hover_video_url ?? item.hoverVideoUrl,
       mobileImageUrl: item.mobile_image_url ?? item.mobileImageUrl,
       showcaseSubtitle: item.showcase_subtitle ?? item.showcaseSubtitle,
@@ -118,6 +123,7 @@ export const supabaseDb = {
       reviews_count: product.reviewsCount,
       sold_count: product.soldCount ?? 0,
       description: product.description,
+      why_choose: Array.isArray(product.whyChoose) ? product.whyChoose.slice(0, 4) : [],
       image: product.image,
       gallery: product.gallery ?? null,
       hover_video_url: product.hoverVideoUrl ?? null,
@@ -149,6 +155,7 @@ export const supabaseDb = {
         reviews_count: product.reviewsCount,
         sold_count: product.soldCount ?? 0,
         description: product.description,
+        why_choose: Array.isArray(product.whyChoose) ? product.whyChoose.slice(0, 4) : [],
         image: product.image,
         gallery: product.gallery ?? null,
         hover_video_url: product.hoverVideoUrl ?? null,
@@ -189,7 +196,7 @@ export const supabaseDb = {
       featured_order: product.featuredOrder ?? null,
       is_featured: product.isFeatured ?? false,
       specs: product.specs ?? null,
-    }).select("id, name, category, price, stock, original_price, discount, tag, description, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured").single();
+    }).select("id, name, category, price, stock, original_price, discount, tag, description, why_choose, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured").single();
     if (error || !data) return null;
     return {
       ...data,
@@ -197,6 +204,11 @@ export const supabaseDb = {
       originalPrice: (data as any).original_price ?? (data as any).originalPrice,
       reviewsCount: (data as any).reviews_count ?? (data as any).reviewsCount,
       soldCount: (data as any).sold_count ?? (data as any).soldCount ?? 0,
+      whyChoose: Array.isArray((data as any).why_choose)
+        ? (data as any).why_choose
+        : typeof (data as any).why_choose === "string"
+          ? JSON.parse((data as any).why_choose)
+          : [],
       hoverVideoUrl: (data as any).hover_video_url ?? (data as any).hoverVideoUrl,
       mobileImageUrl: (data as any).mobile_image_url ?? (data as any).mobileImageUrl,
       showcaseSubtitle: (data as any).showcase_subtitle ?? (data as any).showcaseSubtitle,

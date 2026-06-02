@@ -25,6 +25,7 @@ export interface Product {
   reviewsCount?: number;
   soldCount?: number;
   description: string;
+  whyChoose?: string[];
   image: string;
   gallery?: string[];
   hoverVideoUrl?: string;

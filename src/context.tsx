@@ -149,7 +149,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return readCache<CartItem[]>(key, []);
     } catch { return []; }
   });
-
   // One-off migration
   useEffect(() => {
     try {
@@ -487,11 +486,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addToCart = useCallback((product: Product, quantity = 1) => {
+    const currentCart = cartRef.current || [];
+    const existing = currentCart.find(item => item.product.id === product.id);
+    const maxStock = resolveStockLimit(product.stock);
+    if (maxStock < 1) return;
+
+    const nextQuantity = existing
+      ? Math.min(maxStock, existing.quantity + quantity)
+      : Math.min(maxStock, Math.max(1, quantity));
+
     setCart(prev => {
-      const existing = prev.find(item => item.product.id === product.id);
-      const maxStock = resolveStockLimit(product.stock);
-      if (maxStock < 1) return prev;
-      if (existing) return prev.map(item => item.product.id === product.id ? { ...item, quantity: Math.min(maxStock, item.quantity + quantity) } : item);
+      const itemExists = prev.find(item => item.product.id === product.id);
+      if (itemExists) {
+        return prev.map(item => item.product.id === product.id ? { ...item, quantity: Math.min(maxStock, item.quantity + quantity) } : item);
+      }
       return [...prev, { product, quantity: Math.min(maxStock, Math.max(1, quantity)) }];
     });
   }, []);

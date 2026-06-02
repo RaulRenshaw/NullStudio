@@ -8,6 +8,7 @@ interface HomeContentEditorProps {
 }
 
 const makeId = () => crypto.randomUUID();
+const featuredBenefitIcons = ["Eye", "SunMedium", "Rows3"] as const;
 
 export const HomeContentEditor: React.FC<HomeContentEditorProps> = ({ products }) => {
   const { config, loading, errorMessage, updateConfig, uploadImage } = useHomeConfig();
@@ -272,6 +273,97 @@ export const HomeContentEditor: React.FC<HomeContentEditorProps> = ({ products }
                   }))
                 }
                 className="rounded border border-outline-variant px-2 text-red-400"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] text-outline font-mono uppercase">Beneficios</p>
+            <button
+              type="button"
+              onClick={() =>
+                setLocalConfig((prev) => ({
+                  ...prev,
+                  featured_product: {
+                    ...prev.featured_product,
+                    benefits: [
+                      ...prev.featured_product.benefits,
+                      {
+                        id: makeId(),
+                        icon: "Eye",
+                        title: "",
+                        description: "",
+                      },
+                    ],
+                  },
+                }))
+              }
+              className="inline-flex items-center gap-1 rounded border border-outline-variant px-2 py-1 text-[11px] font-mono"
+            >
+              <ImagePlus className="w-3.5 h-3.5" />
+              Adicionar beneficio
+            </button>
+          </div>
+          {localConfig.featured_product.benefits.map((benefit, index) => (
+            <div key={benefit.id} className="grid gap-2 rounded-lg border border-outline-variant/50 bg-background/40 p-3 md:grid-cols-[140px_1fr_auto]">
+              <select
+                value={benefit.icon}
+                onChange={(event) =>
+                  setLocalConfig((prev) => {
+                    const next = [...prev.featured_product.benefits];
+                    next[index] = { ...next[index], icon: event.target.value };
+                    return { ...prev, featured_product: { ...prev.featured_product, benefits: next } };
+                  })
+                }
+                className="rounded border border-outline-variant bg-background px-2.5 py-2 text-xs"
+              >
+                {featuredBenefitIcons.map((icon) => (
+                  <option key={icon} value={icon}>
+                    {icon}
+                  </option>
+                ))}
+              </select>
+              <div className="grid gap-2">
+                <input
+                  value={benefit.title}
+                  onChange={(event) =>
+                    setLocalConfig((prev) => {
+                      const next = [...prev.featured_product.benefits];
+                      next[index] = { ...next[index], title: event.target.value };
+                      return { ...prev, featured_product: { ...prev.featured_product, benefits: next } };
+                    })
+                  }
+                  className="w-full rounded border border-outline-variant bg-background px-2.5 py-2 text-xs"
+                  placeholder="Titulo do beneficio"
+                />
+                <textarea
+                  value={benefit.description}
+                  onChange={(event) =>
+                    setLocalConfig((prev) => {
+                      const next = [...prev.featured_product.benefits];
+                      next[index] = { ...next[index], description: event.target.value };
+                      return { ...prev, featured_product: { ...prev.featured_product, benefits: next } };
+                    })
+                  }
+                  className="min-h-20 w-full rounded border border-outline-variant bg-background px-2.5 py-2 text-xs"
+                  placeholder="Descricao do beneficio"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setLocalConfig((prev) => ({
+                    ...prev,
+                    featured_product: {
+                      ...prev.featured_product,
+                      benefits: prev.featured_product.benefits.filter((_, itemIndex) => itemIndex !== index),
+                    },
+                  }))
+                }
+                className="h-fit rounded border border-outline-variant px-2 py-2 text-red-400"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
