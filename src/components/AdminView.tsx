@@ -64,6 +64,9 @@ export const AdminView: React.FC = () => {
   const [prodPrice, setProdPrice] = useState(0);
   const [prodStock, setProdStock] = useState(0);
   const [prodOrigPrice, setProdOrigPrice] = useState(0);
+  const [prodRating, setProdRating] = useState(0);
+  const [prodReviewsCount, setProdReviewsCount] = useState(0);
+  const [prodSoldCount, setProdSoldCount] = useState(0);
   const [prodCategory, setProdCategory] = useState("");
   const [prodTag, setProdTag] = useState("");
   const [prodDesc, setProdDesc] = useState("");
@@ -258,6 +261,9 @@ export const AdminView: React.FC = () => {
       setProdPrice(product.price);
       setProdStock(Math.max(0, Math.floor(Number(product.stock) || 0)));
       setProdOrigPrice(product.originalPrice || 0);
+      setProdRating(Number(product.rating) || 0);
+      setProdReviewsCount(Math.max(0, Math.floor(Number(product.reviewsCount) || 0)));
+      setProdSoldCount(Math.max(0, Math.floor(Number(product.soldCount) || 0)));
       setProdCategory(product.category);
       setProdTag(product.tag || "");
       setProdDesc(product.description);
@@ -295,6 +301,9 @@ export const AdminView: React.FC = () => {
       setProdPrice(0);
       setProdStock(0);
       setProdOrigPrice(0);
+      setProdRating(0);
+      setProdReviewsCount(0);
+      setProdSoldCount(0);
       setProdCategory(categories[0]?.name || "Computadores");
       setProdTag("NOVO");
       setProdDesc("");
@@ -371,6 +380,9 @@ export const AdminView: React.FC = () => {
       stock: Math.max(0, Math.floor(Number(prodStock) || 0)),
       originalPrice: prodOrigPrice > 0 ? Number(prodOrigPrice) : undefined,
       discount: prodOrigPrice > prodPrice ? `-${Math.round((1 - (prodPrice / prodOrigPrice)) * 100)}%` : undefined,
+      rating: Number(prodRating) > 0 ? Number(prodRating) : undefined,
+      reviewsCount: Math.max(0, Math.floor(Number(prodReviewsCount) || 0)),
+      soldCount: Math.max(0, Math.floor(Number(prodSoldCount) || 0)),
       category: prodCategory,
       tag: prodTag || undefined,
       description: prodDesc,
@@ -647,6 +659,46 @@ export const AdminView: React.FC = () => {
                     value={prodStock}
                     onChange={(e) => setProdStock(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
                     className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-mono text-outline block font-bold">NOTA MÉDIA</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="5"
+                    step="0.1"
+                    value={prodRating}
+                    onChange={(e) => setProdRating(Math.max(0, Math.min(5, Number(e.target.value) || 0)))}
+                    className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono"
+                    placeholder="Ex: 4.8"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-mono text-outline block font-bold">QTD. AVALIAÇÕES</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={prodReviewsCount}
+                    onChange={(e) => setProdReviewsCount(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+                    className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono"
+                    placeholder="Ex: 248"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-mono text-outline block font-bold">QTD. VENDIDOS</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={prodSoldCount}
+                    onChange={(e) => setProdSoldCount(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+                    className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary font-mono"
+                    placeholder="Ex: 1200"
                   />
                 </div>
 

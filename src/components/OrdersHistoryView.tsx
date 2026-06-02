@@ -5,6 +5,14 @@ import { OrderConfirmationEmailModal } from "./OrderConfirmationEmailModal";
 
 export const OrdersHistoryView: React.FC = () => {
   const { orders, setView, currentUser, reloadOrders } = useApp();
+  const location = useLocation();
+  useSeoMeta({
+    title: "Pedidos",
+    description: "Acompanhe seus pedidos e status de entrega na VOID Shop.",
+    canonicalPath: location.pathname,
+    noIndex: true,
+    type: "website",
+  });
   const [selectedEmailOrder, setSelectedEmailOrder] = React.useState<any | null>(null);
   const [isSyncing, setIsSyncing] = React.useState(false);
 
@@ -332,3 +340,5 @@ const LoaderIcon: React.FC<{ statusStep: number }> = ({ statusStep }) => {
     </div>
   );
 };
+import { useLocation } from "react-router-dom";
+import { useSeoMeta } from "../lib/seo";

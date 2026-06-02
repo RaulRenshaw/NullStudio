@@ -1,5 +1,6 @@
 ﻿import express from "express";
 import path from "path";
+import { readFile } from "fs/promises";
 import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
 import Stripe from "stripe";
@@ -7,6 +8,10 @@ import { createClient } from "@supabase/supabase-js";
 import compression from "compression";
 import { MercadoPagoConfig, Payment } from "mercadopago";
 import { handleMercadoPagoWebhook } from "./api/mercadopago-webhook-core";
+import { slugify } from "./src/lib/routes";
+import { blogPosts, getCatalogCategoryLabel, normalizeCatalogCategorySlug } from "./src/lib/blog";
+import { buildArticleSchema, buildBreadcrumbSchema, buildCollectionPageSchema, buildProductSchema } from "./src/lib/schema";
+import { buildProductSeoDescription, buildProductSeoTitle, inferProductBrand } from "./src/lib/productSeo";
 
 dotenv.config();
 
@@ -77,6 +82,389 @@ async function sendViaResend(to: string, subject: string, html: string): Promise
     const body = await res.json().catch(() => ({}));
     throw new Error(body?.message || `Resend error: ${res.status}`);
   }
+}
+
+function getPublicSiteUrl(req?: express.Request) {
+  const envUrl = (process.env.VITE_PUBLIC_SITE_URL || process.env.ALLOWED_ORIGIN || "").trim();
+  if (envUrl) return envUrl.replace(/\/+$/, "");
+  const origin = req?.headers.origin || "";
+  if (origin) return origin.replace(/\/+$/, "");
+  return "http://localhost:3000";
+}
+
+async function getSitemapUrls(siteUrl: string) {
+  const staticPaths = [
+    "/",
+    "/catalogo",
+    "/blog",
+    "/carrinho",
+    "/checkout",
+    "/login",
+    "/perfil",
+    "/sobre",
+    "/contato",
+    "/trocas-e-devolucoes",
+    "/politica-de-privacidade",
+    "/termos-de-uso",
+  ];
+
+  const urls = staticPaths.map((path) => `${siteUrl}${path}`);
+  blogPosts.forEach((post) => {
+    urls.push(`${siteUrl}/blog/${post.slug}`);
+  });
+  const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
+  const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
+  if (!supabaseUrl || !supabaseAnonKey) return urls;
+
+  try {
+    const client = createClient(supabaseUrl, supabaseAnonKey);
+    const [categoriesResult, productsResult] = await Promise.all([
+      client.from("categories").select("slug, name"),
+      client.from("products").select("slug, name"),
+    ]);
+
+    const categorySlugs = new Set<string>();
+    (categoriesResult.data || []).forEach((category: any) => {
+      const slug = String(category?.slug || "").trim();
+      if (slug) categorySlugs.add(slug);
+      const fallbackSlug = slugify(String(category?.name || ""));
+      if (fallbackSlug) categorySlugs.add(fallbackSlug);
+    });
+    (productsResult.data || []).forEach((product: any) => {
+      const slug = String(product?.slug || "").trim() || slugify(String(product?.name || ""));
+      if (slug) urls.push(`${siteUrl}/produto/${slug}`);
+    });
+    categorySlugs.forEach((slug) => {
+      urls.push(`${siteUrl}/catalogo/${slug}`);
+    });
+  } catch (error) {
+    console.warn("sitemap generation failed:", (error as any)?.message || error);
+  }
+
+  return Array.from(new Set(urls));
+}
+
+function buildSitemapXml(urls: string[]) {
+  const now = new Date().toISOString();
+  const entries = urls
+    .map((url) => `  <url><loc>${url}</loc><lastmod>${now}</lastmod><changefreq>weekly</changefreq><priority>${url.endsWith("/") ? "1.0" : "0.7"}</priority></url>`)
+    .join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>`;
+}
+
+function escapeHtml(value: string) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function stripHtml(value: string) {
+  return String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+type RouteSeoMeta = {
+  title: string;
+  description: string;
+  canonical: string;
+  robots: string;
+  ogImage: string;
+  ogType?: string;
+  extraHead?: string;
+};
+
+function injectSeoTemplate(template: string, meta: RouteSeoMeta) {
+  const replacements: Record<string, string> = {
+    __VOID_TITLE__: escapeHtml(meta.title),
+    __VOID_DESCRIPTION__: escapeHtml(meta.description),
+    __VOID_ROBOTS__: escapeHtml(meta.robots),
+    __VOID_OG_TYPE__: escapeHtml(meta.ogType || "website"),
+    __VOID_OG_TITLE__: escapeHtml(meta.title),
+    __VOID_OG_DESCRIPTION__: escapeHtml(meta.description),
+    __VOID_OG_IMAGE__: escapeHtml(meta.ogImage),
+    __VOID_OG_URL__: escapeHtml(meta.canonical),
+    __VOID_TWITTER_TITLE__: escapeHtml(meta.title),
+    __VOID_TWITTER_DESCRIPTION__: escapeHtml(meta.description),
+    __VOID_TWITTER_IMAGE__: escapeHtml(meta.ogImage),
+    __VOID_CANONICAL__: escapeHtml(meta.canonical),
+  };
+
+  let html = template;
+  Object.entries(replacements).forEach(([placeholder, value]) => {
+    html = html.split(placeholder).join(value);
+  });
+  html = html.replace("<!--VOID_EXTRA_HEAD-->", meta.extraHead || "");
+  return html;
+}
+
+function normalizePathname(pathname: string) {
+  const trimmed = String(pathname || "/").split("?")[0].split("#")[0] || "/";
+  if (trimmed === "/") return "/";
+  return trimmed.replace(/\/+$/, "") || "/";
+}
+
+function absoluteUrl(siteUrl: string, pathname: string) {
+  const base = siteUrl.replace(/\/+$/, "");
+  const normalized = normalizePathname(pathname);
+  return normalized === "/" ? base : `${base}${normalized}`;
+}
+
+function buildJsonLdScript(id: string, data: unknown) {
+  return `<script type="application/ld+json" id="${escapeHtml(id)}">${JSON.stringify(data)}</script>`;
+}
+
+async function resolveSeoMeta(siteUrl: string, pathname: string, req: express.Request) {
+  const normalizedPath = normalizePathname(pathname);
+  const canonical = absoluteUrl(siteUrl, normalizedPath);
+  const defaultMeta: RouteSeoMeta = {
+    title: "VOID Shop | Periféricos, acessórios e tecnologia",
+    description: "VOID Shop: periféricos, acessórios e tecnologia para setup, produtividade e performance.",
+    canonical,
+    robots: "index, follow",
+    ogImage: absoluteUrl(siteUrl, "/favicon.svg"),
+    ogType: "website",
+  };
+
+  const supabaseUrl = process.env.VITE_SUPABASE_URL || "";
+  const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || "";
+  const canQueryDb = !!(supabaseUrl && supabaseAnonKey);
+  const client = canQueryDb ? createClient(supabaseUrl, supabaseAnonKey) : null;
+
+  if (normalizedPath === "/" || normalizedPath === "/catalogo") {
+    return defaultMeta;
+  }
+
+  if (normalizedPath === "/checkout/sucesso") {
+    return {
+      ...defaultMeta,
+      title: "Checkout confirmado | VOID Shop",
+      description: "Pedido confirmado com sucesso.",
+      canonical,
+      robots: "noindex, nofollow",
+    };
+  }
+
+  if (normalizedPath === "/checkout/cancelado") {
+    return {
+      ...defaultMeta,
+      title: "Checkout cancelado | VOID Shop",
+      description: "Seu carrinho foi preservado para tentar novamente.",
+      canonical,
+      robots: "noindex, nofollow",
+    };
+  }
+
+  if (normalizedPath.startsWith("/catalogo/")) {
+    const slug = normalizedPath.split("/").pop() || "";
+    const canonicalSlug = normalizeCatalogCategorySlug(slug);
+    let category: any = null;
+    if (client) {
+      const { data } = await client.from("categories").select("slug, name").eq("slug", canonicalSlug || slug).maybeSingle();
+      category = data;
+      if (!category) {
+        const fallback = await client.from("categories").select("slug, name").eq("name", getCatalogCategoryLabel(canonicalSlug || slug)).maybeSingle();
+        category = fallback.data;
+      }
+    }
+    const categoryName = category?.name || getCatalogCategoryLabel(canonicalSlug || slug);
+    const title = `${categoryName} | VOID Shop`;
+    const description = `Encontre ${categoryName.toLowerCase()} com curadoria, comparação e compra rápida na VOID Shop.`;
+    const extraHead = [
+      buildJsonLdScript(
+        "void-jsonld",
+        buildCollectionPageSchema({
+          name: categoryName,
+          description,
+          url: normalizedPath,
+        }),
+      ),
+      buildJsonLdScript(
+        "void-breadcrumb",
+        buildBreadcrumbSchema([
+          { name: "Home", url: "/" },
+          { name: "Catálogo", url: "/catalogo" },
+          { name: categoryName, url: normalizedPath },
+        ]),
+      ),
+    ].join("");
+    return { ...defaultMeta, title, description, canonical: absoluteUrl(siteUrl, `/catalogo/${canonicalSlug || slug}`), extraHead };
+  }
+
+  if (normalizedPath.startsWith("/produto/")) {
+    const slug = normalizedPath.split("/").pop() || "";
+    let product: any = null;
+    if (client) {
+      const { data } = await client
+        .from("products")
+        .select("slug, name, brand, sku, gtin, ean, seo_title, seo_description, category, price, stock, description, image, rating, reviews_count, subtitle, tag")
+        .eq("slug", slug)
+        .maybeSingle();
+      product = data;
+      if (!product) {
+        const fallback = await client
+          .from("products")
+          .select("slug, name, brand, sku, gtin, ean, seo_title, seo_description, category, price, stock, description, image, rating, reviews_count, subtitle, tag")
+          .filter("name", "ilike", slug.replace(/-/g, " "))
+          .maybeSingle();
+        product = fallback.data;
+      }
+    }
+
+    const name = String(product?.name || slug.replace(/-/g, " "));
+    const productData = {
+      id: String(product?.slug || slug || name),
+      slug: String(product?.slug || slug || name),
+      name,
+      brand: product?.brand || inferProductBrand(product || { name }) || undefined,
+      sku: product?.sku || null,
+      gtin: product?.gtin || product?.ean || null,
+      seoTitle: product?.seo_title || null,
+      seoDescription: product?.seo_description || null,
+      category: String(product?.category || "catalogo"),
+      price: Number(product?.price || 0),
+      stock: Number(product?.stock ?? 0),
+      description: String(product?.description || name),
+      image: String(product?.image || "/favicon.svg"),
+      subtitle: product?.subtitle || undefined,
+      tag: product?.tag || undefined,
+      rating: product?.rating ? Number(product.rating) : undefined,
+      reviewsCount: product?.reviews_count ? Number(product.reviews_count) : undefined,
+    } as any;
+
+    const title = buildProductSeoTitle(productData);
+    const description = buildProductSeoDescription(productData);
+    const categorySlug = slugify(String(productData.category || ""));
+    const extraHead = [
+      buildJsonLdScript(
+        "void-jsonld",
+        buildProductSchema({
+          name: productData.name,
+          description,
+          url: normalizedPath,
+          image: productData.image,
+          brand: productData.brand || null,
+          sku: productData.sku || null,
+          gtin: productData.gtin || null,
+          price: productData.price,
+          availability: productData.stock === 0 ? "OutOfStock" : "InStock",
+          aggregateRating: productData.rating
+            ? {
+                ratingValue: Number(productData.rating),
+                reviewCount: Number(productData.reviewsCount || 1),
+              }
+            : null,
+        }),
+      ),
+      buildJsonLdScript(
+        "void-breadcrumb",
+        buildBreadcrumbSchema([
+          { name: "Home", url: "/" },
+          { name: "Catálogo", url: "/catalogo" },
+          { name: productData.category || "Categoria", url: `/catalogo/${categorySlug}` },
+          { name: productData.name, url: normalizedPath },
+        ]),
+      ),
+    ].join("");
+    return {
+      ...defaultMeta,
+      title,
+      description,
+      canonical,
+      ogType: "product",
+      ogImage: absoluteUrl(siteUrl, productData.image),
+      extraHead,
+    };
+  }
+
+  if (normalizedPath === "/blog") {
+    const title = "Blog | VOID Shop";
+    const description = "Guias práticos sobre power banks, mouses e iluminação para melhorar sua compra.";
+    const extraHead = buildJsonLdScript(
+      "void-jsonld",
+      buildCollectionPageSchema({
+        name: "Blog",
+        description,
+        url: "/blog",
+      }),
+    );
+    return { ...defaultMeta, title, description, canonical, extraHead };
+  }
+
+  if (normalizedPath.startsWith("/blog/")) {
+    const slug = normalizedPath.split("/").pop() || "";
+    const post = blogPosts.find((item) => item.slug === slug) || null;
+    if (post) {
+      const title = `${post.title} | VOID Shop`;
+      const description = post.description || post.excerpt;
+      const extraHead = buildJsonLdScript(
+        "void-jsonld",
+        buildArticleSchema({
+          headline: post.title,
+          description,
+          url: normalizedPath,
+          datePublished: post.publishedAt,
+          dateModified: post.updatedAt,
+        }),
+      );
+      return { ...defaultMeta, title, description, canonical, ogType: "article", extraHead };
+    }
+  }
+
+  const routeMetaMap: Record<string, { title: string; description: string }> = {
+    "/carrinho": { title: "Carrinho | VOID Shop", description: "Revise seus itens e finalize sua compra na VOID Shop." },
+    "/checkout": { title: "Checkout | VOID Shop", description: "Finalize sua compra com segurança na VOID Shop." },
+    "/login": { title: "Login | VOID Shop", description: "Acesse sua conta VOID Shop para acompanhar pedidos e finalizar compras." },
+    "/perfil": { title: "Perfil | VOID Shop", description: "Gerencie seus dados, pedidos e preferências na VOID Shop." },
+    "/sobre": { title: "Sobre | VOID Shop", description: "Conheça a VOID Shop e a curadoria de tecnologia para setup e produtividade." },
+    "/contato": { title: "Contato | VOID Shop", description: "Fale com a VOID Shop para suporte, trocas e dúvidas sobre pedidos." },
+    "/trocas-e-devolucoes": { title: "Trocas e devoluções | VOID Shop", description: "Veja as regras de trocas e devoluções da VOID Shop." },
+    "/politica-de-privacidade": { title: "Política de privacidade | VOID Shop", description: "Entenda como a VOID Shop trata dados pessoais e privacidade." },
+    "/termos-de-uso": { title: "Termos de uso | VOID Shop", description: "Leia os termos de uso da VOID Shop." },
+    "/favoritos": { title: "Favoritos | VOID Shop", description: "Lista de favoritos da VOID Shop." },
+    "/promocoes": { title: "Promoções | VOID Shop", description: "Promoções e destaques da VOID Shop." },
+    "/admin": { title: "Admin | VOID Shop", description: "Painel administrativo VOID Shop." },
+  };
+
+  const fallback = routeMetaMap[normalizedPath];
+  if (fallback) {
+    const noIndexPaths = new Set(["/carrinho", "/checkout", "/login", "/perfil", "/favoritos", "/promocoes", "/admin"]);
+    return {
+      ...defaultMeta,
+      title: fallback.title,
+      description: fallback.description,
+      canonical,
+      robots: noIndexPaths.has(normalizedPath) ? "noindex, nofollow" : defaultMeta.robots,
+    };
+  }
+
+  if (normalizedPath.startsWith("/perfil/pedidos")) {
+    return {
+      ...defaultMeta,
+      title: "Pedidos | VOID Shop",
+      description: "Acompanhe seus pedidos e status de entrega na VOID Shop.",
+      canonical,
+      robots: "noindex, nofollow",
+    };
+  }
+
+  return defaultMeta;
+}
+
+async function renderRouteHtml(template: string, siteUrl: string, pathname: string, req: express.Request) {
+  const meta = await resolveSeoMeta(siteUrl, pathname, req);
+  return injectSeoTemplate(template, meta);
+}
+
+function shouldServeHtml(req: express.Request) {
+  if (req.method !== "GET") return false;
+  const accept = String(req.headers.accept || "");
+  if (!accept.includes("text/html")) return false;
+  const pathname = normalizePathname(req.path);
+  if (pathname.startsWith("/api/")) return false;
+  if (path.extname(pathname)) return false;
+  return true;
 }
 
 function orderEmailHtml(order: any) {
@@ -244,6 +632,24 @@ async function startServer() {
   });
 
   app.use(express.json());
+
+  app.get("/robots.txt", (req, res) => {
+    const siteUrl = getPublicSiteUrl(req);
+    res.type("text/plain").send(`User-agent: *\nAllow: /\nSitemap: ${siteUrl}/sitemap.xml\n`);
+  });
+
+  app.get("/sitemap.xml", async (req, res) => {
+    try {
+      const siteUrl = getPublicSiteUrl(req);
+      const urls = await getSitemapUrls(siteUrl);
+      res.setHeader("Content-Type", "application/xml; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+      res.send(buildSitemapXml(urls));
+    } catch (error: any) {
+      console.error("sitemap error:", error?.message || error);
+      res.status(500).type("text/plain").send("Unable to generate sitemap.");
+    }
+  });
 
   // Mercado Pago: criar cobranca Pix QR Code
   app.post("/api/create-pix-charge", async (req, res) => {
@@ -640,11 +1046,24 @@ async function startServer() {
 
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({ server: { middlewareMode: true }, appType: "spa" });
+    app.get("*", async (req, res, next) => {
+      if (!shouldServeHtml(req)) return next();
+      try {
+        const template = await readFile(path.join(process.cwd(), "index.html"), "utf-8");
+        const siteUrl = getPublicSiteUrl(req);
+        const html = await renderRouteHtml(template, siteUrl, req.path, req);
+        const transformed = await vite.transformIndexHtml(req.originalUrl, html);
+        res.status(200).type("text/html").send(transformed);
+      } catch (error) {
+        next(error);
+      }
+    });
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
     app.use(
       express.static(distPath, {
+        index: false,
         maxAge: "1y",
         immutable: true,
         setHeaders: (res, filePath) => {
@@ -654,7 +1073,17 @@ async function startServer() {
         },
       }),
     );
-    app.get("*", (req, res) => res.sendFile(path.join(distPath, "index.html")));
+    app.get("*", async (req, res, next) => {
+      if (!shouldServeHtml(req)) return next();
+      try {
+        const template = await readFile(path.join(distPath, "index.html"), "utf-8");
+        const siteUrl = getPublicSiteUrl(req);
+        const html = await renderRouteHtml(template, siteUrl, req.path, req);
+        res.status(200).type("text/html").send(html);
+      } catch (error) {
+        next(error);
+      }
+    });
   }
 
   app.listen(PORT, "0.0.0.0", () => console.log(`Server running on http://0.0.0.0:${PORT}`));

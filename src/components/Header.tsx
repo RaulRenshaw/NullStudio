@@ -1,8 +1,10 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useApp } from "../context";
 import { Search, ShoppingCart, User, Settings, X, Menu } from "lucide-react";
+import { categoryPath } from "../lib/routes";
 
-type NavKey = "shop" | "drops" | "support";
+type NavKey = "shop" | "drops" | "blog" | "support";
 
 export const Header: React.FC = () => {
   const {
@@ -20,6 +22,7 @@ export const Header: React.FC = () => {
   } = useApp();
 
   const cartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
+  const navigate = useNavigate();
   const navRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -54,13 +57,22 @@ export const Header: React.FC = () => {
         active: currentView === "home",
       },
       {
-        key: "support",
-        label: "SUPORTE",
+        key: "blog",
+        label: "BLOG",
         onClick: () => {
-          setView("shipping-policy");
+          setView("blog");
           window.scrollTo({ top: 0, behavior: "smooth" });
         },
-        active: currentView === "shipping-policy" || currentView === "refund-policy" || currentView === "security-data" || currentView === "terms",
+        active: currentView === "blog",
+      },
+      {
+        key: "support",
+        label: "CONTATO",
+        onClick: () => {
+          setView("support");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        },
+        active: currentView === "support",
       },
     ];
 
@@ -151,6 +163,8 @@ export const Header: React.FC = () => {
     setSearchOpen(false);
     setSearchFocused(false);
     setView("catalog");
+    const matchedCategory = categories.find((category) => category.name === categoryName);
+    navigate(matchedCategory ? categoryPath(matchedCategory.slug) : "/catalogo");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 

@@ -1,8 +1,16 @@
 ﻿import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Heart, Star } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Heart, Star } from "lucide-react";
 import { motion } from "framer-motion";
+import { Link, useLocation } from "react-router-dom";
 import { useApp } from "../context";
 import { supabase, supabaseDb } from "../lib/supabase";
+import { useSeoMeta } from "../lib/seo";
+import { getProductConversionCopy } from "../lib/conversionCopy";
+import { getBlogCategoryHref, getBlogPostBySlug, getBlogPostHref } from "../lib/blog";
+import { buildBreadcrumbSchema, buildProductSchema, useJsonLd } from "../lib/schema";
+import { categoryPath } from "../lib/routes";
+import { buildProductSeoDescription, buildProductSeoTitle, inferProductBrand } from "../lib/productSeo";
+import { normalizeCatalogCategorySlug } from "../lib/blog";
 
 interface ProductReview {
   id: string;
@@ -60,8 +68,22 @@ const ReviewStars: React.FC<{ rating: number; size?: string }> = ({ rating, size
 };
 
 export const ProductDetailsView: React.FC = () => {
-  const { products, users, selectedProduct, addToCart, setView, favorites, toggleFavorite, currentUser } = useApp();
+  const location = useLocation();
+  const { products, users, selectedProduct, addToCart, selectProduct, setView, favorites, toggleFavorite, currentUser } = useApp();
   const product = products.find((p) => p.id === selectedProduct?.id) || selectedProduct || products[0];
+  useSeoMeta({
+    title: product ? buildProductSeoTitle(product) : "Produto",
+    description: product ? buildProductSeoDescription(product) : "Detalhes do produto da VOID Shop.",
+    canonicalPath: location.pathname,
+    image: product?.image || null,
+    type: "product",
+  });
+  const categorySlug = useMemo(() => product ? normalizeCatalogCategorySlug(product.category.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-")) : "", [product]);
+  const blogLeadPost = useMemo(
+    () => getBlogPostBySlug(categorySlug === "carregadores" || categorySlug === "power-banks" ? "como-escolher-power-bank" : categorySlug === "gamer" ? "melhor-mouse-home-office" : categorySlug === "setup" ? "melhor-iluminacao-para-setup" : null),
+    [categorySlug],
+  );
+  const productCopy = useMemo(() => getProductConversionCopy(product), [product]);
   const mediaItems = useMemo<MediaItem[]>(() => {
     if (!product) return [];
     const imageItems = [product.image, ...(product.gallery || [])]
@@ -158,6 +180,44 @@ export const ProductDetailsView: React.FC = () => {
   const upsellTotal = upsellItems.reduce((sum, item) => sum + Number(item.price || 0), 0);
   const selectedRecommendedProducts = setupProducts.filter((item) => upsellSelectedIds.includes(item.id));
   const hasSelectedRecommendedProduct = selectedRecommendedProducts.length > 0;
+  useJsonLd(
+    `product-breadcrumb-${product.id}`,
+    buildBreadcrumbSchema([
+      { name: "Home", url: "/" },
+      { name: product.category, url: categoryPath(categorySlug) },
+      { name: product.name, url: location.pathname },
+    ]),
+  );
+  useJsonLd(
+    `product-schema-${product.id}`,
+    buildProductSchema({
+      name: product.name,
+      description: product.description,
+      url: location.pathname,
+      image: product.image,
+      brand: inferProductBrand(product),
+      sku: product.sku || product.id,
+      gtin: product.gtin || product.ean || null,
+      price: product.price,
+      availability: product.stock === 0 ? "OutOfStock" : "InStock",
+      aggregateRating: reviews.length > 0
+        ? {
+            ratingValue: avgRating,
+            reviewCount: reviews.length,
+          }
+        : product.rating
+          ? {
+              ratingValue: Number(product.rating),
+              reviewCount: Number(product.reviewsCount || 1),
+            }
+          : null,
+      reviews: reviews.slice(0, 3).map((review) => ({
+        author: "Cliente verificado",
+        ratingValue: Number(review.rating || 0),
+        body: review.text,
+      })),
+    }),
+  );
   const whyChooseItems = useMemo(() => {
     return Array.isArray(product?.whyChoose)
       ? product.whyChoose
@@ -440,11 +500,14 @@ export const ProductDetailsView: React.FC = () => {
             </button>
           </div>
 
-          <ul className="space-y-2 text-sm text-on-surface-variant">
-            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> Frete rapido</li>
-            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> Garantia 90 dias</li>
-            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" /> Compra segura</li>
-          </ul>
+          <div className="grid gap-2 rounded-2xl border border-outline-variant bg-surface-container p-4 text-sm text-on-surface-variant md:grid-cols-3">
+            {productCopy.trustPoints.map((point) => (
+              <div key={point} className="flex items-start gap-2">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <span>{point}</span>
+              </div>
+            ))}
+          </div>
 
           <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
             <p className="font-semibold text-primary">Alta procura</p>
@@ -495,7 +558,7 @@ export const ProductDetailsView: React.FC = () => {
         {currentUser ? (
           <form onSubmit={submitReview} className="mt-6 space-y-3">
             <div className="flex items-center gap-1">
-              {[4, 5].map((value) => (
+              {[1, 2, 3, 4, 5].map((value) => (
                 <button
                   type="button"
                   key={value}
@@ -584,6 +647,69 @@ export const ProductDetailsView: React.FC = () => {
         ) : null}
       </section>
 
+      <section className="mt-6 rounded-xl border border-outline-variant bg-surface p-6">
+        <h2 className="text-xl font-bold">{productCopy.relatedTitle}</h2>
+        <p className="mt-1 text-sm text-on-surface-variant">{productCopy.relatedSubtitle}</p>
+        {recommendedProducts.length > 0 ? (
+          <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {recommendedProducts.map((item) => (
+              <article key={item.id} className="overflow-hidden rounded-xl border border-outline-variant/60 bg-surface-container">
+                <button type="button" onClick={() => selectProduct(item)} className="block w-full text-left">
+                  <img src={item.image} alt={item.name} className="h-40 w-full object-cover" />
+                  <div className="space-y-1 p-4">
+                    <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-primary">{item.category}</p>
+                    <h3 className="line-clamp-2 text-sm font-semibold text-on-surface">{item.name}</h3>
+                    <p className="text-sm font-bold text-primary">R${item.price.toFixed(2).replace(".", ",")}</p>
+                  </div>
+                </button>
+                <div className="flex gap-2 border-t border-outline-variant/40 p-4">
+                  <button type="button" onClick={() => selectProduct(item)} className="flex-1 rounded-lg border border-outline-variant px-3 py-2 text-xs font-bold uppercase tracking-wide text-on-surface">
+                    Ver
+                  </button>
+                  <button type="button" onClick={() => addToCart(item, 1)} className="flex-1 rounded-lg bg-primary px-3 py-2 text-xs font-bold uppercase tracking-wide text-on-primary">
+                    Comprar
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-on-surface-variant">Ainda estamos configurando recomendações para este produto.</p>
+        )}
+      </section>
+
+      <section className="mt-6 rounded-xl border border-outline-variant bg-surface p-6">
+        <h2 className="text-xl font-bold">Perguntas frequentes</h2>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {productCopy.faq.map((item) => (
+            <article key={item.question} className="rounded-lg border border-outline-variant/60 bg-surface-container p-4">
+              <h3 className="text-sm font-bold text-on-surface">{item.question}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-on-surface-variant">{item.answer}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {blogLeadPost ? (
+        <section className="mt-6 rounded-xl border border-primary/20 bg-primary/10 p-6">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-primary">Conteúdo relacionado</p>
+              <h2 className="mt-2 text-xl font-bold text-white">{blogLeadPost.title}</h2>
+              <p className="mt-2 text-sm text-on-surface-variant">{blogLeadPost.excerpt}</p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link to={getBlogPostHref(blogLeadPost.slug)} className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white">
+                Abrir artigo <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link to={getBlogCategoryHref(blogLeadPost.categorySlug)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold uppercase tracking-wide text-on-primary">
+                Ir para categoria
+              </Link>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       <div className="fixed inset-x-0 top-0 z-40 border-b border-outline-variant bg-surface/95 px-4 py-2 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
           <div>
@@ -596,7 +722,6 @@ export const ProductDetailsView: React.FC = () => {
     </div>
   );
 };
-
 
 
 

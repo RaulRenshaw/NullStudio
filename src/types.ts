@@ -13,7 +13,14 @@ export interface TechSpec {
 
 export interface Product {
   id: string;
+  slug?: string;
   name: string;
+  brand?: string;
+  sku?: string;
+  gtin?: string;
+  ean?: string;
+  seoTitle?: string;
+  seoDescription?: string;
   category: string;
   price: number;
   stock?: number;
@@ -60,7 +67,22 @@ export interface CartItem {
   quantity: number;
 }
 
-export type ViewType = "home" | "catalog" | "cart" | "details" | "admin" | "auth" | "orders-history" | "terms" | "security-data" | "about" | "shipping-policy" | "refund-policy";
+export type ViewType =
+  | "home"
+  | "catalog"
+  | "cart"
+  | "details"
+  | "admin"
+  | "auth"
+  | "profile"
+  | "blog"
+  | "support"
+  | "orders-history"
+  | "terms"
+  | "security-data"
+  | "about"
+  | "shipping-policy"
+  | "refund-policy";
 
 export interface OrderItem {
   id: string;

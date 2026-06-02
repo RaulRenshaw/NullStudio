@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { useApp } from "../context";
 import { ShieldCheck, User, Mail, Lock, LogOut, CheckCircle2, UserCheck, Eye, EyeOff, Database } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { loadCheckoutIntent } from "./CartView";
+import { useSeoMeta } from "../lib/seo";
 
 export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) => {
   const {
@@ -16,6 +17,7 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
   } = useApp();
 
   const navigate = useNavigate();
+  const location = useLocation();
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -24,6 +26,13 @@ export const AuthView: React.FC<{ fallbackView?: string }> = ({ fallbackView }) 
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [loading, setLoading] = useState(false);
+  useSeoMeta({
+    title: location.pathname === "/perfil" ? "Perfil" : "Login",
+    description: "Acesse sua conta VOID Shop para acompanhar pedidos e finalizar compras.",
+    canonicalPath: location.pathname,
+    noIndex: true,
+    type: "website",
+  });
 
   const handleGoogleLogin = async () => {
     setLoading(true);

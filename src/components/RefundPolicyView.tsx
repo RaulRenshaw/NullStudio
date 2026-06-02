@@ -1,9 +1,18 @@
 import React from "react";
 import { useApp } from "../context";
 import { ArrowLeft } from "lucide-react";
+import { useLocation } from "react-router-dom";
+import { useSeoMeta } from "../lib/seo";
 
 export const RefundPolicyView: React.FC = () => {
   const { setView } = useApp();
+  const location = useLocation();
+  useSeoMeta({
+    title: "Trocas e devoluções",
+    description: "Veja as regras de reembolso e estorno da VOID Shop.",
+    canonicalPath: location.pathname,
+    type: "website",
+  });
   return (
     <div className="min-h-screen bg-white text-slate-900 pb-16">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-10 space-y-6">

@@ -10,6 +10,9 @@ import { CheckCircle2, AlertCircle, ArrowRight } from "lucide-react";
 import { getAccessTokenWithRetry } from "./lib/supabase";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { pathToView, slugify, viewToPath } from "./lib/routes";
+import { useSeoMeta } from "./lib/seo";
+import { buildProductSeoDescription, buildProductSeoTitle, getProductSlug } from "./lib/productSeo";
+import { getCatalogCategoryLabel, normalizeCatalogCategorySlug } from "./lib/blog";
 
 const HomeView = lazy(() => import("./components/HomeView").then((m) => ({ default: m.HomeView })));
 const CatalogView = lazy(() => import("./components/CatalogView").then((m) => ({ default: m.CatalogView })));
@@ -24,6 +27,8 @@ const AboutView = lazy(() => import("./components/AboutView").then((m) => ({ def
 const ShippingPolicyView = lazy(() => import("./components/ShippingPolicyView").then((m) => ({ default: m.ShippingPolicyView })));
 const RefundPolicyView = lazy(() => import("./components/RefundPolicyView").then((m) => ({ default: m.RefundPolicyView })));
 const SupportView = lazy(() => import("./components/SupportView").then((m) => ({ default: m.SupportView })));
+const BlogIndexView = lazy(() => import("./components/BlogIndexView").then((m) => ({ default: m.BlogIndexView })));
+const BlogPostView = lazy(() => import("./components/BlogPostView").then((m) => ({ default: m.BlogPostView })));
 
 const preloadAllViews = () =>
   Promise.all([
@@ -40,6 +45,8 @@ const preloadAllViews = () =>
     import("./components/ShippingPolicyView"),
     import("./components/RefundPolicyView"),
     import("./components/SupportView"),
+    import("./components/BlogIndexView"),
+    import("./components/BlogPostView"),
   ]);
 
 const waitWindowLoaded = () =>
@@ -108,17 +115,16 @@ const Footer = memo(() => (
       <div className="space-y-3">
         <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-[#d6efe6]">Support</h5>
         <div className="space-y-2 text-sm text-[#d6efe6]">
-          <Link to="/entrega" className="block text-left hover:text-white">Shipping Info</Link>
-          <Link to="/reembolso" className="block text-left hover:text-white">Returns</Link>
-          <Link to="/seguranca" className="block text-left hover:text-white">FAQ</Link>
+          <Link to="/contato" className="block text-left hover:text-white">Contato</Link>
+          <Link to="/trocas-e-devolucoes" className="block text-left hover:text-white">Trocas e devoluções</Link>
+          <Link to="/politica-de-privacidade" className="block text-left hover:text-white">Privacidade</Link>
         </div>
       </div>
 
       <div className="space-y-3">
         <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-[#d6efe6]">Company</h5>
         <div className="space-y-2 text-sm text-[#d6efe6]">
-          <Link to="/entrega" className="block text-left hover:text-white">Privacy Policy</Link>
-          <Link to="/termos" className="block text-left hover:text-white">Terms of Service</Link>
+          <Link to="/termos-de-uso" className="block text-left hover:text-white">Termos de uso</Link>
           <Link to="/sobre" className="block text-left hover:text-white">Affiliates</Link>
         </div>
       </div>
@@ -155,6 +161,8 @@ const Breadcrumbs = () => {
   const labelMap: Record<string, string> = {
     catalogo: "Catálogo",
     produto: "Produto",
+    blog: "Blog",
+    perfil: "Perfil",
     carrinho: "Carrinho",
     checkout: "Checkout",
     sucesso: "Sucesso",
@@ -171,9 +179,12 @@ const Breadcrumbs = () => {
     sobre: "Sobre",
     admin: "Admin",
     termos: "Termos",
+    "termos-de-uso": "Termos de uso",
     seguranca: "Segurança",
+    "politica-de-privacidade": "Privacidade",
     entrega: "Entrega",
     reembolso: "Reembolso",
+    "trocas-e-devolucoes": "Trocas e devoluções",
     pedido: "Pedido",
   };
 
@@ -211,11 +222,19 @@ const NotFound = () => (
 const RouteProductLoader = () => {
   const { slug } = useParams();
   const { products, selectProductFromRoute } = useApp();
+  const location = useLocation();
+  const matchedProduct = products.find((p) => getProductSlug(p) === String(slug || "") || slugify(p.name) === String(slug || "")) || null;
+  useSeoMeta({
+    title: matchedProduct ? buildProductSeoTitle(matchedProduct) : "Produto",
+    description: matchedProduct ? buildProductSeoDescription(matchedProduct) : "Detalhes do produto da VOID Shop.",
+    canonicalPath: location.pathname,
+    image: matchedProduct?.image || null,
+    type: "product",
+  });
 
   useEffect(() => {
-    const match = products.find((p) => slugify(p.name) === String(slug || ""));
-    selectProductFromRoute(match || null);
-  }, [slug, products, selectProductFromRoute]);
+    selectProductFromRoute(matchedProduct);
+  }, [matchedProduct, selectProductFromRoute]);
 
   return <ProductDetailsView />;
 };
@@ -223,13 +242,44 @@ const RouteProductLoader = () => {
 const RouteCategoryLoader = () => {
   const { slug } = useParams();
   const { categories, setCategoryFilter } = useApp();
+  const location = useLocation();
+  const canonicalSlug = normalizeCatalogCategorySlug(String(slug || ""));
+  if (slug && canonicalSlug && canonicalSlug !== slug) {
+    return <Navigate to={`/catalogo/${canonicalSlug}`} replace />;
+  }
+  const matchedCategory = categories.find((c) => c.slug === canonicalSlug || c.slug === slug) || null;
+  useSeoMeta({
+    title: matchedCategory?.name || "Catálogo",
+    description: matchedCategory
+      ? `Encontre ${matchedCategory.name.toLowerCase()} com curadoria, comparação e compra rápida.`
+      : "Explore o catálogo da VOID Shop com periféricos, acessórios e tecnologia para setup e produtividade.",
+    canonicalPath: location.pathname,
+    type: "website",
+  });
 
   useEffect(() => {
-    const match = categories.find((c) => c.slug === slug);
-    setCategoryFilter(match?.name || null);
-  }, [slug, categories, setCategoryFilter]);
+    const fallbackLabel = canonicalSlug ? getCatalogCategoryLabel(canonicalSlug) : null;
+    setCategoryFilter(matchedCategory?.name || fallbackLabel || null);
+  }, [canonicalSlug, matchedCategory, setCategoryFilter]);
 
   return <CatalogView />;
+};
+
+const LegacyCategoryRedirect = () => {
+  const { slug } = useParams();
+  return <Navigate to={slug ? `/catalogo/${slug}` : "/catalogo"} replace />;
+};
+
+const AdminRoute = () => {
+  const { currentUser } = useApp();
+  useSeoMeta({
+    title: "Admin",
+    description: "Painel administrativo VOID Shop.",
+    canonicalPath: "/admin",
+    noIndex: true,
+    type: "website",
+  });
+  return currentUser?.role === "Administrador" ? <AdminView /> : <Navigate to="/login" replace />;
 };
 
 const RouteSearchLoader = () => {
@@ -250,6 +300,13 @@ const CheckoutSuccessPage = () => {
   const [confirming, setConfirming] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const ranRef = React.useRef(false);
+  useSeoMeta({
+    title: "Checkout confirmado",
+    description: "Pedido confirmado com sucesso.",
+    canonicalPath: "/checkout/sucesso",
+    noIndex: true,
+    type: "website",
+  });
 
   React.useEffect(() => {
     if (ranRef.current) return;
@@ -269,7 +326,7 @@ const CheckoutSuccessPage = () => {
         if (!res.ok) throw new Error(result.error || "Falha ao confirmar pedido.");
         clearCart();
         await reloadOrders();
-        navigate("/minha-conta/pedidos", { replace: true });
+        navigate("/perfil/pedidos", { replace: true });
       } catch (err: any) {
         setError(err?.message || "Erro ao confirmar pedido.");
         setConfirming(false);
@@ -291,25 +348,50 @@ const CheckoutSuccessPage = () => {
     <div className="mx-auto max-w-3xl px-6 py-16 text-center">
       <h1 className="text-3xl font-extrabold text-on-surface">Pagamento confirmado</h1>
       {error ? <p className="mt-3 text-red-400 text-sm">{error}</p> : <p className="mt-3 text-on-surface-variant">Seu pedido foi confirmado com sucesso.</p>}
-      <Link to="/minha-conta/pedidos" className="mt-6 inline-flex rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary">Ver pedidos</Link>
+      <Link to="/perfil/pedidos" className="mt-6 inline-flex rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary">Ver pedidos</Link>
     </div>
   );
 };
 
-const CheckoutCanceledPage = () => (
-  <div className="mx-auto max-w-3xl px-6 py-16 text-center">
-    <h1 className="text-3xl font-extrabold text-on-surface">Pagamento cancelado</h1>
-    <p className="mt-3 text-on-surface-variant">Seu carrinho foi preservado para tentar novamente.</p>
-    <Link to="/carrinho" className="mt-6 inline-flex rounded-lg border border-outline-variant px-5 py-3 text-sm font-bold hover:border-primary hover:text-primary">Voltar ao carrinho</Link>
-  </div>
-);
+const CheckoutCanceledPage = () => {
+  useSeoMeta({
+    title: "Checkout cancelado",
+    description: "Seu carrinho foi preservado para tentar novamente.",
+    canonicalPath: "/checkout/cancelado",
+    noIndex: true,
+    type: "website",
+  });
+  return (
+    <div className="mx-auto max-w-3xl px-6 py-16 text-center">
+      <h1 className="text-3xl font-extrabold text-on-surface">Pagamento cancelado</h1>
+      <p className="mt-3 text-on-surface-variant">Seu carrinho foi preservado para tentar novamente.</p>
+      <Link to="/carrinho" className="mt-6 inline-flex rounded-lg border border-outline-variant px-5 py-3 text-sm font-bold hover:border-primary hover:text-primary">Voltar ao carrinho</Link>
+    </div>
+  );
+};
 
-const PlaceholderPage = ({ title }: { title: string }) => (
-  <div className="mx-auto max-w-4xl px-6 py-16">
-    <h1 className="text-3xl font-extrabold text-on-surface">{title}</h1>
-    <p className="mt-2 text-on-surface-variant">Página em transição para roteamento completo.</p>
-  </div>
-);
+const PlaceholderPage = ({ title }: { title: string }) => {
+  const location = useLocation();
+  useSeoMeta({
+    title,
+    description: `${title} da VOID Shop.`,
+    canonicalPath: location.pathname,
+    noIndex: true,
+    type: "website",
+  });
+  return (
+    <div className="mx-auto max-w-4xl px-6 py-16">
+      <h1 className="text-3xl font-extrabold text-on-surface">{title}</h1>
+      <p className="mt-2 text-on-surface-variant">Página em transição para roteamento completo.</p>
+    </div>
+  );
+};
+
+const ProfilePage = () => <AuthView />;
+const LegacyOrderRedirect = () => {
+  const { id } = useParams();
+  return <Navigate to={id ? `/perfil/pedidos/${id}` : "/perfil/pedidos"} replace />;
+};
 
 const AppContent: React.FC = () => {
   const { currentUser, clearCart, reloadOrders, setView, syncViewFromRoute, selectedProduct, isProfileOpen, setIsProfileOpen } = useApp();
@@ -355,7 +437,7 @@ const AppContent: React.FC = () => {
             clearCart();
             await reloadOrders();
             setToastMessage({ type: "success", text: "Pedido confirmado com sucesso." });
-            navigate("/minha-conta/pedidos");
+            navigate("/perfil/pedidos");
           } catch (err: any) {
             setToastMessage({ type: "info", text: err?.message || "Pagamento aprovado, mas a confirmação do pedido falhou." });
           } finally {
@@ -409,28 +491,37 @@ const AppContent: React.FC = () => {
             <Routes>
               <Route path="/" element={<HomeView />} />
               <Route path="/catalogo" element={<CatalogView />} />
-              <Route path="/categoria/:slug" element={<RouteCategoryLoader />} />
+              <Route path="/catalogo/:slug" element={<RouteCategoryLoader />} />
+              <Route path="/categoria/:slug" element={<LegacyCategoryRedirect />} />
               <Route path="/busca" element={<RouteSearchLoader />} />
               <Route path="/produto/:slug" element={<RouteProductLoader />} />
+              <Route path="/blog" element={<BlogIndexView />} />
+              <Route path="/blog/:slug" element={<BlogPostView />} />
               <Route path="/carrinho" element={<CartView />} />
               <Route path="/checkout" element={<CartView />} />
               <Route path="/checkout/sucesso" element={<CheckoutSuccessPage />} />
               <Route path="/checkout/cancelado" element={<CheckoutCanceledPage />} />
-              <Route path="/minha-conta" element={<AuthView />} />
-              <Route path="/minha-conta/pedidos" element={<OrdersHistoryView />} />
-              <Route path="/minha-conta/pedidos/:id" element={<PlaceholderPage title="Detalhes do pedido" />} />
-              <Route path="/pedido/:id" element={<PlaceholderPage title="Detalhes do pedido" />} />
+              <Route path="/perfil" element={<ProfilePage />} />
+              <Route path="/perfil/pedidos" element={<OrdersHistoryView />} />
+              <Route path="/perfil/pedidos/:id" element={<PlaceholderPage title="Detalhes do pedido" />} />
+              <Route path="/pedido/:id" element={<LegacyOrderRedirect />} />
               <Route path="/login" element={<AuthView />} />
               <Route path="/cadastro" element={<AuthView />} />
               <Route path="/favoritos" element={<PlaceholderPage title="Favoritos" />} />
               <Route path="/promocoes" element={<PlaceholderPage title="Promoções" />} />
               <Route path="/contato" element={<SupportView />} />
               <Route path="/sobre" element={<AboutView />} />
-              <Route path="/entrega" element={<ShippingPolicyView />} />
-              <Route path="/reembolso" element={<RefundPolicyView />} />
-              <Route path="/seguranca" element={<SecurityDataView />} />
-              <Route path="/termos" element={<TermsView />} />
-              <Route path="/admin" element={currentUser?.role === "Administrador" ? <AdminView /> : <Navigate to="/login" replace />} />
+              <Route path="/trocas-e-devolucoes" element={<ShippingPolicyView />} />
+              <Route path="/politica-de-privacidade" element={<SecurityDataView />} />
+              <Route path="/termos-de-uso" element={<TermsView />} />
+              <Route path="/entrega" element={<Navigate to="/trocas-e-devolucoes" replace />} />
+              <Route path="/reembolso" element={<Navigate to="/trocas-e-devolucoes" replace />} />
+              <Route path="/seguranca" element={<Navigate to="/politica-de-privacidade" replace />} />
+              <Route path="/termos" element={<Navigate to="/termos-de-uso" replace />} />
+              <Route path="/minha-conta" element={<Navigate to="/perfil" replace />} />
+              <Route path="/minha-conta/pedidos" element={<Navigate to="/perfil/pedidos" replace />} />
+              <Route path="/minha-conta/pedidos/:id" element={<LegacyOrderRedirect />} />
+              <Route path="/admin" element={<AdminRoute />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

@@ -1,6 +1,8 @@
 import React from "react";
 import { useApp } from "../context";
 import { ArrowLeft, FileText } from "lucide-react";
+import { useLocation } from "react-router-dom";
+import { useSeoMeta } from "../lib/seo";
 
 const Section: React.FC<{ title: string; items: string[] }> = ({ title, items }) => (
   <section className="border border-slate-200 rounded-xl bg-white">
@@ -19,6 +21,13 @@ const Section: React.FC<{ title: string; items: string[] }> = ({ title, items })
 
 export const TermsView: React.FC = () => {
   const { setView } = useApp();
+  const location = useLocation();
+  useSeoMeta({
+    title: "Termos de uso",
+    description: "Leia os termos de uso da VOID Shop.",
+    canonicalPath: location.pathname,
+    type: "website",
+  });
   return (
     <div className="min-h-screen bg-white text-slate-900 pb-16">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-10 space-y-6">
