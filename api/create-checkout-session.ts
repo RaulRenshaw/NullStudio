@@ -11,14 +11,32 @@ function getStripe() {
   return stripeClient;
 }
 
-const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "";
+function normalizeOrigin(value: string) {
+  return String(value || "").trim().replace(/\/+$/, "");
+}
+
+function getAllowedOrigins() {
+  const rawValues = [process.env.ALLOWED_ORIGIN, process.env.VITE_PUBLIC_SITE_URL]
+    .filter(Boolean)
+    .flatMap((value) => String(value).split(/[\n,]/g));
+
+  return new Set(
+    rawValues
+      .map(normalizeOrigin)
+      .filter(Boolean)
+      .map((origin) => origin.replace(/^https?:\/\/www\./i, (match) => match.toLowerCase()))
+  );
+}
 
 export default async function handler(req: any, res: any) {
-  const requestOrigin = req.headers.origin || "";
+  const requestOrigin = normalizeOrigin(req.headers.origin || "");
+  const allowedOrigins = getAllowedOrigins();
+  const isLocalhost = /^https?:\/\/localhost(:\d+)?$/i.test(requestOrigin);
   const isAllowed =
-    !ALLOWED_ORIGIN ||
-    requestOrigin === ALLOWED_ORIGIN ||
-    /^https?:\/\/localhost(:\d+)?$/.test(requestOrigin);
+    allowedOrigins.size === 0 ||
+    allowedOrigins.has(requestOrigin) ||
+    allowedOrigins.has(requestOrigin.replace(/^https?:\/\/www\./i, (match) => match.toLowerCase())) ||
+    isLocalhost;
 
   if (isAllowed) {
     res.setHeader("Access-Control-Allow-Origin", requestOrigin || "*");

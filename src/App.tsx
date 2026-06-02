@@ -62,6 +62,16 @@ const waitWindowLoaded = () =>
     window.addEventListener("load", done, { once: true });
   });
 
+const trackPageView = (pathname: string) => {
+  const gtag = (window as any).gtag;
+  if (typeof gtag !== "function") return;
+  gtag("event", "page_view", {
+    page_title: document.title,
+    page_location: window.location.href,
+    page_path: pathname,
+  });
+};
+
 const AppBootLoader = memo(() => (
   <div className="fixed inset-0 z-[999] flex items-center justify-center bg-background">
     <div className="relative flex h-28 w-28 items-center justify-center">
@@ -399,6 +409,7 @@ const AppContent: React.FC = () => {
   const location = useLocation();
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "info"; text: string } | null>(null);
   const [appReady, setAppReady] = useState(false);
+  const trackedInitialPageViewRef = React.useRef(false);
   const handleToastClose = useCallback(() => setToastMessage(null), []);
 
   useEffect(() => {
@@ -455,6 +466,14 @@ const AppContent: React.FC = () => {
   useEffect(() => {
     syncViewFromRoute(pathToView(location.pathname));
   }, [location.pathname, syncViewFromRoute]);
+
+  useEffect(() => {
+    if (!trackedInitialPageViewRef.current) {
+      trackedInitialPageViewRef.current = true;
+      return;
+    }
+    trackPageView(location.pathname + location.search);
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     const handler = (e: Event) => {
