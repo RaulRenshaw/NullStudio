@@ -162,6 +162,16 @@ function normalizeProductGallery(raw: any): HomePageConfig["product_gallery"] {
   );
 }
 
+function normalizeFeaturedBenefits(raw: any): HomePageConfig["featured_product"]["benefits"] {
+  if (!Array.isArray(raw)) return defaultHomeConfig.featured_product.benefits;
+  return raw.map((item) => ({
+    id: String(item?.id || crypto.randomUUID()),
+    icon: String(item?.icon || "Eye"),
+    title: String(item?.title || ""),
+    description: String(item?.description || ""),
+  }));
+}
+
 function normalizeConfig(raw: any): HomePageConfig {
   return {
     id: raw?.id || HOME_CONFIG_ID,
@@ -173,9 +183,7 @@ function normalizeConfig(raw: any): HomePageConfig {
       secondary_images: Array.isArray(raw?.featured_product?.secondary_images)
         ? raw.featured_product.secondary_images.filter((item: unknown) => typeof item === "string")
         : defaultHomeConfig.featured_product.secondary_images,
-      benefits: Array.isArray(raw?.featured_product?.benefits)
-        ? raw.featured_product.benefits
-        : defaultHomeConfig.featured_product.benefits,
+      benefits: normalizeFeaturedBenefits(raw?.featured_product?.benefits),
     },
     social_gallery: Array.isArray(raw?.social_gallery) ? raw.social_gallery : defaultHomeConfig.social_gallery,
     home_reviews: Array.isArray(raw?.home_reviews)
@@ -256,9 +264,7 @@ async function syncEditorialSectionsToSupabase(editorialSections: EditorialSecti
     return !error;
   }
 
-  const { error: upsertError } = await supabase
-    .from("editorial_sections")
-    .upsert(normalized, { onConflict: "id" });
+  const { error: upsertError } = await supabase.from("editorial_sections").upsert(normalized, { onConflict: "id" });
   if (upsertError) return false;
 
   const ids = normalized.map((item) => item.id);

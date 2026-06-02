@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Heart, Star } from "lucide-react";
 import { motion } from "framer-motion";
 import { useApp } from "../context";
@@ -30,10 +30,11 @@ interface MediaItem {
 
 const FractionalStars: React.FC<{ rating: number; size?: string }> = ({ rating, size = "h-4 w-4" }) => {
   const safe = Math.max(0, Math.min(5, Number(rating) || 0));
+  const rounded = Math.round(safe * 2) / 2;
   return (
     <div className="flex items-center text-primary">
       {[0, 1, 2, 3, 4].map((idx) => {
-        const fillPct = Math.max(0, Math.min(100, (safe - idx) * 100));
+        const fillPct = Math.max(0, Math.min(100, (rounded - idx) * 100));
         return (
           <span key={idx} className="relative inline-flex">
             <Star className={`${size} text-primary/25`} />
@@ -43,6 +44,17 @@ const FractionalStars: React.FC<{ rating: number; size?: string }> = ({ rating, 
           </span>
         );
       })}
+    </div>
+  );
+};
+
+const ReviewStars: React.FC<{ rating: number; size?: string }> = ({ rating, size = "h-4 w-4" }) => {
+  const safe = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
+  return (
+    <div className="flex items-center text-primary">
+      {[1, 2, 3, 4, 5].map((value) => (
+        <Star key={value} className={`${size} ${value <= safe ? "fill-current text-primary" : "text-primary/25"}`} />
+      ))}
     </div>
   );
 };
@@ -130,7 +142,7 @@ export const ProductDetailsView: React.FC = () => {
   }
 
   const avgRating = reviews.length ? reviews.reduce((acc, r) => acc + Number(r.rating || 0), 0) / reviews.length : Number(product.rating || 0);
-  const ratingDisplay = avgRating ? avgRating.toFixed(2) : "4.90";
+  const ratingDisplay = avgRating ? avgRating.toFixed(1) : "4.9";
   const installments = (product.price / 12).toFixed(2).replace(".", ",");
   const urgencyStock = typeof product.stock === "number" ? Math.max(0, product.stock) : 8;
   const activeViewers = 11 + (Number(product.id?.slice(-1)) || 0);
@@ -144,6 +156,16 @@ export const ProductDetailsView: React.FC = () => {
   const hasSetupKit = setupProducts.length >= 2;
   const upsellItems = [product, ...setupProducts.filter((item) => upsellSelectedIds.includes(item.id))];
   const upsellTotal = upsellItems.reduce((sum, item) => sum + Number(item.price || 0), 0);
+  const selectedRecommendedProducts = setupProducts.filter((item) => upsellSelectedIds.includes(item.id));
+  const hasSelectedRecommendedProduct = selectedRecommendedProducts.length > 0;
+  const whyChooseItems = useMemo(() => {
+    return Array.isArray(product?.whyChoose)
+      ? product.whyChoose
+          .map((item) => String(item || "").trim())
+          .filter(Boolean)
+          .slice(0, 4)
+      : [];
+  }, [product?.whyChoose]);
 
   const accordionItems: AccordionItem[] = [
     {
@@ -168,12 +190,6 @@ export const ProductDetailsView: React.FC = () => {
       title: "Garantia",
       content: "Garantia nacional de 90 dias com suporte VOID.",
     },
-  ];
-
-  const faq = [
-    { q: "Funciona no Mac?", a: "Sim. Compatibilidade com macOS nas funcoes principais." },
-    { q: "Tem garantia?", a: "Sim, garantia nacional de 90 dias." },
-    { q: "Qual o prazo de entrega?", a: "Varia por regiao e e calculado no checkout." },
   ];
 
   const submitReview = async (event: React.FormEvent) => {
@@ -324,7 +340,7 @@ export const ProductDetailsView: React.FC = () => {
           <div className="flex items-center gap-2 text-sm text-on-surface-variant">
             <span className="font-bold text-on-surface">{ratingDisplay}</span>
             <FractionalStars rating={avgRating || 0} size="h-4 w-4" />
-            <span>({reviews.length || product.reviewsCount || 248} avaliacoes)</span>
+            <span>({reviews.length || product.reviewsCount || 248} avaliações)</span>
           </div>
 
           <div className="rounded-xl border border-outline-variant bg-surface p-4">
@@ -402,15 +418,22 @@ export const ProductDetailsView: React.FC = () => {
             <button
               onClick={() => {
                 addToCart(product, qty);
-                if (hasSetupKit) setupProducts.filter((item) => upsellSelectedIds.includes(item.id)).forEach((item) => addToCart(item, 1));
+              }}
+              className="flex-1 rounded-lg border border-outline-variant bg-surface px-4 py-3 text-sm font-bold uppercase tracking-wide"
+            >
+              {hasSelectedRecommendedProduct ? "Comprar Apenas Este Produto" : "Adicionar ao carrinho"}
+            </button>
+            <button
+              onClick={(event) => {
+                addToCart(product, qty);
+                if (hasSelectedRecommendedProduct) {
+                  selectedRecommendedProducts.forEach((item) => addToCart(item, 1));
+                }
                 setView("cart");
               }}
               className="flex-1 rounded-lg bg-primary px-4 py-3 text-sm font-bold uppercase tracking-wide text-on-primary"
             >
-              {hasSetupKit ? "Comprar Kit" : "Comprar Agora"}
-            </button>
-            <button onClick={() => { addToCart(product, qty); setView("cart"); }} className="flex-1 rounded-lg border border-outline-variant bg-surface px-4 py-3 text-sm font-bold uppercase tracking-wide">
-              Comprar Apenas Este Produto
+              Comprar agora
             </button>
             <button onClick={() => toggleFavorite(product.id)} className={`rounded-lg border px-3 py-3 ${favorites.includes(product.id) ? "border-primary text-primary" : "border-outline-variant text-on-surface-variant"}`}>
               <Heart className={`h-4 w-4 ${favorites.includes(product.id) ? "fill-current" : ""}`} />
@@ -425,23 +448,26 @@ export const ProductDetailsView: React.FC = () => {
 
           <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
             <p className="font-semibold text-primary">Alta procura</p>
-            <p className="text-on-surface-variant">Restam {urgencyStock} unidades • {activeViewers} pessoas visualizando agora</p>
+            <p className="text-on-surface-variant">Restam {urgencyStock} unidades â€¢ {activeViewers} pessoas visualizando agora</p>
           </div>
         </div>
       </section>
 
       <section className="mt-12">
         <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-primary">Por que escolher</p>
-        <div className="grid gap-3 md:grid-cols-4">
-          {[
-            "Sensor de alta precisao",
-            "Ate 70 horas de bateria",
-            "Baixa latencia",
-            "Garantia nacional",
-          ].map((item) => (
-            <div key={item} className="rounded-xl border border-outline-variant bg-surface p-4 text-sm font-semibold text-on-surface">{item}</div>
-          ))}
-        </div>
+        {whyChooseItems.length > 0 ? (
+          <div className="grid gap-3 md:grid-cols-4">
+            {whyChooseItems.map((item, index) => (
+              <div key={`${item}-${index}`} className="rounded-xl border border-outline-variant bg-surface p-4 text-sm font-semibold text-on-surface">
+                {item}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-outline-variant bg-surface p-4 text-sm text-on-surface-variant">
+            Essa seção ainda não foi configurada no admin.
+          </div>
+        )}
       </section>
 
       <section className="mt-10 rounded-xl border border-outline-variant bg-surface">
@@ -463,29 +489,13 @@ export const ProductDetailsView: React.FC = () => {
         })}
       </section>
 
-      <section className="mt-10 rounded-xl border border-outline-variant bg-surface p-6">
-        <h2 className="text-xl font-bold">FAQ</h2>
-        <div className="mt-4 space-y-4">
-          {faq.map((item) => (
-            <div key={item.q} className="rounded-lg border border-outline-variant p-4">
-              <p className="text-sm font-semibold">{item.q}</p>
-              <p className="mt-1 text-sm text-on-surface-variant">{item.a}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      
-
-      
-
       <section className="mt-12 rounded-xl border border-outline-variant bg-surface p-6">
-        <h2 className="text-xl font-bold">Enviar avaliacao</h2>
-        <p className="mt-1 text-sm text-on-surface-variant">Compartilhe sua experiencia com este produto.</p>
+        <h2 className="text-xl font-bold">Enviar avaliação</h2>
+        <p className="mt-1 text-sm text-on-surface-variant">Compartilhe sua experiência com este produto.</p>
         {currentUser ? (
           <form onSubmit={submitReview} className="mt-6 space-y-3">
             <div className="flex items-center gap-1">
-              {[1, 2, 3, 4, 5].map((value) => (
+              {[4, 5].map((value) => (
                 <button
                   type="button"
                   key={value}
@@ -529,31 +539,31 @@ export const ProductDetailsView: React.FC = () => {
               </label>
             </div>
             {reviewFeedback ? <p className="text-xs text-primary">{reviewFeedback}</p> : null}
-            <button disabled={savingReview} className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-70">{savingReview ? "Enviando..." : "Enviar avaliacao"}</button>
+            <button disabled={savingReview} className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-70">{savingReview ? "Enviando..." : "Enviar avaliação"}</button>
           </form>
         ) : (
-          <p className="mt-6 text-sm text-on-surface-variant">Faca login para deixar sua avaliacao.</p>
+          <p className="mt-6 text-sm text-on-surface-variant">Faça login para deixar sua avaliação.</p>
         )}
       </section>
 
       <section className="mt-6 rounded-xl border border-outline-variant bg-surface p-6">
-        <h2 className="text-xl font-bold">Avaliacoes de clientes</h2>
-        <p className="mt-1 text-sm text-on-surface-variant">Baseado em {reviews.length || product.reviewsCount || 248} avaliacoes</p>
+        <h2 className="text-xl font-bold">Avaliações de clientes</h2>
+        <p className="mt-1 text-sm text-on-surface-variant">Baseado em {reviews.length || product.reviewsCount || 248} avaliações</p>
         <div className="mt-6 space-y-4">
-          {reviews.length === 0 ? <p className="text-sm text-on-surface-variant">Este produto ainda nao recebeu avaliacoes.</p> : reviews.slice(0, reviewsVisibleCount).map((review) => (
+          {reviews.length === 0 ? <p className="text-sm text-on-surface-variant">Este produto ainda não recebeu avaliações.</p> : reviews.slice(0, reviewsVisibleCount).map((review) => (
             <article key={review.id} className="rounded-lg border border-outline-variant/60 bg-surface-container p-4">
               <div className="mb-2 flex items-center justify-between">
                 <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-on-primary">{(users.find((user) => user.id === review.user_id)?.name || "U").slice(0, 1).toUpperCase()}</span><span className="text-sm font-semibold">{users.find((user) => user.id === review.user_id)?.name || "Cliente verificado"}</span></div>
                 <span className="text-xs text-on-surface-variant">{new Date(review.created_at).toLocaleDateString("pt-BR")}</span>
               </div>
               <div className="mb-2">
-                <FractionalStars rating={Number(review.rating || 0)} size="h-4 w-4" />
+                <ReviewStars rating={Number(review.rating || 0)} size="h-4 w-4" />
               </div>
               <p className="text-sm text-on-surface-variant">{review.text}</p>
               {((review.image_urls && review.image_urls.length > 0) || review.image_url) ? (
                 <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3">
                   {((review.image_urls && review.image_urls.length > 0) ? review.image_urls : [review.image_url]).filter(Boolean).map((img, i) => (
-                    <img key={`${review.id}-img-${i}`} src={img as string} alt="Foto da avaliacao" className="h-28 w-full rounded-lg border border-outline-variant object-cover" />
+                    <img key={`${review.id}-img-${i}`} src={img as string} alt="Foto da avaliação" className="h-28 w-full rounded-lg border border-outline-variant object-cover" />
                   ))}
                 </div>
               ) : null}
@@ -586,3 +596,8 @@ export const ProductDetailsView: React.FC = () => {
     </div>
   );
 };
+
+
+
+
+

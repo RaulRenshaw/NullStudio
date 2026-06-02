@@ -67,6 +67,7 @@ export const AdminView: React.FC = () => {
   const [prodCategory, setProdCategory] = useState("");
   const [prodTag, setProdTag] = useState("");
   const [prodDesc, setProdDesc] = useState("");
+  const [prodWhyChoose, setProdWhyChoose] = useState<string[]>([]);
   const [prodImage, setProdImage] = useState("");
   const [prodGallery, setProdGallery] = useState<string[]>([]);
   const [prodHoverVideoUrl, setProdHoverVideoUrl] = useState("");
@@ -260,6 +261,7 @@ export const AdminView: React.FC = () => {
       setProdCategory(product.category);
       setProdTag(product.tag || "");
       setProdDesc(product.description);
+      setProdWhyChoose(Array.isArray(product.whyChoose) ? product.whyChoose.slice(0, 4) : []);
       setProdImage(product.image);
       setProdGallery(product.gallery || []);
       setProdHoverVideoUrl(product.hoverVideoUrl || "");
@@ -296,6 +298,7 @@ export const AdminView: React.FC = () => {
       setProdCategory(categories[0]?.name || "Computadores");
       setProdTag("NOVO");
       setProdDesc("");
+      setProdWhyChoose([]);
       setProdImage("https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=1470&auto=format&fit=crop");
       setProdGallery([]);
       setProdHoverVideoUrl("");
@@ -335,6 +338,18 @@ export const AdminView: React.FC = () => {
     setSpecPairs(prev => prev.map(s => s.id === id ? { ...s, value: newVal } : s));
   };
 
+  const handleAddWhyChoose = () => {
+    setProdWhyChoose((prev) => (prev.length >= 4 ? prev : [...prev, ""]));
+  };
+
+  const handleUpdateWhyChoose = (index: number, value: string) => {
+    setProdWhyChoose((prev) => prev.map((item, idx) => (idx === index ? value : item)));
+  };
+
+  const handleRemoveWhyChoose = (index: number) => {
+    setProdWhyChoose((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!prodName || !prodPrice || !prodCategory || !prodDesc || !prodImage) {
@@ -359,6 +374,7 @@ export const AdminView: React.FC = () => {
       category: prodCategory,
       tag: prodTag || undefined,
       description: prodDesc,
+      whyChoose: prodWhyChoose.map((item) => item.trim()).filter(Boolean).slice(0, 4),
       image: prodImage,
       gallery: prodGallery.filter(Boolean),
       hoverVideoUrl: prodHoverVideoUrl || undefined,
@@ -860,17 +876,63 @@ export const AdminView: React.FC = () => {
 
                 <div className="space-y-1 md:col-span-2">
                   <label className="text-xs font-mono text-outline block font-bold">DESCRIÇÃO DETALHADA *</label>
-                  <textarea 
-                    rows={3}
-                    required
-                    value={prodDesc} 
-                    onChange={(e) => setProdDesc(e.target.value)}
-                    placeholder="Especificações promocionais e descrições do hardware..."
-                    className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary"
-                  />
-                </div>
+                    <textarea 
+                      rows={3}
+                      required
+                      value={prodDesc} 
+                      onChange={(e) => setProdDesc(e.target.value)}
+                      placeholder="Especificações promocionais e descrições do hardware..."
+                      className="w-full bg-surface-container-low border border-outline-variant/80 rounded-lg p-2.5 text-sm text-on-surface focus:outline-none focus:border-primary"
+                    />
+                  </div>
 
-                {/* DYNAMIC TECH SPECS BLOCK */}
+                  <div className="md:col-span-2 border-t border-outline-variant/50 pt-4 mt-2">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <span className="text-xs font-mono text-primary font-bold uppercase tracking-wider">Por que escolher</span>
+                      <button
+                        type="button"
+                        onClick={handleAddWhyChoose}
+                        disabled={prodWhyChoose.length >= 4}
+                        className="rounded-lg border border-outline-variant px-3 py-2 text-[10px] font-mono font-bold uppercase tracking-wider text-outline disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Adicionar bloco
+                      </button>
+                    </div>
+
+                    {prodWhyChoose.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-outline-variant/60 bg-surface-container-low/50 p-3 text-center">
+                        <p className="text-xs font-mono text-outline">Nenhum bloco definido. Adicione até 4 itens.</p>
+                      </div>
+                    ) : (
+                      <div className="grid gap-3 md:grid-cols-2">
+                        {prodWhyChoose.map((item, index) => (
+                          <div key={`why-choose-${index}`} className="rounded-xl border border-outline-variant/30 bg-surface-container-low/60 p-3">
+                            <div className="mb-2 flex items-center justify-between">
+                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-outline">Bloco {index + 1}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveWhyChoose(index)}
+                                className="text-[10px] font-mono font-bold uppercase tracking-wider text-error"
+                              >
+                                Remover
+                              </button>
+                            </div>
+                            <input
+                              type="text"
+                              value={item}
+                              onChange={(e) => handleUpdateWhyChoose(index, e.target.value)}
+                              placeholder={`Ex: Sensor de alta precisão`}
+                              className="w-full rounded-lg border border-outline-variant/80 bg-background px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <p className="mt-2 text-[11px] font-mono text-outline">Até 4 blocos. Esses itens aparecem na seção “Por que escolher” do produto.</p>
+                  </div>
+
+                  {/* DYNAMIC TECH SPECS BLOCK */}
                 <div className="md:col-span-2 border-t border-outline-variant/50 pt-4 mt-2">
                   <div className="flex justify-between items-center mb-3">
                     <span className="text-xs font-mono text-primary font-bold uppercase tracking-wider">Especificações Dinâmicas</span>

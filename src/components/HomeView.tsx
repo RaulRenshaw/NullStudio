@@ -38,36 +38,46 @@ interface ProductCardProps {
 
 const ProductCard = memo(({ product, media, onSelect, onAdd, onBuy, priority = false }: ProductCardProps) => {
   const [currentImage, setCurrentImage] = useState(0);
-  const [isHovering, setIsHovering] = useState(false);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const hoverTimerRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => setCurrentImage(0), [product.id]);
 
-  useEffect(() => {
-    if (!isHovering || product.hoverVideoUrl || media.length <= 1) return;
-    const interval = setInterval(() => {
-      setCurrentImage((prev) => (prev + 1) % media.length);
-    }, 3000);
-    return () => clearInterval(interval);
-  }, [isHovering, media.length, product.hoverVideoUrl]);
-
-  const handleMouseEnter = async () => {
-    setIsHovering(true);
-    if (!product.hoverVideoUrl) return;
-    const video = videoRef.current;
-    if (!video) return;
-    try {
-      video.currentTime = 0;
-      await video.play();
-      setIsVideoPlaying(true);
-    } catch {
-      setIsVideoPlaying(false);
+  const clearPreviewTimer = useCallback(() => {
+    if (hoverTimerRef.current) {
+      clearInterval(hoverTimerRef.current);
+      hoverTimerRef.current = null;
     }
-  };
+  }, []);
 
-  const handleMouseLeave = () => {
-    setIsHovering(false);
+  const startPreview = useCallback(async () => {
+    clearPreviewTimer();
+    setCurrentImage(0);
+
+    if (product.hoverVideoUrl) {
+      const video = videoRef.current;
+      if (!video) return;
+      try {
+        video.currentTime = 0;
+        await video.play();
+        setIsVideoPlaying(true);
+      } catch {
+        setIsVideoPlaying(false);
+      }
+      return;
+    }
+
+    if (media.length <= 1) return;
+    let index = 0;
+    hoverTimerRef.current = setInterval(() => {
+      index = (index + 1) % media.length;
+      setCurrentImage(index);
+    }, 900);
+  }, [clearPreviewTimer, media.length, product.hoverVideoUrl]);
+
+  const stopPreview = useCallback(() => {
+    clearPreviewTimer();
     setCurrentImage(0);
     const video = videoRef.current;
     if (video) {
@@ -75,15 +85,17 @@ const ProductCard = memo(({ product, media, onSelect, onAdd, onBuy, priority = f
       video.currentTime = 0;
     }
     setIsVideoPlaying(false);
-  };
+  }, [clearPreviewTimer]);
+
+  useEffect(() => () => clearPreviewTimer(), [clearPreviewTimer]);
 
   return (
     <article
       className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--showcase-border)] bg-[var(--showcase-surface)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--showcase-shadow-md)]"
       onMouseEnter={() => {
-        void handleMouseEnter();
+        void startPreview();
       }}
-      onMouseLeave={handleMouseLeave}
+      onMouseLeave={stopPreview}
     >
       {product.tag ? (
         <span className="absolute left-3 top-3 z-10 rounded-full bg-[var(--showcase-primary)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
@@ -97,8 +109,6 @@ const ProductCard = memo(({ product, media, onSelect, onAdd, onBuy, priority = f
         type="button"
         onClick={() => onSelect(product)}
         className="block h-64 w-full shrink-0 text-left"
-        onMouseEnter={() => media.length > 1 && setCurrentImage(1)}
-        onMouseLeave={() => setCurrentImage(0)}
       >
         <div className="relative h-64 w-full overflow-hidden bg-[linear-gradient(165deg,#071c16_0%,#0b2f25_55%,#0f1f1a_100%)]">
           {product.hoverVideoUrl ? (
@@ -128,6 +138,7 @@ const ProductCard = memo(({ product, media, onSelect, onAdd, onBuy, priority = f
                 onClick={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
+                  clearPreviewTimer();
                   setCurrentImage((prev) => (prev - 1 + media.length) % media.length);
                 }}
                 className="absolute left-1.5 top-1/2 z-20 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-black/75 text-base text-white transition-all duration-200 hover:bg-black sm:h-7 sm:w-7 sm:text-lg sm:opacity-0 sm:group-hover:opacity-100"
@@ -140,6 +151,7 @@ const ProductCard = memo(({ product, media, onSelect, onAdd, onBuy, priority = f
                 onClick={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
+                  clearPreviewTimer();
                   setCurrentImage((prev) => (prev + 1) % media.length);
                 }}
                 className="absolute right-1.5 top-1/2 z-20 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-black/75 text-base text-white transition-all duration-200 hover:bg-black sm:h-7 sm:w-7 sm:text-lg sm:opacity-0 sm:group-hover:opacity-100"
@@ -782,7 +794,7 @@ export const HomeView: React.FC = () => {
                       </div>
                       <div className="flex min-w-0 flex-1 flex-col">
                         <p className="truncate text-xs font-bold text-on-surface">{item.customer}</p>
-                        <p className="mt-0.5 text-[11px] font-mono text-primary">{"★".repeat(5)} <span className="text-on-surface-variant">({item.rating.toFixed(1)})</span></p>
+                        <p className="mt-0.5 text-[11px] font-mono text-primary">{"★".repeat(Math.round(item.rating))} <span className="text-on-surface-variant">({Math.round(item.rating)})</span></p>
                         <p className="mt-1 line-clamp-1 text-xs font-semibold text-on-surface">{item.product}</p>
                         <p className="mt-1 line-clamp-3 text-xs text-on-surface-variant">{item.text}</p>
                       </div>
