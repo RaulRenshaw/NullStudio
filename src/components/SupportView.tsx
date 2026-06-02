@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { useApp } from "../context";
 import { ArrowLeft, Headphones, Send, CheckCircle2, AlertCircle, Loader } from "lucide-react";
+import { useLocation } from "react-router-dom";
+import { useSeoMeta } from "../lib/seo";
 
 const TOPICS = [
   "Problema com pedido",
@@ -16,6 +18,13 @@ const TOPICS = [
 
 export const SupportView: React.FC = () => {
   const { setView, currentUser } = useApp();
+  const location = useLocation();
+  useSeoMeta({
+    title: "Contato",
+    description: "Fale com o suporte da VOID Shop para dúvidas sobre pedido, pagamento ou produto.",
+    canonicalPath: location.pathname,
+    type: "website",
+  });
   const [topic, setTopic] = useState("");
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
@@ -63,7 +72,7 @@ export const SupportView: React.FC = () => {
         <div className="space-y-2">
           <button
             onClick={() => { setView("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-            className="group inline-flex items-center gap-1.5 text-[11px] font-mono text-outline hover:text-primary transition-colors uppercase tracking-wider cursor-pointer"
+            className="group inline-flex items-center gap-1.5 text-[11px] font-mono text-on-surface-variant hover:text-primary transition-colors uppercase tracking-wider cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" /> Voltar
           </button>
@@ -72,8 +81,8 @@ export const SupportView: React.FC = () => {
               <Headphones className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <h1 className="text-2xl font-black uppercase text-white tracking-tight">Suporte Técnico</h1>
-              <p className="text-[11px] font-mono text-outline">Tempo de resposta: até 24 horas úteis</p>
+              <h1 className="text-2xl font-black uppercase text-[#0f3f2e] tracking-tight">Suporte Técnico</h1>
+              <p className="text-[11px] font-mono text-on-surface-variant">Tempo de resposta: até 24 horas úteis</p>
             </div>
           </div>
         </div>
@@ -84,12 +93,12 @@ export const SupportView: React.FC = () => {
               <CheckCircle2 className="w-7 h-7 text-green-400" />
             </div>
             <div className="space-y-1">
-              <h3 className="font-bold text-white text-lg">Mensagem enviada!</h3>
-              <p className="text-sm text-outline">Nossa equipe receberá seu contato e responderá em até 24 horas úteis no e-mail <strong className="text-white">{currentUser?.email || "informado"}</strong>.</p>
+              <h3 className="font-bold text-[#0f3f2e] text-lg">Mensagem enviada!</h3>
+              <p className="text-sm text-on-surface">Nossa equipe receberá seu contato e responderá em até 24 horas úteis no e-mail <strong className="text-[#0f3f2e]">{currentUser?.email || "informado"}</strong>.</p>
             </div>
             <button
               onClick={() => { setSent(false); setTopic(""); setMessage(""); }}
-              className="px-5 py-2.5 bg-surface-container-high border border-outline-variant rounded-xl text-xs font-mono font-bold text-white hover:border-primary transition-colors cursor-pointer uppercase"
+              className="px-5 py-2.5 bg-surface-container-high border border-outline-variant rounded-xl text-xs font-mono font-bold text-[#0f3f2e] hover:border-primary transition-colors cursor-pointer uppercase"
             >
               Enviar nova mensagem
             </button>
@@ -97,8 +106,8 @@ export const SupportView: React.FC = () => {
         ) : (
           <div className="border border-outline-variant/50 bg-surface-container rounded-2xl overflow-hidden">
             <div className="px-5 py-4 bg-surface-container-high border-b border-outline-variant/40">
-              <h2 className="font-bold text-sm text-white">Enviar mensagem para o suporte</h2>
-              <p className="text-[11px] text-outline mt-0.5">Preencha os campos abaixo. Responderemos pelo e-mail da sua conta.</p>
+              <h2 className="font-bold text-sm text-[#0f3f2e]">Enviar mensagem para o suporte</h2>
+              <p className="text-[11px] text-on-surface-variant mt-0.5">Preencha os campos abaixo. Responderemos pelo e-mail da sua conta.</p>
             </div>
 
             <form onSubmit={handleSubmit} className="p-5 space-y-5">
@@ -108,21 +117,21 @@ export const SupportView: React.FC = () => {
                     {currentUser.name?.[0]?.toUpperCase() || "?"}
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-white">{currentUser.name}</p>
-                    <p className="text-[11px] font-mono text-outline">{currentUser.email}</p>
+                    <p className="text-xs font-bold text-[#0f3f2e]">{currentUser.name}</p>
+                    <p className="text-[11px] font-mono text-on-surface-variant">{currentUser.email}</p>
                   </div>
                 </div>
               )}
 
               <div className="space-y-1.5">
-                <label className="text-[11px] font-mono text-outline uppercase tracking-wider font-bold block">
+                  <label className="text-[11px] font-mono text-on-surface-variant uppercase tracking-wider font-bold block">
                   Tema do contato *
                 </label>
                 <select
                   required
                   value={topic}
                   onChange={e => setTopic(e.target.value)}
-                  className="w-full bg-surface-container-low border border-outline-variant/70 rounded-xl p-3 text-sm text-white font-sans focus:outline-none focus:border-primary cursor-pointer transition-colors"
+                  className="w-full bg-surface-container-low border border-outline-variant/70 rounded-xl p-3 text-sm text-on-surface font-sans focus:outline-none focus:border-primary cursor-pointer transition-colors"
                 >
                   <option value="">— Selecione o tema —</option>
                   {TOPICS.map(t => <option key={t} value={t}>{t}</option>)}
@@ -130,7 +139,7 @@ export const SupportView: React.FC = () => {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[11px] font-mono text-outline uppercase tracking-wider font-bold block">
+                  <label className="text-[11px] font-mono text-on-surface-variant uppercase tracking-wider font-bold block">
                   Descrição do problema *
                 </label>
                 <textarea
@@ -139,9 +148,9 @@ export const SupportView: React.FC = () => {
                   value={message}
                   onChange={e => setMessage(e.target.value)}
                   placeholder="Descreva detalhadamente o que ocorreu. Inclua número do pedido se aplicável..."
-                  className="w-full bg-surface-container-low border border-outline-variant/70 rounded-xl p-3 text-sm text-white font-sans resize-none focus:outline-none focus:border-primary transition-colors placeholder:text-outline/40"
+                  className="w-full bg-surface-container-low border border-outline-variant/70 rounded-xl p-3 text-sm text-on-surface font-sans resize-none focus:outline-none focus:border-primary transition-colors placeholder:text-on-surface-variant/50"
                 />
-                <p className="text-[11px] font-mono text-outline text-right">{message.length}/2000</p>
+                <p className="text-[11px] font-mono text-on-surface-variant text-right">{message.length}/2000</p>
               </div>
 
               {error && (
@@ -167,8 +176,8 @@ export const SupportView: React.FC = () => {
         )}
 
         <div className="border border-outline-variant/30 rounded-xl p-4 space-y-2">
-          <h3 className="text-xs font-mono font-bold text-outline uppercase tracking-wider">Outras formas de contato</h3>
-          <p className="text-xs text-on-surface-variant">E-mail direto: <strong className="text-white">suporte@voidstore.com</strong></p>
+          <h3 className="text-xs font-mono font-bold text-[#0f3f2e] uppercase tracking-wider">Outras formas de contato</h3>
+          <p className="text-xs text-on-surface-variant">E-mail direto: <strong className="text-[#0f3f2e]">suporte@voidstore.com</strong></p>
           <p className="text-xs text-on-surface-variant">Horário de atendimento: seg–sex, 09h às 18h (horário de Brasília)</p>
         </div>
       </div>

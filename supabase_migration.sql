@@ -25,7 +25,14 @@ CREATE POLICY "Permitir modificações por todos (Console/Admin)" ON public.cate
 -- Supports both camelCase and snake_case properties to ensure 100% code mapping compatibility
 CREATE TABLE IF NOT EXISTS public.products (
     id TEXT PRIMARY KEY,
+    slug TEXT UNIQUE,
     name TEXT NOT NULL,
+    brand TEXT,
+    sku TEXT,
+    gtin TEXT,
+    ean TEXT,
+    seo_title TEXT,
+    seo_description TEXT,
     category TEXT NOT NULL,
     price NUMERIC NOT NULL,`r`n    stock INT NOT NULL DEFAULT 0,
     original_price NUMERIC,
@@ -42,6 +49,17 @@ CREATE TABLE IF NOT EXISTS public.products (
     specs JSONB,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
+
+ALTER TABLE public.products
+    ADD COLUMN IF NOT EXISTS slug TEXT,
+    ADD COLUMN IF NOT EXISTS brand TEXT,
+    ADD COLUMN IF NOT EXISTS sku TEXT,
+    ADD COLUMN IF NOT EXISTS gtin TEXT,
+    ADD COLUMN IF NOT EXISTS ean TEXT,
+    ADD COLUMN IF NOT EXISTS seo_title TEXT,
+    ADD COLUMN IF NOT EXISTS seo_description TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_products_slug_unique ON public.products(slug) WHERE slug IS NOT NULL;
 
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Permitir leitura pública de produtos" ON public.products;

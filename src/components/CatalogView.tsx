@@ -2,6 +2,11 @@
 import { useApp } from "../context";
 import { Star, SlidersHorizontal, ShoppingCart, RotateCcw, X, Grid, List, Tag, ArrowRight } from "lucide-react";
 import { OptimizedImage } from "./OptimizedImage";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useSeoMeta } from "../lib/seo";
+import { getCategoryConversionCopy } from "../lib/conversionCopy";
+import { buildBreadcrumbSchema, buildCollectionPageSchema, useJsonLd } from "../lib/schema";
+import { categoryPath } from "../lib/routes";
 
 // ProductCard isolado com memo: evita re-render de toda a grade.
 interface ProductCardProps {
@@ -273,6 +278,8 @@ ProductCard.displayName = "ProductCard";
 
 // CatalogView principal.
 export const CatalogView: React.FC = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const {
     products, categories, addToCart, selectProduct,
     categoryFilter, setCategoryFilter,
@@ -286,6 +293,23 @@ export const CatalogView: React.FC = () => {
   const [sortOption, setSortOption] = useState("Featured");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const isSearchPage = location.pathname.startsWith("/busca");
+
+  useSeoMeta({
+    title: isSearchPage
+      ? "Busca"
+      : categoryFilter
+        ? categoryFilter
+        : "Catálogo",
+    description: isSearchPage
+      ? `Resultados de busca em VOID Shop para "${searchQuery.trim() || "produtos"}".`
+      : categoryFilter
+        ? `Encontre ${categoryFilter.toLowerCase()} com curadoria, comparação e compra rápida.`
+        : "Explore o catálogo da VOID Shop com periféricos, acessórios e tecnologia para setup e produtividade.",
+    canonicalPath: location.pathname,
+    noIndex: isSearchPage,
+    type: "website",
+  });
 
   const availableManufacturers = ["AeroSystems", "Titan Labs", "Vertex Core", "Sonic Acoustic", "LogiTech"];
 
@@ -335,6 +359,36 @@ export const CatalogView: React.FC = () => {
   const categoryCounts = useMemo(() =>
     Object.fromEntries(categories.map(cat => [cat.name, products.filter(p => p.category === cat.name).length]))
   , [categories, products]);
+  const categoryCopy = useMemo(() => getCategoryConversionCopy(categoryFilter), [categoryFilter]);
+  const canonicalCategorySlug = categoryFilter ? categories.find((cat) => cat.name === categoryFilter)?.slug || categoryFilter.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-") : null;
+  const goToCategory = useCallback((slug: string | null) => {
+    if (!slug) setCategoryFilter(null);
+    navigate(slug ? categoryPath(slug) : "/catalogo");
+  }, [navigate, setCategoryFilter]);
+  const jumpToProducts = useCallback(() => {
+    document.getElementById("catalog-products")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+  useEffect(() => {
+    if (location.pathname === "/catalogo" && categoryFilter) setCategoryFilter(null);
+  }, [categoryFilter, location.pathname, setCategoryFilter]);
+  useJsonLd(
+    "catalog-breadcrumb",
+    buildBreadcrumbSchema([
+      { name: "Home", url: "/" },
+      { name: "Catálogo", url: "/catalogo" },
+      ...(categoryFilter && canonicalCategorySlug ? [{ name: categoryFilter, url: categoryPath(canonicalCategorySlug) }] : []),
+    ]),
+  );
+  useJsonLd(
+    "catalog-collection",
+    buildCollectionPageSchema({
+      name: categoryFilter ? `${categoryFilter} | VOID Shop` : "Catálogo VOID Shop",
+      description: categoryFilter
+        ? `Encontre ${categoryFilter.toLowerCase()} com curadoria, comparação e compra rápida.`
+        : "Explore o catálogo da VOID Shop com periféricos, acessórios e tecnologia para setup e produtividade.",
+      url: location.pathname,
+    }),
+  );
 
   return (
     <div className="bg-background text-on-surface select-none py-10 max-w-7xl mx-auto px-4 md:px-8 leading-relaxed">
@@ -345,6 +399,49 @@ export const CatalogView: React.FC = () => {
           <span>{toastMessage}</span>
         </div>
       )}
+
+      <section className="mb-8 overflow-hidden rounded-3xl border border-outline-variant/70 bg-[linear-gradient(135deg,rgba(26,83,53,0.18),rgba(7,17,13,0.95))] p-6 md:p-8 shadow-[0_18px_60px_rgba(0,0,0,0.22)]">
+        <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+          <div className="space-y-4">
+            <p className="text-[10px] font-mono font-bold uppercase tracking-[0.24em] text-primary">{categoryCopy.eyebrow}</p>
+            <h1 className="text-3xl font-black uppercase tracking-tight text-white md:text-5xl">
+              {categoryCopy.title}
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-[#d2e9df] md:text-base">
+              {categoryCopy.description}
+            </p>
+            <ul className="grid gap-2 text-sm text-[#edf8f3] md:grid-cols-3">
+              {categoryCopy.bullets.map((bullet) => (
+                <li key={bullet} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                  {bullet}
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <button onClick={jumpToProducts} className="rounded-xl bg-primary px-5 py-3 text-xs font-black uppercase tracking-wider text-on-primary hover:opacity-95">
+                {categoryCopy.primaryCta}
+              </button>
+              <button onClick={() => setView("support")} className="rounded-xl border border-white/20 bg-white/5 px-5 py-3 text-xs font-black uppercase tracking-wider text-white hover:bg-white/10">
+                {categoryCopy.secondaryCta}
+              </button>
+            </div>
+          </div>
+          <div className="grid gap-3 rounded-2xl border border-white/10 bg-black/20 p-4 md:grid-cols-3 lg:grid-cols-1">
+            <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+              <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#a8d7c0]">Confiança</p>
+              <p className="mt-1 text-sm font-semibold text-white">Compra segura, suporte humano e entrega pensada para o Brasil.</p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+              <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#a8d7c0]">Conversão</p>
+              <p className="mt-1 text-sm font-semibold text-white">Compare, filtre e vá direto para o produto que resolve sua necessidade.</p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+              <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#a8d7c0]">Escolha</p>
+              <p className="mt-1 text-sm font-semibold text-white">Menos fricção para decidir. Mais clareza para comprar com confiança.</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Cabecalho */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
@@ -387,9 +484,9 @@ export const CatalogView: React.FC = () => {
 
       {/* Mobile Category Scroller */}
       <div className="lg:hidden mb-6 -mx-4 px-4 overflow-x-auto scrollbar-none flex items-center gap-2 pb-2">
-        <button onClick={() => setCategoryFilter(null)} className={`shrink-0 px-4 py-2 rounded-full text-xs font-mono font-bold uppercase transition-all border ${categoryFilter === null ? "bg-primary text-on-primary border-primary shadow-lg shadow-primary/20" : "bg-surface-container border-outline-variant/60 text-on-surface-variant hover:text-white"}`}>Todas</button>
+        <button onClick={() => goToCategory(null)} className={`shrink-0 px-4 py-2 rounded-full text-xs font-mono font-bold uppercase transition-all border ${categoryFilter === null ? "bg-[#0f5a3f] text-white border-[#0f5a3f] shadow-lg shadow-[#0f5a3f]/20" : "bg-surface-container border-outline-variant/60 text-black hover:bg-[#0f5a3f] hover:text-white hover:border-[#0f5a3f]"}`}>Todas</button>
         {categories.map(cat => (
-          <button key={cat.id} onClick={() => setCategoryFilter(cat.name)} className={`shrink-0 px-4 py-2 rounded-full text-xs font-mono font-bold uppercase transition-all border ${categoryFilter === cat.name ? "bg-primary text-on-primary border-primary shadow-lg shadow-primary/20" : "bg-surface-container border-outline-variant/60 text-on-surface-variant hover:text-white"}`}>{cat.name}</button>
+          <button key={cat.id} onClick={() => goToCategory(cat.slug)} className={`shrink-0 px-4 py-2 rounded-full text-xs font-mono font-bold uppercase transition-all border ${categoryFilter === cat.name ? "bg-[#0f5a3f] text-white border-[#0f5a3f] shadow-lg shadow-[#0f5a3f]/20" : "bg-surface-container border-outline-variant/60 text-black hover:bg-[#0f5a3f] hover:text-white hover:border-[#0f5a3f]"}`}>{cat.name}</button>
         ))}
       </div>
 
@@ -450,17 +547,17 @@ export const CatalogView: React.FC = () => {
         <div className="hidden lg:block space-y-6 lg:sticky lg:top-[calc(64px+1rem)] lg:self-start">
           <div className="bg-surface-container-low border border-outline-variant p-6 rounded-lg space-y-6 lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto">
             <div className="flex items-center justify-between border-b border-outline-variant/50 pb-3">
-              <span className="font-mono text-xs font-bold uppercase text-white flex items-center gap-1.5"><SlidersHorizontal className="w-4 h-4 text-primary" /> FILTROS ATIVOS</span>
+              <span className="font-mono text-xs font-bold uppercase text-black flex items-center gap-1.5"><SlidersHorizontal className="w-4 h-4 text-primary" /> FILTROS ATIVOS</span>
               {activeFilterCount > 0 && <button onClick={resetFilters} className="text-[10px] font-mono text-error font-bold flex items-center gap-1 hover:underline cursor-pointer"><RotateCcw className="w-3 h-3" /> LIMPAR ({activeFilterCount})</button>}
             </div>
             <div className="space-y-2">
               <label className="text-xs font-mono text-outline uppercase tracking-wider block">CATEGORIAS</label>
               <div className="flex flex-col gap-1.5">
-                <button onClick={() => setCategoryFilter(null)} className={`text-left py-1.5 px-3 rounded text-xs font-medium font-sans flex justify-between items-center transition-all ${categoryFilter === null ? "bg-primary/20 text-primary border border-primary/25" : "text-on-surface hover:bg-surface-container-high hover:text-white border border-transparent"}`}>
+                <button onClick={() => goToCategory(null)} className={`text-left py-1.5 px-3 rounded text-xs font-medium font-sans flex justify-between items-center transition-all ${categoryFilter === null ? "bg-[#0f5a3f]/20 text-[#0f5a3f] border border-[#0f5a3f]/25" : "text-black hover:bg-[#0f5a3f] hover:text-white border border-transparent"}`}>
                   <span>Todas</span><span className="text-[10px] bg-background border border-outline-variant rounded px-1 text-outline">{products.length}</span>
                 </button>
                 {categories.map(cat => (
-                  <button key={cat.id} onClick={() => setCategoryFilter(cat.name)} className={`text-left py-1.5 px-3 rounded text-xs font-medium font-sans flex justify-between items-center transition-all ${categoryFilter === cat.name ? "bg-primary/20 text-primary border border-primary/25" : "text-on-surface hover:bg-surface-container-high hover:text-white border border-transparent"}`}>
+                  <button key={cat.id} onClick={() => goToCategory(cat.slug)} className={`text-left py-1.5 px-3 rounded text-xs font-medium font-sans flex justify-between items-center transition-all ${categoryFilter === cat.name ? "bg-[#0f5a3f]/20 text-[#0f5a3f] border border-[#0f5a3f]/25" : "text-black hover:bg-[#0f5a3f] hover:text-white border border-transparent"}`}>
                     <span>{cat.name}</span><span className="text-[10px] bg-background border border-outline-variant rounded px-1 text-outline">{categoryCounts[cat.name] || 0}</span>
                   </button>
                 ))}
@@ -489,7 +586,7 @@ export const CatalogView: React.FC = () => {
         </div>
 
         {/* Grade/Lista de Produtos */}
-        <div className="lg:col-span-3">
+        <div id="catalog-products" className="lg:col-span-3">
           {sortedProducts.length === 0 ? (
             <div className="bg-surface-container border border-outline-variant rounded-lg p-16 text-center space-y-4">
               <X className="w-12 h-12 text-outline mx-auto stroke-1" />
@@ -535,4 +632,3 @@ export const CatalogView: React.FC = () => {
     </div>
   );
 };
-

@@ -8,6 +8,8 @@ import { HeroBanner } from "./HeroBanner";
 import { OptimizedImage } from "./OptimizedImage";
 import { TruckTextReveal } from "./TruckTextReveal";
 import { supabase } from "../lib/supabase";
+import { productPath } from "../lib/routes";
+import { SEO_DEFAULTS, useSeoMeta } from "../lib/seo";
 
 const sectionReveal = {
   initial: { opacity: 0, y: 14 },
@@ -474,6 +476,12 @@ export const HomeView: React.FC = () => {
   const [featuredImageIndex, setFeaturedImageIndex] = useState(0);
   const [featuredSort, setFeaturedSort] = useState<FeaturedSort>("best");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  useSeoMeta({
+    title: "VOID Shop",
+    description: SEO_DEFAULTS.defaultDescription,
+    canonicalPath: "/",
+    type: "website",
+  });
 
   const notifyAdd = useCallback((productName: string) => {
     setToastMessage(`Produto "${productName}" adicionado ao carrinho.`);
@@ -576,7 +584,7 @@ export const HomeView: React.FC = () => {
       return {
         ...item,
         product_images: [item.product_image_url, ...(item.product_images || []), linked?.image, ...(linked?.gallery || [])].filter((media): media is string => Boolean(media)),
-        product_url: item.product_url || (linked ? `/produtos/${linked.id}` : "/"),
+        product_url: item.product_url || (linked ? productPath(linked) : "/"),
       };
     });
   }, [heroConfig.hero_items, products]);

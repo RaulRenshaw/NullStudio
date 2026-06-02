@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { Product, Category, User, Order } from "../types";
 import { blobToFile, processImage } from "./imageProcessor";
+import { getProductSlug, inferProductBrand } from "./productSeo";
 
 const supabaseUrl = (((import.meta as any).env?.VITE_SUPABASE_URL || "") as string).trim();
 const supabaseAnonKey = (((import.meta as any).env?.VITE_SUPABASE_ANON_KEY || "") as string).trim();
@@ -81,11 +82,18 @@ export const supabaseDb = {
     if (!supabase) return null;
     const { data, error } = await supabase
       .from("products")
-      .select("id, name, category, price, stock, original_price, discount, tag, description, why_choose, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured")
+      .select("id, slug, name, brand, sku, gtin, ean, seo_title, seo_description, category, price, stock, original_price, discount, tag, description, why_choose, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured")
       .order("price", { ascending: false });
     if (error || !data) return null;
     return data.map((item: any) => ({
       ...item,
+      slug: item.slug ?? getProductSlug(item),
+      brand: item.brand ?? inferProductBrand(item) ?? undefined,
+      sku: item.sku ?? undefined,
+      gtin: item.gtin ?? undefined,
+      ean: item.ean ?? undefined,
+      seoTitle: item.seo_title ?? item.seoTitle ?? undefined,
+      seoDescription: item.seo_description ?? item.seoDescription ?? undefined,
       stock: Number.isFinite(Number(item.stock)) ? Math.max(0, Math.floor(Number(item.stock))) : undefined,
       originalPrice: item.original_price ?? item.originalPrice,
       reviewsCount: item.reviews_count ?? item.reviewsCount,
@@ -111,7 +119,14 @@ export const supabaseDb = {
     if (!supabase) return false;
     const { error } = await supabase.from("products").upsert({
       id: product.id,
+      slug: product.slug || getProductSlug(product),
       name: product.name,
+      brand: product.brand || inferProductBrand(product),
+      sku: product.sku || null,
+      gtin: product.gtin || null,
+      ean: product.ean || null,
+      seo_title: product.seoTitle || null,
+      seo_description: product.seoDescription || null,
       category: product.category,
       price: product.price,
       stock: Math.max(0, Math.floor(Number(product.stock) || 0)),
@@ -143,7 +158,14 @@ export const supabaseDb = {
     const { error } = await supabase
       .from("products")
       .update({
+        slug: product.slug || getProductSlug(product),
         name: product.name,
+        brand: product.brand || inferProductBrand(product),
+        sku: product.sku || null,
+        gtin: product.gtin || null,
+        ean: product.ean || null,
+        seo_title: product.seoTitle || null,
+        seo_description: product.seoDescription || null,
         category: product.category,
         price: product.price,
         stock: Math.max(0, Math.floor(Number(product.stock) || 0)),
@@ -174,7 +196,14 @@ export const supabaseDb = {
   async insertProduct(product: Omit<Product, "id">): Promise<Product | null> {
     if (!supabase) return null;
     const { data, error } = await supabase.from("products").insert({
+      slug: product.slug || getProductSlug(product as Product),
       name: product.name,
+      brand: product.brand || inferProductBrand(product as Product),
+      sku: product.sku || null,
+      gtin: product.gtin || null,
+      ean: product.ean || null,
+      seo_title: product.seoTitle || null,
+      seo_description: product.seoDescription || null,
       category: product.category,
       price: product.price,
       stock: Math.max(0, Math.floor(Number(product.stock) || 0)),
@@ -196,10 +225,17 @@ export const supabaseDb = {
       featured_order: product.featuredOrder ?? null,
       is_featured: product.isFeatured ?? false,
       specs: product.specs ?? null,
-    }).select("id, name, category, price, stock, original_price, discount, tag, description, why_choose, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured").single();
+    }).select("id, slug, name, brand, sku, gtin, ean, seo_title, seo_description, category, price, stock, original_price, discount, tag, description, why_choose, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured").single();
     if (error || !data) return null;
     return {
       ...data,
+      slug: (data as any).slug ?? getProductSlug(data as Product),
+      brand: (data as any).brand ?? inferProductBrand(data as Product) ?? undefined,
+      sku: (data as any).sku ?? undefined,
+      gtin: (data as any).gtin ?? undefined,
+      ean: (data as any).ean ?? undefined,
+      seoTitle: (data as any).seo_title ?? (data as any).seoTitle ?? undefined,
+      seoDescription: (data as any).seo_description ?? (data as any).seoDescription ?? undefined,
       stock: Number.isFinite(Number((data as any).stock)) ? Math.max(0, Math.floor(Number((data as any).stock))) : undefined,
       originalPrice: (data as any).original_price ?? (data as any).originalPrice,
       reviewsCount: (data as any).reviews_count ?? (data as any).reviewsCount,

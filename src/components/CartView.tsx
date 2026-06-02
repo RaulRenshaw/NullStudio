@@ -50,6 +50,7 @@ type PersistedPixState = {
 
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ CartView Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 export const CartView: React.FC = () => {
+  const location = useLocation();
   const {
     cart,
     removeFromCart,
@@ -63,6 +64,13 @@ export const CartView: React.FC = () => {
   } = useApp();
 
   const navigate = useNavigate();
+  useSeoMeta({
+    title: location.pathname.startsWith("/checkout") ? "Checkout" : "Carrinho",
+    description: "Finalize sua compra com segurança na VOID Shop.",
+    canonicalPath: location.pathname,
+    noIndex: true,
+    type: "website",
+  });
 
   const [checkingOut, setCheckingOut] = useState(false);
   const [checkingPending, setCheckingPending] = useState(false);
@@ -953,3 +961,5 @@ export const CartView: React.FC = () => {
 
 
 
+import { useLocation } from "react-router-dom";
+import { useSeoMeta } from "../lib/seo";

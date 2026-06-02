@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, Eye, Trash2, Upload } from "lucide-react";
 import { useHeroConfig } from "../../hooks/useHeroConfig";
 import { useApp } from "../../context";
+import { productPath } from "../../lib/routes";
 import { HeroConfig, HeroSlide } from "../../types";
 import { HeroBanner } from "../HeroBanner";
 
@@ -206,7 +207,7 @@ export const HeroEditor: React.FC = () => {
                         updateSlide(index, {
                           product_id: product?.id || null,
                           product_name: product?.name || null,
-                          product_url: product ? `/produtos/${product.id}` : "/",
+                          product_url: product ? productPath(product) : "/",
                           product_image_url: product?.image || slide.product_image_url,
                         });
                       }}
@@ -222,7 +223,7 @@ export const HeroEditor: React.FC = () => {
                       value={slide.product_url}
                       onChange={(event) => updateSlide(index, { product_url: event.target.value })}
                       className="w-full bg-surface-container border border-outline-variant rounded-lg p-2 text-xs font-mono"
-                      placeholder="/produtos/id"
+                      placeholder="/produto/id"
                     />
                     <select
                       value={slide.bg_type}
