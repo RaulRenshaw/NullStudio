@@ -82,7 +82,7 @@ export const supabaseDb = {
     if (!supabase) return null;
     const { data, error } = await supabase
       .from("products")
-      .select("id, slug, name, sku, gtin, ean, seo_title, seo_description, category, price, stock, original_price, discount, tag, description, why_choose, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured")
+      .select("id, slug, name, sku, gtin, seo_title, seo_description, category, price, stock, original_price, discount, tag, description, why_choose, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured")
       .order("price", { ascending: false });
     if (error || !data) return null;
     return data.map((item: any) => ({
@@ -90,7 +90,6 @@ export const supabaseDb = {
       slug: item.slug ?? getProductSlug(item),
       sku: item.sku ?? undefined,
       gtin: item.gtin ?? undefined,
-      ean: item.ean ?? undefined,
       seoTitle: item.seo_title ?? item.seoTitle ?? undefined,
       seoDescription: item.seo_description ?? item.seoDescription ?? undefined,
       stock: Number.isFinite(Number(item.stock)) ? Math.max(0, Math.floor(Number(item.stock))) : undefined,
@@ -122,7 +121,6 @@ export const supabaseDb = {
       name: product.name,
       sku: product.sku || null,
       gtin: product.gtin || null,
-      ean: product.ean || null,
       seo_title: product.seoTitle || null,
       seo_description: product.seoDescription || null,
       category: product.category,
@@ -160,7 +158,6 @@ export const supabaseDb = {
         name: product.name,
         sku: product.sku || null,
         gtin: product.gtin || null,
-        ean: product.ean || null,
         seo_title: product.seoTitle || null,
         seo_description: product.seoDescription || null,
         category: product.category,
@@ -197,7 +194,6 @@ export const supabaseDb = {
       name: product.name,
       sku: product.sku || null,
       gtin: product.gtin || null,
-      ean: product.ean || null,
       seo_title: product.seoTitle || null,
       seo_description: product.seoDescription || null,
       category: product.category,
@@ -221,14 +217,13 @@ export const supabaseDb = {
       featured_order: product.featuredOrder ?? null,
       is_featured: product.isFeatured ?? false,
       specs: product.specs ?? null,
-    }).select("id, slug, name, sku, gtin, ean, seo_title, seo_description, category, price, stock, original_price, discount, tag, description, why_choose, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured").single();
+    }).select("id, slug, name, sku, gtin, seo_title, seo_description, category, price, stock, original_price, discount, tag, description, why_choose, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured").single();
     if (error || !data) return null;
     return {
       ...data,
       slug: (data as any).slug ?? getProductSlug(data as Product),
       sku: (data as any).sku ?? undefined,
       gtin: (data as any).gtin ?? undefined,
-      ean: (data as any).ean ?? undefined,
       seoTitle: (data as any).seo_title ?? (data as any).seoTitle ?? undefined,
       seoDescription: (data as any).seo_description ?? (data as any).seoDescription ?? undefined,
       stock: Number.isFinite(Number((data as any).stock)) ? Math.max(0, Math.floor(Number((data as any).stock))) : undefined,
