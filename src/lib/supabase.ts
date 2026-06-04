@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { Product, Category, User, Order } from "../types";
 import { blobToFile, processImage } from "./imageProcessor";
-import { getProductSlug, inferProductBrand } from "./productSeo";
+import { getProductSlug } from "./productSeo";
 
 const supabaseUrl = (((import.meta as any).env?.VITE_SUPABASE_URL || "") as string).trim();
 const supabaseAnonKey = (((import.meta as any).env?.VITE_SUPABASE_ANON_KEY || "") as string).trim();
@@ -82,13 +82,12 @@ export const supabaseDb = {
     if (!supabase) return null;
     const { data, error } = await supabase
       .from("products")
-      .select("id, slug, name, brand, sku, gtin, ean, seo_title, seo_description, category, price, stock, original_price, discount, tag, description, why_choose, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured")
+      .select("id, slug, name, sku, gtin, ean, seo_title, seo_description, category, price, stock, original_price, discount, tag, description, why_choose, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured")
       .order("price", { ascending: false });
     if (error || !data) return null;
     return data.map((item: any) => ({
       ...item,
       slug: item.slug ?? getProductSlug(item),
-      brand: item.brand ?? inferProductBrand(item) ?? undefined,
       sku: item.sku ?? undefined,
       gtin: item.gtin ?? undefined,
       ean: item.ean ?? undefined,
@@ -121,7 +120,6 @@ export const supabaseDb = {
       id: product.id,
       slug: product.slug || getProductSlug(product),
       name: product.name,
-      brand: product.brand || inferProductBrand(product),
       sku: product.sku || null,
       gtin: product.gtin || null,
       ean: product.ean || null,
@@ -160,7 +158,6 @@ export const supabaseDb = {
       .update({
         slug: product.slug || getProductSlug(product),
         name: product.name,
-        brand: product.brand || inferProductBrand(product),
         sku: product.sku || null,
         gtin: product.gtin || null,
         ean: product.ean || null,
@@ -198,7 +195,6 @@ export const supabaseDb = {
     const { data, error } = await supabase.from("products").insert({
       slug: product.slug || getProductSlug(product as Product),
       name: product.name,
-      brand: product.brand || inferProductBrand(product as Product),
       sku: product.sku || null,
       gtin: product.gtin || null,
       ean: product.ean || null,
@@ -225,12 +221,11 @@ export const supabaseDb = {
       featured_order: product.featuredOrder ?? null,
       is_featured: product.isFeatured ?? false,
       specs: product.specs ?? null,
-    }).select("id, slug, name, brand, sku, gtin, ean, seo_title, seo_description, category, price, stock, original_price, discount, tag, description, why_choose, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured").single();
+    }).select("id, slug, name, sku, gtin, ean, seo_title, seo_description, category, price, stock, original_price, discount, tag, description, why_choose, subtitle, image, gallery, rating, specs, reviews_count, sold_count, hover_video_url, mobile_image_url, showcase_subtitle, showcase_badge, showcase_accent, featured_order, is_featured").single();
     if (error || !data) return null;
     return {
       ...data,
       slug: (data as any).slug ?? getProductSlug(data as Product),
-      brand: (data as any).brand ?? inferProductBrand(data as Product) ?? undefined,
       sku: (data as any).sku ?? undefined,
       gtin: (data as any).gtin ?? undefined,
       ean: (data as any).ean ?? undefined,
