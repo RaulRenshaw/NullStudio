@@ -298,14 +298,14 @@ async function resolveSeoMeta(siteUrl: string, pathname: string, req: express.Re
     if (client) {
       const { data } = await client
         .from("products")
-        .select("slug, name, brand, sku, gtin, ean, seo_title, seo_description, category, price, stock, description, image, rating, reviews_count, subtitle, tag")
+        .select("slug, name, sku, gtin, ean, seo_title, seo_description, category, price, stock, description, image, rating, reviews_count, subtitle, tag")
         .eq("slug", slug)
         .maybeSingle();
       product = data;
       if (!product) {
         const fallback = await client
           .from("products")
-          .select("slug, name, brand, sku, gtin, ean, seo_title, seo_description, category, price, stock, description, image, rating, reviews_count, subtitle, tag")
+          .select("slug, name, sku, gtin, ean, seo_title, seo_description, category, price, stock, description, image, rating, reviews_count, subtitle, tag")
           .filter("name", "ilike", slug.replace(/-/g, " "))
           .maybeSingle();
         product = fallback.data;
@@ -317,7 +317,7 @@ async function resolveSeoMeta(siteUrl: string, pathname: string, req: express.Re
       id: String(product?.slug || slug || name),
       slug: String(product?.slug || slug || name),
       name,
-      brand: product?.brand || inferProductBrand(product || { name }) || undefined,
+      brand: inferProductBrand(product || { name }) || undefined,
       sku: product?.sku || null,
       gtin: product?.gtin || product?.ean || null,
       seoTitle: product?.seo_title || null,
